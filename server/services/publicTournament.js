@@ -1,5 +1,6 @@
 import { tournamentLifecycle, clubRegistrationOpen } from '../../shared/tournamentDomain.js';
 import { calculateStandings } from './swiss.js';
+import { tournamentImage } from './tournamentImage.js';
 const percentage = (value) =>
   typeof value === 'number' ? (value > 1 ? value / 100 : value) : null;
 function legacyResults(t) {
@@ -24,7 +25,7 @@ function legacyResults(t) {
       : null,
   }));
 }
-export function publicTournament(t, detail = false) {
+export function publicTournament(t, detail = false, eventCoverUrl = '') {
   const lifecycle = tournamentLifecycle(t);
   const type = t.type || 'quarterly';
   const data = {
@@ -34,7 +35,7 @@ export function publicTournament(t, detail = false) {
     description: t.description,
     date: t.date,
     location: t.location,
-    image: t.image,
+    image: t.eventId && eventCoverUrl ? eventCoverUrl : tournamentImage(t.image),
     type,
     lifecycle,
     status: t.status,
@@ -70,13 +71,15 @@ export function publicTournament(t, detail = false) {
           })),
         }))
       : [];
+    const completedRounds = (t.rounds || []).filter(round =>
+      round.matches.length > 0 && round.matches.every(match => match.result));
     data.standings =
-      lifecycle === 'upcoming'
+      lifecycle === 'upcoming' || (type === 'inter_team' && t.engineVersion === 'swiss-v1' && !completedRounds.length)
         ? []
         : t.engineVersion === 'swiss-v1'
           ? (lifecycle === 'completed'
               ? t.finalStandings
-              : calculateStandings(t.playerParticipants, t.rounds)
+              : calculateStandings(t.playerParticipants, type === 'inter_team' ? completedRounds : t.rounds)
             ).map((row) => ({
               player: String(row.player),
               playerName: row.playerName,
@@ -91,7 +94,7 @@ export function publicTournament(t, detail = false) {
               ...row,
             }));
     data.teamPlayers =
-      t.engineVersion === 'swiss-v1' && type === 'team_internal';
+      t.engineVersion === 'swiss-v1' && ['team_internal', 'inter_team'].includes(type);
   }
   return data;
 }

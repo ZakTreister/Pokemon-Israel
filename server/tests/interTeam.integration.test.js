@@ -15,7 +15,7 @@ import Tournament from '../models/tournamentModel.js';
 import '../models/deckModel.js'; // Required by generic tournament result population
 import interTeamRoutes from '../routes/interTeamRoutes.js';
 import tournamentRoutes from '../routes/tournamentRoutes.js';
-import { configureTournamentLive } from '../services/tournamentLive.js';
+import { notifyTournament, configureTournamentLive } from '../services/tournamentLive.js';
 import { errorHandler } from '../middleware/errorMiddleware.js';
 
 const dbName = `inter_team_test_${randomUUID().replaceAll('-', '')}`;
@@ -147,9 +147,12 @@ test('end-to-end inter-team API, manual swaps, rotating bench, staff live and cl
 
   assert.equal((await request(`/public/${created.id}`, 'GET', undefined, null)).status,401);
   assert.equal((await request(`/public/${created.id}`, 'GET', undefined, 'judge')).status,404);
-  // Even the older generic tournament-details route must not reveal team
-  // matchups to anonymous visitors.
-  assert.equal((await fetch(`${origin}/api/tournaments/${created.id}`)).status,404);
+  const publicResponse = await fetch(`${origin}/api/tournaments/${created.id}`);
+  assert.equal(publicResponse.status,200);
+  const publicDetails = await publicResponse.json();
+  assert.equal(publicDetails.rounds[0].matches.length,first.rounds[0].matches.length);
+  assert.deepEqual(publicDetails.standings,[]);
+  assert.equal(JSON.stringify(publicDetails).includes('enteredBy'),false);
 
   const firstMatches=first.rounds[0].matches;
   const swapped=firstMatches.map((m,index)=>({
@@ -198,11 +201,16 @@ test('end-to-end inter-team API, manual swaps, rotating bench, staff live and cl
 
   const anonymous=connectSocket(origin,{transports:['websocket'],reconnection:false,timeout:5000});
   try {
-    const denied=new Promise((resolve,reject)=>{
+    const subscribed=new Promise((resolve,reject)=>{
       anonymous.on('connect_error',reject);
       anonymous.on('connect',()=>anonymous.emit('tournament:public:subscribe',created.id,resolve));
     });
-    assert.deepEqual(await Promise.race([denied,delayPromise(5000,'anonymous subscription rejection')]),{ok:false});
+    assert.deepEqual(await Promise.race([subscribed,delayPromise(5000,'anonymous subscription')]),{ok:true});
+    const updated = new Promise(resolve => anonymous.once('tournament:public:updated',resolve));
+    notifyTournament({app:{get:()=>io}},await Tournament.findById(created.id));
+    assert.deepEqual(await Promise.race([updated,delayPromise(5000,'public update')]),{id:created.id});
+    const staffDenied = await new Promise(resolve => anonymous.emit('tournament:subscribe',created.id,resolve));
+    assert.deepEqual(staffDenied,{ok:false});
   } finally {
     anonymous.disconnect();
   }
@@ -231,6 +239,9 @@ test('end-to-end inter-team API, manual swaps, rotating bench, staff live and cl
     });
     if(event)await event;
   }
+  const ranked = await (await fetch(`${origin}/api/tournaments/${created.id}`)).json();
+  assert.ok(ranked.standings.length > 0);
+  assert.equal(ranked.teamPlayers,true);
   assert.equal(latest.teamScore[0].matchWins,1);
   assert.equal(latest.teamScore[1].matchWins,0);
   assert.equal(latest.teamScore[0].gameWins,4);
@@ -294,4 +305,39 @@ test('end-to-end inter-team API, manual swaps, rotating bench, staff live and cl
   assert.equal(completedPublic.status, 200, 'completed results can remain public without live viewing');
   assert.equal((await completedPublic.json()).lifecycle,'completed');
   assert.equal((await request(`/${created.id}`,'GET',undefined,'judge')).body.phase,'completed');
+});
+
+test('unchecking a participant saves next-round selection and permits drawing without changing team membership',async()=>{
+  const admin=await User.findOne({role:'admin'});
+  const teams=await Team.create([{name:'Checkbox Alpha',createdBy:admin._id},{name:'Checkbox Beta',createdBy:admin._id}]);
+  const players=await Player.create(teams.flatMap(team=>Array.from({length:3},(_,index)=>({
+    firstName:`Checkbox${index}`,lastName:team.name,playerType:'team',city:'Test',team:team._id,isActive:true,
+  }))));
+  const event=await Event.create({title:'Checkbox meeting',category:'all_stars',createdBy:admin._id});
+  let doc=await ok('/','POST',{teamIds:teams.map(team=>team.id),eventId:event.id,scheduledDate:new Date(Date.now()+86400000).toISOString()},'admin',201);
+  await Tournament.updateOne({_id:doc.id},{$set:{date:new Date()}});
+  const first=await ok(`/${doc.id}/rounds`,'POST',{expectedRevision:doc.revision},'admin');
+  doc=first;
+  for(const match of first.rounds[0].matches)doc=await ok(`/${doc.id}/rounds/1/matches/${match._id}`,'PUT',{
+    expectedRevision:doc.revision,result:{winner:'player1',score1:2,score2:0},
+  },'admin');
+  const oldRounds=structuredClone(doc.rounds);
+  const unchecked=players[0];
+  const selected=players.filter(player=>player.id!==unchecked.id).map(player=>player.id);
+  const saved=await ok(`/${doc.id}/participants`,'PUT',{playerIds:selected,expectedRevision:doc.revision},'admin');
+  assert.deepEqual(saved.nextRoundParticipantIds,selected);
+  assert.equal(saved.playerParticipants.length,6);
+  assert.deepEqual(saved.rounds,oldRounds);
+  const rosterPlayer=await Player.findById(unchecked.id);
+  assert.equal(String(rosterPlayer.team),String(unchecked.team));
+  assert.equal(rosterPlayer.isActive,true);
+  const next=await ok(`/${doc.id}/rounds`,'POST',{expectedRevision:saved.revision},'admin');
+  assert.equal(next.rounds.length,2);
+  assert.deepEqual(next.rounds[0],oldRounds[0]);
+  const nextPlayers=[...next.rounds[1].matches.flatMap(match=>[String(match.player1),String(match.player2)]),...next.rounds[1].benchPlayerIds.map(String)];
+  assert.ok(!nextPlayers.includes(unchecked.id));
+  assert.equal(nextPlayers.length,5);
+  const rechecked=await ok(`/${doc.id}/participants`,'PUT',{playerIds:players.map(player=>player.id),expectedRevision:next.revision},'admin');
+  assert.ok(rechecked.nextRoundParticipantIds.includes(unchecked.id));
+  assert.deepEqual(rechecked.rounds,next.rounds);
 });

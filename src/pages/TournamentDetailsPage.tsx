@@ -41,7 +41,7 @@ export default function TournamentDetailsPage() {
 
   // Only a genuinely running Swiss event gets a public socket. A finished
   // event (or a merely past-dated upcoming event) uses HTTP only.
-  const live = t?.type === 'quarterly' && t.engineVersion === 'swiss-v1' &&
+  const live = (t?.type === 'quarterly' || t?.type === 'inter_team') && t.engineVersion === 'swiss-v1' &&
     t.phase === 'running' && t.lifecycle === 'active';
   useEffect(() => {
     if (!live) return;
@@ -50,7 +50,7 @@ export default function TournamentDetailsPage() {
 
   return (
     <div className="container py-12 space-y-5">
-      <Link className="text-blue-500" to="/tournaments">→ חזרה לאירועים</Link>
+      <Link className="text-blue-500" to={t?.eventId ? `/events/${t.eventId}` : "/tournaments"}>→ חזרה לאירועים</Link>
       {error && <p role="alert">{error}</p>}
       {!t && !error && <p role="status">טוען טורניר...</p>}
       {t && <>
@@ -85,6 +85,9 @@ export default function TournamentDetailsPage() {
             </div>
           </section>
         )}
+        {t.type === 'inter_team' && t.lifecycle !== 'completed' && !t.standings.length && (
+          <p role="status">הדירוג יוצג לאחר השלמת הסבב הראשון.</p>
+        )}
         {t.lifecycle === 'completed' && (
           <section className="space-y-3">
             <h2 className="text-2xl font-bold">דירוג סופי</h2>
@@ -107,7 +110,7 @@ export default function TournamentDetailsPage() {
             </div>
           </details>
         )}
-        {t.lifecycle === 'active' && t.phase !== 'running' && t.standings.length > 0 && (
+        {t.lifecycle === 'active' && (t.type === 'inter_team' || t.phase !== 'running') && t.standings.length > 0 && (
           <section className="space-y-3">
             <h2 className="text-2xl font-bold">תוצאות נוכחיות</h2>
             <TournamentStandings rows={t.standings} teamPlayers={t.teamPlayers} />

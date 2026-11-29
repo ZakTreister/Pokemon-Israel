@@ -14,7 +14,7 @@
 - **Round 2 onward** retains the existing deterministic cross-team Swiss matching, opponent-repeat avoidance, point matching and strict bench fairness/rotation rules.
 - Repeated opponents incur a large pairing cost; matching points incurs the next cost.
 - New rounds are rejected until all earlier results have been entered. Last-round pairing edits are disabled once any result has been entered.
-- Inter-team matchups and results are **staff-only**. Both HTTP and Socket.IO require judge/admin authentication. A public live viewer is supported **only for quarterly club tournaments**. No public inter-team route or anonymous projection is exposed.
+- Public inter-team spectators use the existing `/tournaments/:id` page, public matchup cards and anonymous identifier-only live channel while running. Standings appear after round one is complete and use completed rounds only. Staff data and mutation APIs remain judge/admin-only.
 - Team score shows completed match victories, draws and game-win tiebreaks, never a sum of individual Swiss points.
 - Only running (`phase === 'running'`) tournaments receive the pulsing red LIVE indicator. Public events list still remains club-only.
 - A judge/admin dashboard shows currently running club tournaments linked to staff management.
@@ -30,7 +30,7 @@
 - `GET /api/inter-team/active` — authenticated dashboard list of setup/running meetings.
 - `PUT /api/inter-team/:id/rounds/:number/matches/:matchId` — enter a valid match score.
 - `POST /api/inter-team/:id/close` — finish after all results.
-- There is **no public inter-team live endpoint**. During setup/running, `GET /api/tournaments/:id` returns 404 for inter-team meetings. Completed results remain available through the generic historical public tournament detail when appropriate.
+- `GET /api/tournaments/:id` — public-safe details, pairings and standings; supports setup, running and completed inter-team meetings. Public subscription is permitted only while running.
 
 All staff mutations except initial creation require `expectedRevision` for collision detection.
 
@@ -38,7 +38,7 @@ All staff mutations except initial creation require `expectedRevision` for colli
 1. Start a meeting with two active teams of equal sizes; generate a round, score each game, then generate the next.
 2. Repeat with unequal rosters. Verify the automatic engine never seats a child a second time before **every currently eligible teammate** has sat once, and never seats a child in consecutive rounds; the bench awards zero points. For a 5-vs-3 roster, the third round must fail because only one unbenched child remains to fill two seats. For 4-vs-3, all four children bench once before any can bench again. Changing bench seats manually remains allowed.
 3. Try to swap two players across matches, then as admin swap a bench member with a player at a table. Verify the move preserves opposite-team opponents and identical participant counts. As judge, bench changes must be rejected with 403.
-4. Verify an anonymous viewer cannot retrieve a running inter-team meeting through either `/api/inter-team/public/:id` or the generic `/api/tournaments/:id`, and cannot subscribe to its public Socket.IO room; confirm a judge can subscribe to the authenticated staff room. Completed historical results may be publicly available.
+4. Verify anonymous viewers can retrieve public details through `/api/tournaments/:id` and subscribe to its public room only while running, but cannot subscribe to the staff room or mutate scores/pairings. Staff APIs remain authenticated.
 5. Add a newly rostered team player before round two; remove a previously active player from the next round. Verify existing scores are untouched.
 6. As admin, manually put a previously benched child back on the bench in the next round. Verify saving works immediately without an extra checkbox or API flag; the change is recorded and stale revisions are still rejected with 409.
 7. Verify LIVE pins appear only for running competitions, that the public live viewer works for club tournaments, and that inter-team meetings stay off the club-only events page.
@@ -60,3 +60,6 @@ All staff mutations except initial creation require `expectedRevision` for colli
 
 ## Live round clock (2026-11-24)
 The current encounter round has a persistent staff-only countdown shown above match tables. Pairing a round creates a **stopped** clock; a judge/admin must start it explicitly after players have taken their seats. Staff may pause/resume/configure between or within rounds, and enlarge just the clock. Each next round inherits the chosen duration but never auto-starts; all clients synchronize via the authenticated tournament Socket.IO room. See [ROUND_TIMERS.md](ROUND_TIMERS.md) for the canonical timer behavior and API.
+
+## Participant checkbox deselection (2026-11-29)
+Unchecking a child changes only `nextRoundParticipantIds`. The child remains in the team roster and visible as an unchecked choice; historical snapshots, pairings and scores are preserved. Saving a reduced selection validates that both meeting sides still participate, but does not revalidate every retained child's current global team membership. Only additions/rechecked children are validated against current active team Players. A previously recorded child cannot switch meeting sides by being rechecked. The next draw uses the saved selection only.

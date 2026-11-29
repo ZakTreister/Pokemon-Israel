@@ -10,6 +10,7 @@ import { planInterTeamRound, validateInterTeamPairings } from '../services/inter
 import { notifyTournament } from '../services/tournamentLive.js';
 import { createRoundTimer, stopRoundTimer } from '../services/roundTimer.js';
 import { getRoundTimer, updateRoundTimer } from '../controllers/roundTimerController.js';
+import { planInterTeamParticipants } from '../services/interTeamParticipants.js';
 import { calculateInterTeamScore } from '../services/interTeamScore.js';
 
 const router = express.Router();
@@ -96,7 +97,7 @@ router.post('/',asyncHandler(async(req,res)=>{
     type:'inter_team',engineVersion:'swiss-v1',scoringPolicy:SWISS_POLICY,
     title:`${ordered[0].name} מול ${ordered[1].name}`,
     description:'מפגש בין נבחרות',date:scheduledDate||fixture?.date||now,registrationDeadline:scheduledDate||fixture?.date||now,
-    location:(scheduled?req.body.location?.trim():fixture?.location)||ordered.map(t=>t.name).join(' / '),image:ordered[0].toJSON().logo||'/pokemon_kids_logo.png',
+    location:(scheduled?req.body.location?.trim():fixture?.location)||ordered.map(t=>t.name).join(' / '),image:'',
     maxParticipants:128,currentParticipants:players.length,source:'live',phase:'setup',
     status:'upcoming',createdBy:req.user._id,
     ...(event?{eventId:event._id}:{}),
@@ -153,14 +154,8 @@ router.put('/:id/participants',asyncHandler(async(req,res)=>{
   const ids=req.body.playerIds;
   if (!Array.isArray(ids)||ids.length<2||ids.length>128||!ids.every(validId)||new Set(ids).size!==ids.length)
     fail(400,'בחירת משתתפים אינה חוקית');
-  const teamIds=doc.interTeamSides.map(side=>String(side.team));
-  const players=await Player.find({_id:{$in:ids},team:{$in:teamIds},playerType:'team',isActive:true,
-    teamMembershipStatus:{$ne:'dismissed'}});
-  if (players.length!==ids.length||teamIds.some(team=>!players.some(p=>String(p.team)===team)))
-    fail(400,'נדרשים שחקנים פעילים משתי הנבחרות');
-  const known=new Set(doc.playerParticipants.map(p=>String(p.player)));
-  const participants=[...doc.playerParticipants.map(p=>p.toObject()),...players.filter(p=>!known.has(String(p._id))).map(snapshot)];
-  res.json(await save(req,doc,{playerParticipants:participants,nextRoundParticipantIds:ids,currentParticipants:ids.length}));
+  const updates=await planInterTeamParticipants(doc,ids);
+  res.json(await save(req,doc,updates));
 }));
 router.post('/:id/rounds',asyncHandler(async(req,res)=>{
   const doc=await get(req.params.id);

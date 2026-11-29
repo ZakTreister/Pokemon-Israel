@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import React from 'react';
+import TestRenderer, {act} from 'react-test-renderer';
+import {MemoryRouter,Routes,Route} from 'react-router-dom';
+import {createServer} from 'vite';
+globalThis.localStorage={getItem:()=>null};
+globalThis.window={location:{origin:'http://localhost'}};
+let changed, subscriptions=0, disconnected=0;
+globalThis.__publicMeetingSubscribe=(_id,callback)=>{
+  subscriptions++;changed=callback;return ()=>{disconnected++;};
+};
+const vite=await createServer({server:{middlewareMode:true},appType:'custom',logLevel:'error',
+  optimizeDeps:{noDiscovery:true,include:[]},plugins:[{
+    name:'public-live-test',enforce:'pre',
+    resolveId(source){if(source==='../services/tournamentLive')return '\0meeting-live';},
+    load(id){if(id==='\0meeting-live')return 'export const subscribePublicTournament=(...args)=>globalThis.__publicMeetingSubscribe(...args);';},
+  }]});
+let renderer;
+const el=React.createElement;
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+try {
+  const {publicTournaments}=await vite.ssrLoadModule('/src/services/publicTournaments.ts');
+  const {default:Page}=await vite.ssrLoadModule('/src/pages/TournamentDetailsPage.tsx');
+  let data={id:'meeting',eventId:'event',title:'מפגש נבחרות',type:'inter_team',engineVersion:'swiss-v1',
+    phase:'setup',lifecycle:'upcoming',date:'2026-11-29',currentParticipants:2,standings:[],rounds:[],teamPlayers:true};
+  publicTournaments.get=async()=>data;
+  const mount=async()=>act(async()=>{
+    renderer=TestRenderer.create(el(MemoryRouter,{initialEntries:['/tournaments/meeting'],future:{v7_startTransition:true,v7_relativeSplatPath:true}},
+      el(Routes,{},el(Route,{path:'/tournaments/:id',element:el(Page)}))));await flush();
+  });
+  await mount();assert.equal(subscriptions,0);
+  assert.ok(renderer.root.findAllByType('a').some(a=>a.props.href==='/events/event'));
+  act(()=>renderer.unmount());
+  data={...data,phase:'running',lifecycle:'active',rounds:[{number:1,matches:[{table:1,player1Name:'ראשון',player2Name:'שני',result:null}]}]};
+  await mount();assert.equal(subscriptions,1);
+  assert.equal(renderer.root.findAllByType('select').length,1);
+  assert.equal(renderer.root.findAllByType('table').length,0);
+  data={...data,standings:[{player:'one',playerName:'ראשון',position:1,points:3,omp:null,gwp:1,ogp:0}]};
+  await act(async()=>{changed();await flush();});
+  assert.equal(renderer.root.findAllByType('table').length,1);
+  data={...data,lifecycle:'completed',phase:'completed'};
+  await act(async()=>{changed();await flush();});
+  assert.equal(disconnected,1);
+  assert.ok(JSON.stringify(renderer.toJSON()).includes('דירוג סופי'));
+  assert.equal(renderer.root.findAllByType('details').length,1);
+  console.log('Public inter-team UI passed: setup, pairings, standings, live refresh, completion cleanup, event backlink.');
+} finally {if(renderer)act(()=>renderer.unmount());await vite.close();delete globalThis.__publicMeetingSubscribe;}

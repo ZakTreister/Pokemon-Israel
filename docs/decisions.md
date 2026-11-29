@@ -474,3 +474,6 @@ The latest active round may be edited by staff for team-internal and club tourna
 Public **אירועים** is limited to club/quarterly tournaments, including legacy null-type records. This is a list filter, not a revocation of public access to internal-tournament links or history. Public live and completed matchup cards reuse round-management information architecture with read-only rendering.
 
 A trial team member is an explicitly marked Player belonging temporarily to a team. Intake may occur from a live internal tournament under judge/admin authorization; permanent confirmation or dismissal requires admin. Dismissal unassigns without deleting Player/tournament history and excludes the child from the team's current roster and computed internal ranking. Historical tournament results remain immutable. Team ranking is anchored to the tournament's team, rather than migrating results by a player's current team.
+
+## 2026-11-29 — inter-team spectators
+Inter-team meetings linked from an Event share the existing public tournament page and anonymous read-only live channel. Show pairings while running and standings after the first complete round, calculated from completed rounds. Preserve authenticated staff channels and management APIs. Earlier exclusions of inter-team public live viewing are superseded.
