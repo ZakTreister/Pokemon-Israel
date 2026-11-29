@@ -580,3 +580,6 @@ Public live pages display a red pulsing dot beside **מתעדכן בזמן אמ�
 
 ## Public match score orientation (2026-11-29)
 Public match cards use an explicit RTL player grid and matching RTL score layout. Render each player's game-win count as a separate isolated number, associated with that player's name; do not use a forced-LTR combined score string inside RTL player positions. Winner highlighting, result values and historical records are unchanged.
+
+## Primary public inter-team scoreboard (2026-11-29)
+The public meeting header shows the cumulative two-team balance before the cover image and matchups: saved team name/logo, display match points (3 per match win + 1 per match draw), match victories, draws and game victories. Reuse the management scoreboard component and the existing canonical `calculateInterTeamScore` backend calculation. Every saved match result contributes immediately, even within an unfinished round; the individual standings' completed-round restriction does not apply to the team balance. Round selection does not reset the cumulative balance. Setup shows 0–0; completed meetings keep their final balance. The existing public live refetch updates it. Public score projections expose no team/Player identifiers or operational metadata; benches and unscored matches award no points. Official league-table meeting points are unchanged.

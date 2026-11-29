@@ -22,6 +22,7 @@ try {
   const {publicTournaments}=await vite.ssrLoadModule('/src/services/publicTournaments.ts');
   const {default:Page}=await vite.ssrLoadModule('/src/pages/TournamentDetailsPage.tsx');
   let data={id:'meeting',eventId:'event',title:'מפגש נבחרות',type:'inter_team',engineVersion:'swiss-v1',
+    teamScore:[{name:'נבחרת א',logo:'/a.png',matchWins:0,matchDraws:0,gameWins:0},{name:'נבחרת ב',logo:'/b.png',matchWins:0,matchDraws:0,gameWins:0}],
     phase:'setup',lifecycle:'upcoming',date:'2026-11-29',currentParticipants:2,standings:[],rounds:[],teamPlayers:true};
   publicTournaments.get=async()=>data;
   const mount=async()=>act(async()=>{
@@ -29,6 +30,8 @@ try {
       el(Routes,{},el(Route,{path:'/tournaments/:id',element:el(Page)}))));await flush();
   });
   await mount();assert.equal(subscriptions,0);
+  const points=name=>renderer.root.findByProps({'aria-label':`נקודות ${name}`}).children[0];
+  assert.equal(points('נבחרת א'),'0');assert.equal(points('נבחרת ב'),'0');
   assert.ok(renderer.root.findAllByType('a').some(a=>a.props.href==='/events/event'));
   act(()=>renderer.unmount());
   data={...data,phase:'running',lifecycle:'active',rounds:[{number:1,bench:[{teamName:'נבחרת א',playerNames:['ספסל ראשון']}],matches:[{table:1,player1Name:'ראשון',player2Name:'שני',result:null}]}]};
@@ -57,12 +60,15 @@ try {
   data={...data,rounds:data.rounds.map(round=>round.number===1?{...round,bench:[{teamName:'נבחרת א',playerNames:['ספסל מעודכן']}]}:round)};
   await act(async()=>{changed();await flush();});
   assert.ok(bench(1).findAllByType('li').some(node=>node.children.join('')==='ספסל מעודכן'));
-  data={...data,standings:[{player:'one',playerName:'ראשון',position:1,points:3,omp:null,gwp:1,ogp:0}]};
+  data={...data,teamScore:[{...data.teamScore[0],matchWins:1,matchDraws:1,gameWins:3},{...data.teamScore[1],matchDraws:1,gameWins:1}],standings:[{player:'one',playerName:'ראשון',position:1,points:3,omp:null,gwp:1,ogp:0}]};
   await act(async()=>{changed();await flush();});
   assert.equal(renderer.root.findAllByType('table').length,1);
+  assert.equal(points('נבחרת א'),'4');assert.equal(points('נבחרת ב'),'1');
+  assert.equal(renderer.root.findByProps({'aria-label':'מאזן בין הנבחרות'}).props.dir,'rtl');
   data={...data,lifecycle:'completed',phase:'completed'};
   await act(async()=>{changed();await flush();});
   assert.equal(disconnected,1);
+  assert.equal(points('נבחרת א'),'4');assert.equal(points('נבחרת ב'),'1');
   assert.equal(renderer.root.findAllByProps({'aria-label':'מצב עדכונים חיים'}).length,0);
   assert.ok(JSON.stringify(renderer.toJSON()).includes('דירוג סופי'));
   assert.equal(renderer.root.findAllByType('details').length,1);

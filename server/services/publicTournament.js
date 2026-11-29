@@ -1,4 +1,5 @@
 import { tournamentLifecycle, clubRegistrationOpen } from '../../shared/tournamentDomain.js';
+import { calculateInterTeamScore } from './interTeamScore.js';
 import { calculateStandings } from './swiss.js';
 import { tournamentImage } from './tournamentImage.js';
 const percentage = (value) =>
@@ -55,6 +56,12 @@ export function publicTournament(t, detail = false, eventCoverUrl = '') {
         : legacyResults(t),
   };
   if (detail) {
+    data.teamScore = type === 'inter_team' && t.engineVersion === 'swiss-v1' && t.interTeamSides?.length === 2
+      ? calculateInterTeamScore(t).map((score, index) => ({
+          name: t.interTeamSides[index].nameSnapshot || 'נבחרת',
+          logo: t.interTeamSides[index].logoSnapshot || '',
+          matchWins: score.matchWins, matchDraws: score.matchDraws, gameWins: score.gameWins,
+        })) : [];
     // Explicit public projection: do not expose player IDs, staff identities,
     // raw match documents, revisions or operational metadata.
     const names = new Map((t.playerParticipants || []).map(row => [String(row.player), row.nameSnapshot]));

@@ -1,6 +1,7 @@
 import type { PageQuery, PageResult } from '../types/pagination';
 import api from './api';
 import type { Deck } from '../types/deck';
+import type { InterTeamScoreboardSide } from '../types/interTeam';
 import type { Standing } from '../types/internalTournament';
 import type {
   TournamentType,
@@ -39,6 +40,7 @@ export interface PublicTournamentRound {
   }[];
 }
 export interface PublicTournament extends PublicTournamentSummary {
+  teamScore?: InterTeamScoreboardSide[];
   rounds: PublicTournamentRound[];
   standings: (Standing & { deck?: Deck | null })[];
   teamPlayers: boolean;

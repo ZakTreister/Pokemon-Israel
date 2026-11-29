@@ -6,6 +6,7 @@ import { publicTournaments, type PublicTournament } from '../services/publicTour
 import { subscribePublicTournament } from '../services/tournamentLive';
 import { tournamentTypes, tournamentStatuses } from '../../shared/tournamentDomain';
 import { requestError } from '../utils/requestError';
+import InterTeamScoreboard from '../features/tournaments/components/InterTeamScoreboard';
 import TournamentStandings from '../features/tournaments/components/TournamentStandings';
 import TournamentLiveIndicator from '../features/tournaments/components/TournamentLiveIndicator';
 import PublicRoundBench from '../features/tournaments/components/PublicRoundBench';
@@ -55,6 +56,8 @@ export default function TournamentDetailsPage() {
 
   const displayedRound = t?.rounds?.find(round => round.number === selectedRound) || t?.rounds?.[t.rounds.length - 1];
 
+  const cover = t?.image ? <img src={t.image} alt="" className="w-full max-h-72 rounded-lg object-cover" /> : null;
+
   return (
     <div className="container py-12 space-y-5">
       <Link className="text-blue-500" to={t?.eventId ? `/events/${t.eventId}` : "/tournaments"}>→ חזרה לאירועים</Link>
@@ -62,7 +65,7 @@ export default function TournamentDetailsPage() {
       {!t && !error && <p role="status">טוען טורניר...</p>}
       {t && <>
         <div className="cs-public-card p-6 space-y-3">
-          {t.image && <img src={t.image} alt="" className="w-full max-h-72 rounded-lg object-cover" />}
+          {t.type !== 'inter_team' && cover}
           <div className="flex items-center gap-3"><LeagueLogo league={t.type==='quarterly'?'kids':'allStars'} decorative className="size-16 shrink-0"/><h1 className="text-3xl font-extrabold">{t.title}</h1></div>
           <p>{tournamentTypes[t.type]} · {tournamentStatuses[t.lifecycle]}</p>
           {live && <p role="status" className="flex items-center gap-2 text-sm font-semibold" aria-label="מצב עדכונים חיים">
@@ -70,10 +73,12 @@ export default function TournamentDetailsPage() {
             {liveConnection === 'connected' ? 'מתעדכן בזמן אמת' : liveConnection === 'connecting'
               ? 'מתחבר לעדכונים חיים…' : 'החיבור לעדכונים החיים נותק'}
           </p>}
+          {t.type === 'inter_team' && <InterTeamScoreboard sides={t.teamScore || []}/>}
           <p>{new Date(t.date).toLocaleDateString('he-IL')} · {t.location}</p>
           {t.description && <p>{t.description}</p>}
           {t.teamNameSnapshot && <p>{t.teamNameSnapshot}</p>}
           <p>{t.currentParticipants} משתתפים</p>
+          {t.type === 'inter_team' && cover}
         </div>
         {t.phase === 'running' && t.rounds?.length > 0 && (
           <section className="space-y-4" aria-live="polite">
