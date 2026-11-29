@@ -853,4 +853,8 @@ Code is verified for PR review and merge; **do not run historical import yet**. 
 
 ## 2026-11-29 follow-up — public inter-team meetings
 Implementation PR: https://github.com/ZakTreister/Pokemon-Israel/pull/68
-Scope: event links, existing public tournament page/match cards/standings, anonymous read-only live updates; individual standings after completed round one, excluding unfinished rounds. Verification pending.
+Scope: event links, existing public tournament page/match cards/standings, anonymous read-only live updates; individual standings after completed round one, excluding unfinished rounds.
+Implementation commit: `43d49533aaa817642edf1dae057b04b3c2b73675`.
+Verification: focused public projection and inter-team HTTP/socket integration PASS in CI; all 14 UI suites PASS locally; lint PASS (9 existing warnings); build PASS; TypeScript PASS locally and in CI. Full server CI: 145/147 PASS; two existing `eventHub.integration.test.js` SEO tests (lines 261 and 420) still expect retired `/news/:id` sitemap entries. Those tests and the SEO implementation are unchanged from current main and outside this follow-up. No production deployment or merge performed.
+CI: https://github.com/ZakTreister/Pokemon-Israel/actions/runs/46277096225 (server results); https://github.com/ZakTreister/Pokemon-Israel/actions/runs/46277096276 (TypeScript).
+A consolidated-PR UI test selector was narrowed to its intended content-button fieldset because the HTML editor now also renders a fieldset.
