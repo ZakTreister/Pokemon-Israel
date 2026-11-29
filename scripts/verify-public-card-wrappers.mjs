@@ -70,6 +70,14 @@ try {
   await act(async()=>{resolveEvent({...event,category:'all_stars'});await new Promise(resolve=>setImmediate(resolve));});
   assert.match(renderer.root.findAllByType('section')[0].props.className,/purple/);
   unmount();
+  for(const [phase,lifecycle,isLive] of [['setup','upcoming',false],['running','active',true],['completed','completed',false]]){
+   eventsService.get=async()=>({...event,tournaments:[{...event.tournaments[0],type:'inter_team',phase,lifecycle,isLive}]});
+   await mount(Event,'/events/event');
+   const resultLink=renderer.root.findAllByType('a').find(node=>node.props.href==='/tournaments/t1');
+   assert.equal(resultLink.children.join(''),'צפייה בתוצאות');
+   assert.equal(renderer.root.findAllByProps({'aria-label':'LIVE'}).length,isLive?1:0);
+   unmount();
+  }
   eventsService.get=async()=>event;
   await mount(Event,'/events/event');
   assert.match(renderer.root.findAllByType('section')[0].props.className,/bg-hero-navy/);

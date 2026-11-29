@@ -25,3 +25,12 @@ test('public meeting standings appear only after a full round and exclude unfini
   assert.equal(JSON.stringify(live).includes('private-staff'),false);
   assert.equal(Object.hasOwn(live.rounds[0].matches[0],'player1'),false);
 });
+
+test('LIVE is true only after round one is drawn and before completion',()=>{
+  const t=fixture([]);
+  assert.equal(publicTournament(t).isLive,false);
+  t.rounds=[{number:1,matches:[match(null)]}];
+  assert.equal(publicTournament(t).isLive,true);
+  t.phase='completed';t.status='completed';
+  assert.equal(publicTournament(t).isLive,false);
+});

@@ -341,3 +341,39 @@ test('unchecking a participant saves next-round selection and permits drawing wi
   assert.ok(rechecked.nextRoundParticipantIds.includes(unchecked.id));
   assert.deepEqual(rechecked.rounds,next.rounds);
 });
+
+test('creation excludes already disabled Players and round draws repair stale saved eligibility',async()=>{
+  const admin=await User.findOne({role:'admin'});
+  const teams=await Team.create([{name:'Eligibility Alpha',createdBy:admin._id},{name:'Eligibility Beta',createdBy:admin._id}]);
+  const players=await Player.create(teams.flatMap(team=>Array.from({length:3},(_,index)=>({
+    firstName:`Eligible${index}`,lastName:team.name,playerType:'team',city:'Test',team:team._id,isActive:true,
+  }))));
+  const disabled=await Player.create({firstName:'Disabled',lastName:'Before creation',playerType:'team',team:teams[0]._id,isActive:false});
+  const dismissed=await Player.create({firstName:'Dismissed',lastName:'Before creation',playerType:'team',team:teams[0]._id,isActive:true,teamMembershipStatus:'dismissed'});
+  const event=await Event.create({title:'Current eligibility',category:'all_stars',createdBy:admin._id});
+  const created=await ok('/','POST',{teamIds:teams.map(team=>team.id),eventId:event.id,scheduledDate:new Date(Date.now()+86400000).toISOString()},'admin',201);
+  assert.equal(created.playerParticipants.length,6);
+  assert.ok(!created.nextRoundParticipantIds.includes(disabled.id));
+  assert.ok(!created.nextRoundParticipantIds.includes(dismissed.id));
+  // Legacy/imported/cached meeting state can still contain obsolete snapshots.
+  await Tournament.updateOne({_id:created.id},{$set:{date:new Date()},$push:{
+    playerParticipants:{player:disabled._id,team:disabled.team,nameSnapshot:'Disabled Before creation'},
+    nextRoundParticipantIds:disabled._id,
+  }});
+  const first=await ok(`/${created.id}/rounds`,'POST',{expectedRevision:created.revision},'admin');
+  assert.ok(!first.nextRoundParticipantIds.includes(disabled.id));
+  assert.equal(first.playerParticipants.length,7,'historical snapshot remains intact');
+  assert.equal(first.currentParticipants,6);
+  let saved=first;
+  for(const match of first.rounds[0].matches)saved=await ok(`/${created.id}/rounds/1/matches/${match._id}`,'PUT',{
+    expectedRevision:saved.revision,result:{winner:'player1',score1:2,score2:0},
+  },'admin');
+  const original=structuredClone(saved.rounds[0]);
+  await Player.updateOne({_id:players[0]._id},{$set:{isActive:false}});
+  const next=await ok(`/${created.id}/rounds`,'POST',{expectedRevision:saved.revision},'admin');
+  const ids=next.rounds[1].matches.flatMap(match=>[String(match.player1),String(match.player2)]).concat(next.rounds[1].benchPlayerIds.map(String));
+  assert.ok(!ids.includes(disabled.id));
+  assert.ok(!ids.includes(players[0].id));
+  assert.equal(ids.length,5);
+  assert.deepEqual(next.rounds[0],original);
+});

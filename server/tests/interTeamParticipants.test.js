@@ -50,3 +50,17 @@ test('rechecking a child validates that addition but never revalidates unchanged
 test('one participating player per team is still required',async()=>{
   await assert.rejects(planInterTeamParticipants(fixture(),['a1','a2'],noNewPlayers),/מכל נבחרת/);
 });
+
+test('round eligibility intersects current Players with saved selection and historical sides',async()=>{
+  const {eligibleInterTeamRoundParticipants}=await import('../services/interTeamParticipants.js');
+  const tournament=fixture();tournament.nextRoundParticipantIds=['a1','a2','b1'];
+  const before=structuredClone(tournament);
+  const selected=await eligibleInterTeamRoundParticipants(tournament,async ids=>{
+    assert.deepEqual(ids,['a1','a2','b1']);
+    // a2 is disabled/deleted/dismissed (omitted by the eligibility query),
+    // b2 is active but unchecked, and a1 has switched teams.
+    return [{_id:'a1',team:'b'},{_id:'b1',team:'b'},{_id:'b2',team:'b'}];
+  });
+  assert.deepEqual(selected,['b1']);
+  assert.deepEqual(tournament,before);
+});

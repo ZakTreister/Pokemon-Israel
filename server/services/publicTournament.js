@@ -38,6 +38,7 @@ export function publicTournament(t, detail = false, eventCoverUrl = '') {
     image: t.eventId && eventCoverUrl ? eventCoverUrl : tournamentImage(t.image),
     type,
     lifecycle,
+    isLive: lifecycle === 'active' && t.phase === 'running' && (t.rounds || []).length > 0,
     status: t.status,
     engineVersion: t.engineVersion || null,
     phase: t.phase || null,
