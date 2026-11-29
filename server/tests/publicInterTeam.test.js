@@ -49,3 +49,26 @@ test('public bench uses saved round/team names without leaking Player IDs or sta
   t.phase='completed';t.status='completed';t.finalStandings=[];
   assert.deepEqual(publicTournament(t,true).rounds[0].bench,data.rounds[0].bench);
 });
+
+test('public team balance reuses the management score, including partial rounds and excluding the bench',()=>{
+  const t=fixture([]);
+  t.interTeamSides=[{team:'private-a',nameSnapshot:'נבחרת א',logoSnapshot:'/a.png'},{team:'private-b',nameSnapshot:'נבחרת ב',logoSnapshot:'/b.png'}];
+  t.playerParticipants=[{player:'one',team:'private-a',nameSnapshot:'ראשון'},{player:'two',team:'private-b',nameSnapshot:'שני'},{player:'bench',team:'private-a',nameSnapshot:'ספסל'}];
+  t.phase='setup';
+  assert.deepEqual(publicTournament(t,true).teamScore.map(side=>[side.matchWins,side.matchDraws,side.gameWins]),[[0,0,0],[0,0,0]]);
+  t.phase='running';
+  t.rounds=[{number:1,benchPlayerIds:['bench'],matches:[match(win),match(null)]}];
+  const partial=publicTournament(t,true);
+  assert.equal(partial.standings.length,0,'team balance is live even before the first complete round');
+  assert.deepEqual(partial.teamScore,[
+    {name:'נבחרת א',logo:'/a.png',matchWins:1,matchDraws:0,gameWins:2},
+    {name:'נבחרת ב',logo:'/b.png',matchWins:0,matchDraws:0,gameWins:0},
+  ]);
+  t.rounds[0].matches[1].result={winner:'draw',score1:1,score2:1,drawnGames:0};
+  const scored=publicTournament(t,true).teamScore;
+  assert.deepEqual(scored.map(side=>[side.matchWins,side.matchDraws,side.gameWins]),[[1,1,3],[0,1,1]]);
+  assert.ok(!JSON.stringify(scored).includes('private-'));
+  assert.equal(Object.hasOwn(publicTournament(t),'teamScore'),false,'summary lists avoid score calculations');
+  t.phase='completed';t.status='completed';t.finalStandings=[];
+  assert.deepEqual(publicTournament(t,true).teamScore,scored);
+});

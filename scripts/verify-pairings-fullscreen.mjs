@@ -126,7 +126,7 @@ try {
   assert.match(interTeam, /ספסל/);
   assert.match(interTeam, /שמור צימודים/);
   assert.match(interTeam, /סיים מפגש/);
-  assert.match(interTeam, /matchPoints\(result\)/);
+  assert.match(interTeam, /<InterTeamScoreboard sides=/);
   assert.match(interTeam, /group-data-\[fullscreen=true\]:!grid-cols-\[repeat\(auto-fit,minmax\(min\(100%,20rem\),1fr\)\)\]/);
   assert.doesNotMatch(interTeam, /!presenting/);
   // With a 20rem minimum card width and 3/4 gaps of 0.75rem, these

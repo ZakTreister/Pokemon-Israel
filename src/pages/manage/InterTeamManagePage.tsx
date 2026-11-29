@@ -6,6 +6,7 @@ import teamsService from '../../features/teams/teamsService';
 import type { TeamRosterPlayer } from '../../types/team';
 import { subscribeTournament } from '../../services/tournamentLive';
 import { requestError } from '../../utils/requestError';
+import InterTeamScoreboard from '../../features/tournaments/components/InterTeamScoreboard';
 import Button from '../../components/ui/Button';
 import MatchEditor from '../../components/MatchEditor';
 import FullscreenPairings from '../../components/tournaments/FullscreenPairings';
@@ -24,8 +25,6 @@ interface Meeting {
  teamScore:{team:string;matchWins:number;matchDraws:number;gameWins:number}[];
 }
 const getId=(v:string|{_id:string}|null|undefined):string=>v==null?'':typeof v==='string'?v:v._id;
-// Display-only match points (3 per win, 1 per draw), not league meeting points.
-const matchPoints=(score?:Meeting['teamScore'][number])=>score?3*score.matchWins+score.matchDraws:0;
 export default function InterTeamManagePage(){
  const {id=''}=useParams();
  const {user}=useAppSelector(state=>state.auth);
@@ -197,16 +196,11 @@ export default function InterTeamManagePage(){
      <div><h2 className="text-2xl font-extrabold">{data.title}</h2><p>{data.phase==='completed'?'הסתיים':data.phase==='running'?'🔴 LIVE':'בהכנה'}</p></div>
    </header>
    {error&&<p role="alert" className="text-destructive">{error}</p>}
-   <div className="grid grid-cols-2 gap-3">{sides.map(team=>{
+   <InterTeamScoreboard sides={sides.map(team=>{
      const result=data.teamScore.find(row=>getId(row.team)===getId(team.team));
-     return <div key={getId(team.team)} className="rounded-xl border bg-white text-slate-900 p-3 text-center">
-       <img src={team.logoSnapshot||'/pokemon_kids_logo.png'} alt="" className="mx-auto h-14 w-14 object-contain"/>
-       <strong>{team.nameSnapshot}</strong>
-       <p className="text-xl font-extrabold">{matchPoints(result)} נקודות</p>
-       <p className="text-sm">{result?.matchWins??0} ניצחונות · {result?.matchDraws??0} תיקו</p>
-       <p className="text-xs">{result?.gameWins??0} ניצחונות במשחקונים</p>
-     </div>;
-   })}</div>
+     return {name:team.nameSnapshot,logo:team.logoSnapshot,
+       matchWins:result?.matchWins??0,matchDraws:result?.matchDraws??0,gameWins:result?.gameWins??0};
+   })}/>
    {data.phase!=='completed'&&<section className="border rounded-lg bg-white text-slate-900 p-4 space-y-3">
      <div className="flex flex-wrap justify-between items-center gap-2">
        <h3 className="font-bold">משתתפים בסבב הבא</h3>

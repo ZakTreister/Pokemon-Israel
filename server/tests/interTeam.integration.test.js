@@ -245,6 +245,8 @@ test('end-to-end inter-team API, manual swaps, rotating bench, staff live and cl
   const ranked = await (await fetch(`${origin}/api/tournaments/${created.id}`)).json();
   assert.ok(ranked.standings.length > 0);
   assert.equal(ranked.teamPlayers,true);
+  assert.deepEqual(ranked.teamScore.map(side=>[side.matchWins,side.matchDraws,side.gameWins]),latest.teamScore.map(side=>[side.matchWins,side.matchDraws,side.gameWins]));
+  assert.deepEqual(ranked.teamScore.map(side=>side.name),latest.interTeamSides.map(side=>side.nameSnapshot));
   assert.equal(latest.teamScore[0].matchWins,1);
   assert.equal(latest.teamScore[1].matchWins,0);
   assert.equal(latest.teamScore[0].gameWins,4);
