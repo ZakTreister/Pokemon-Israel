@@ -243,6 +243,23 @@ try {
     'public results must not allow any write action');
   unmount();
 
+  for(const result of [
+    {winner:'player1',score1:2,score2:0,drawnGames:0},
+    {winner:'player2',score1:0,score2:2,drawnGames:0},
+    {winner:'draw',score1:1,score2:1,drawnGames:1},
+  ]){
+    await mount(el(PublicMatchCard,{match:{table:4,player1Name:'נווה',player2Name:'עדן',result}}));
+    const first=renderer.root.findByProps({'aria-label':'ניצחונות במשחקונים של נווה'});
+    const second=renderer.root.findByProps({'aria-label':'ניצחונות במשחקונים של עדן'});
+    assert.equal(first.children.join(''),String(result.score1));
+    assert.equal(second.children.join(''),String(result.score2));
+    assert.equal(first.parent.props.dir,'rtl');
+    assert.equal(first.parent.parent.props.dir,'rtl');
+    const winner=result.winner==='player1'?'נווה':result.winner==='player2'?'עדן':null;
+    if(winner){const marker=renderer.root.findAllByType('span').find(node=>node.children.join('')==='מנצח');assert.ok(text(marker.parent).includes(winner));}
+    else assert.ok(text(renderer.toJSON()).includes('תיקו'));
+    unmount();
+  }
   const { store } = await load('store/index.ts');
   const initial = store.getState();
   const fixture = {
