@@ -385,3 +385,31 @@ test('creation excludes already disabled Players and round draws repair stale sa
   assert.equal(ids.length,5);
   assert.deepEqual(next.rounds[0],original);
 });
+
+test('a new meeting stores teams only, previews later rosters and freezes explicit choices on the first draw',async()=>{
+  const admin=await User.findOne({role:'admin'});
+  const teams=await Team.create([{name:'Deferred Alpha',createdBy:admin._id},{name:'Deferred Beta',createdBy:admin._id}]);
+  const event=await Event.create({title:'Deferred meeting',category:'all_stars',createdBy:admin._id});
+  const created=await ok('/','POST',{teamIds:teams.map(team=>team.id),eventId:event.id,scheduledDate:new Date(Date.now()+86400000).toISOString()},'admin',201);
+  const raw=await Tournament.findById(created.id);
+  assert.equal(raw.playerParticipants.length,0);
+  assert.equal(raw.nextRoundParticipantIds,undefined);
+  assert.equal(raw.currentParticipants,0);
+  const players=await Player.create(teams.flatMap(team=>Array.from({length:2},(_,index)=>({firstName:`Deferred${index}`,lastName:team.name,playerType:'team',team:team._id,isActive:true}))));
+  await Tournament.updateOne({_id:created.id},{$set:{date:new Date()}});
+  const preview=await ok(`/${created.id}`,'GET',undefined,'admin');
+  assert.equal(preview.playerParticipants.length,4);
+  assert.equal((await Tournament.findById(created.id)).playerParticipants.length,0,'GET is only a preview');
+  const selected=[players[0].id,players[2].id,players[3].id];
+  const draft=await ok(`/${created.id}/participants`,'PUT',{playerIds:selected,expectedRevision:created.revision},'admin');
+  assert.equal((await Tournament.findById(created.id)).playerParticipants.length,0,'checkbox save is not participant history');
+  const late=await Player.create({firstName:'Late',lastName:'Deferred',playerType:'team',team:teams[0]._id,isActive:true});
+  await Player.updateOne({_id:players[3]._id},{$set:{isActive:false}});
+  const first=await ok(`/${created.id}/rounds`,'POST',{expectedRevision:draft.revision},'admin');
+  assert.deepEqual(first.nextRoundParticipantIds.slice().sort(),[players[0].id,players[2].id].sort());
+  assert.equal(first.playerParticipants.length,2);
+  assert.equal(first.rounds[0].matches.length,1);
+  assert.ok(!first.nextRoundParticipantIds.includes(players[1].id),'active unchecked child is not re-added');
+  assert.ok(!first.nextRoundParticipantIds.includes(late.id),'explicit draft is not widened by later roster additions');
+  assert.equal((await Tournament.findById(created.id)).playerParticipants.length,2);
+});
