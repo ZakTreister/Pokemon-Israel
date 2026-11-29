@@ -30,6 +30,7 @@ export interface PublicTournamentSummary {
 }
 export interface PublicTournamentRound {
   number: number;
+  bench?: { teamName: string; playerNames: string[] }[];
   matches: {
     table: number;
     player1Name: string;

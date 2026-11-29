@@ -572,3 +572,6 @@ Event-linked inter-team tournaments open the existing public `/tournaments/:id` 
 
 ## Event results links and LIVE state (2026-11-29)
 Event tournament buttons use **צפייה בתוצאות** in every lifecycle. An accessible red pulsing LIVE dot is displayed only once at least one round exists, while phase is running and lifecycle is active. Setup and completed events have no LIVE dot. Use a shared indicator that respects reduced motion. The public summary supplies `isLive` derived from persisted tournament state.
+
+## Public bench and mobile results action (2026-11-29)
+Event tournament cards stack the results action below the text on mobile; desktop can place them side by side. Public inter-team rounds expose bench player names grouped by saved team name, without participant/team identifiers or operational metadata. Show the bench below the selected round's matchups, update it through the existing public live subscription, and include each round's bench in completed history. Empty benches show an explicit empty message. Reuse the same read-only bench component in live and historical views; management behavior is unchanged.

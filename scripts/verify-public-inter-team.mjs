@@ -31,10 +31,20 @@ try {
   await mount();assert.equal(subscriptions,0);
   assert.ok(renderer.root.findAllByType('a').some(a=>a.props.href==='/events/event'));
   act(()=>renderer.unmount());
-  data={...data,phase:'running',lifecycle:'active',rounds:[{number:1,matches:[{table:1,player1Name:'ראשון',player2Name:'שני',result:null}]}]};
+  data={...data,phase:'running',lifecycle:'active',rounds:[{number:1,bench:[{teamName:'נבחרת א',playerNames:['ספסל ראשון']}],matches:[{table:1,player1Name:'ראשון',player2Name:'שני',result:null}]}]};
   await mount();assert.equal(subscriptions,1);
   assert.equal(renderer.root.findAllByType('select').length,1);
   assert.equal(renderer.root.findAllByType('table').length,0);
+  const bench=number=>renderer.root.findByProps({'aria-label':`ספסל סבב ${number}`});
+  assert.ok(bench(1).findAllByType('li').some(node=>node.children.join('')==='ספסל ראשון'));
+  data={...data,rounds:[...data.rounds,{number:2,bench:[{teamName:'נבחרת ב',playerNames:['ספסל שני']}],matches:[]}]};
+  await act(async()=>{changed();await flush();});
+  assert.ok(bench(2).findAllByType('li').some(node=>node.children.join('')==='ספסל שני'));
+  await act(async()=>{renderer.root.findByType('select').props.onChange({target:{value:'1'}});});
+  assert.ok(bench(1).findAllByType('li').some(node=>node.children.join('')==='ספסל ראשון'));
+  data={...data,rounds:data.rounds.map(round=>round.number===1?{...round,bench:[{teamName:'נבחרת א',playerNames:['ספסל מעודכן']}]}:round)};
+  await act(async()=>{changed();await flush();});
+  assert.ok(bench(1).findAllByType('li').some(node=>node.children.join('')==='ספסל מעודכן'));
   data={...data,standings:[{player:'one',playerName:'ראשון',position:1,points:3,omp:null,gwp:1,ogp:0}]};
   await act(async()=>{changed();await flush();});
   assert.equal(renderer.root.findAllByType('table').length,1);
@@ -43,5 +53,6 @@ try {
   assert.equal(disconnected,1);
   assert.ok(JSON.stringify(renderer.toJSON()).includes('דירוג סופי'));
   assert.equal(renderer.root.findAllByType('details').length,1);
+  assert.ok(bench(1));assert.ok(bench(2));
   console.log('Public inter-team UI passed: setup, pairings, standings, live refresh, completion cleanup, event backlink.');
 } finally {if(renderer)act(()=>renderer.unmount());await vite.close();delete globalThis.__publicMeetingSubscribe;}

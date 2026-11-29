@@ -7,6 +7,7 @@ import { subscribePublicTournament } from '../services/tournamentLive';
 import { tournamentTypes, tournamentStatuses } from '../../shared/tournamentDomain';
 import { requestError } from '../utils/requestError';
 import TournamentStandings from '../features/tournaments/components/TournamentStandings';
+import PublicRoundBench from '../features/tournaments/components/PublicRoundBench';
 import PublicMatchCard from '../components/tournaments/PublicMatchCard';
 
 export default function TournamentDetailsPage() {
@@ -48,6 +49,8 @@ export default function TournamentDetailsPage() {
     return subscribePublicTournament(id, () => { void refresh(); });
   }, [id, live, refresh]);
 
+  const displayedRound = t?.rounds?.find(round => round.number === selectedRound) || t?.rounds?.[t.rounds.length - 1];
+
   return (
     <div className="container py-12 space-y-5">
       <Link className="text-blue-500" to={t?.eventId ? `/events/${t.eventId}` : "/tournaments"}>→ חזרה לאירועים</Link>
@@ -78,11 +81,12 @@ export default function TournamentDetailsPage() {
               </label>
             </div>
             <div className="grid gap-3 xl:grid-cols-2">
-              {(t.rounds.find(r => r.number === selectedRound) || t.rounds[t.rounds.length - 1]).matches
+              {displayedRound?.matches
                 .slice().sort((a,b) => a.table - b.table).map(match => (
                   <PublicMatchCard key={match.table} match={match} />
                 ))}
             </div>
+            {t.type === 'inter_team' && displayedRound && <PublicRoundBench round={displayedRound}/>}
           </section>
         )}
         {t.type === 'inter_team' && t.lifecycle !== 'completed' && !t.standings.length && (
@@ -106,6 +110,7 @@ export default function TournamentDetailsPage() {
                   {round.matches.slice().sort((a,b) => a.table - b.table).map(match =>
                     <PublicMatchCard key={match.table} match={match} />)}
                 </div>
+                {t.type === 'inter_team' && <PublicRoundBench round={round}/>}
               </section>)}
             </div>
           </details>

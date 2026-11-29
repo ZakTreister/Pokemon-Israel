@@ -34,3 +34,18 @@ test('LIVE is true only after round one is drawn and before completion',()=>{
   t.phase='completed';t.status='completed';
   assert.equal(publicTournament(t).isLive,false);
 });
+
+test('public bench uses saved round/team names without leaking Player IDs or staff metadata',()=>{
+  const t=fixture([{number:1,matches:[match(null)],benchPlayerIds:['bench-player-private'],createdBy:'private-staff'}]);
+  t.interTeamSides=[{team:'team-private',nameSnapshot:'נבחרת א'},{team:'other-private',nameSnapshot:'נבחרת ב'}];
+  t.playerParticipants=[...participants,{player:'bench-player-private',team:'team-private',nameSnapshot:'שחקן ספסל',citySnapshot:'private-city'}];
+  const data=publicTournament(t,true);
+  assert.deepEqual(data.rounds[0].bench,[{teamName:'נבחרת א',playerNames:['שחקן ספסל']}]);
+  const round=JSON.stringify(data.rounds[0]);
+  for(const value of ['bench-player-private','team-private','private-staff','private-city'])assert.ok(!round.includes(value));
+  t.rounds.push({number:2,matches:[match(null)],benchPlayerIds:[]});
+  assert.deepEqual(publicTournament(t,true).rounds[1].bench,[]);
+  assert.deepEqual(publicTournament(t,true).rounds[0].bench,data.rounds[0].bench);
+  t.phase='completed';t.status='completed';t.finalStandings=[];
+  assert.deepEqual(publicTournament(t,true).rounds[0].bench,data.rounds[0].bench);
+});
