@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { publicTournament } from '../services/publicTournament.js';
+
+const participants = [
+  { player: 'one', nameSnapshot: 'ראשון' },
+  { player: 'two', nameSnapshot: 'שני' },
+];
+const match = result => ({table:1,player1:'one',player2:'two',result});
+const win = {winner:'player1',score1:2,score2:0,drawnGames:0,enteredBy:'private-staff'};
+const fixture = rounds => ({id:'meeting',type:'inter_team',engineVersion:'swiss-v1',
+  source:'live',phase:'running',status:'upcoming',playerParticipants:participants,rounds});
+
+test('public meeting standings appear only after a full round and exclude unfinished rounds', () => {
+  const first = {number:1,matches:[match(null)]};
+  assert.deepEqual(publicTournament(fixture([first]),true).standings,[]);
+  first.matches[0].result = win;
+  const finished = publicTournament(fixture([first]),true);
+  assert.equal(finished.standings[0].points,3);
+  assert.equal(finished.teamPlayers,true);
+  const second = {number:2,matches:[match({...win,winner:'player2',score1:0,score2:2}),match(null)]};
+  const live = publicTournament(fixture([first,second]),true);
+  assert.deepEqual(live.standings,finished.standings);
+  assert.equal(live.rounds.length,2);
+  assert.equal(JSON.stringify(live).includes('private-staff'),false);
+  assert.equal(Object.hasOwn(live.rounds[0].matches[0],'player1'),false);
+});

@@ -71,13 +71,15 @@ export function publicTournament(t, detail = false, eventCoverUrl = '') {
           })),
         }))
       : [];
+    const completedRounds = (t.rounds || []).filter(round =>
+      round.matches.length > 0 && round.matches.every(match => match.result));
     data.standings =
-      lifecycle === 'upcoming'
+      lifecycle === 'upcoming' || (type === 'inter_team' && t.engineVersion === 'swiss-v1' && !completedRounds.length)
         ? []
         : t.engineVersion === 'swiss-v1'
           ? (lifecycle === 'completed'
               ? t.finalStandings
-              : calculateStandings(t.playerParticipants, t.rounds)
+              : calculateStandings(t.playerParticipants, type === 'inter_team' ? completedRounds : t.rounds)
             ).map((row) => ({
               player: String(row.player),
               playerName: row.playerName,
@@ -92,7 +94,7 @@ export function publicTournament(t, detail = false, eventCoverUrl = '') {
               ...row,
             }));
     data.teamPlayers =
-      t.engineVersion === 'swiss-v1' && type === 'team_internal';
+      t.engineVersion === 'swiss-v1' && ['team_internal', 'inter_team'].includes(type);
   }
   return data;
 }

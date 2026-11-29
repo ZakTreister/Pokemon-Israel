@@ -169,7 +169,7 @@ try {
   assertFooterActions();
   const allStarsField=()=>renderer.root.findAllByType('label').find(n=>n.children.some(x=>typeof x==='string'&&x.includes('עמוד All Stars'))).findByType('input');
   assert.equal(allStarsField().props.checked,false);
-  const fields=()=>renderer.root.findByType('fieldset');
+  const fields=()=>renderer.root.findAllByType('fieldset').find(field=>field.findAllByType('legend').some(legend=>legend.children.join('')==='כפתור בעמודים אחרים'));
   const checkbox=path=>fields().findAllByType('input').find(n=>n.props.type==='checkbox'&&n.props.value===path);
   await act(async()=>{checkbox(undefined).props.onChange({target:{checked:true}});await new Promise(resolve=>setImmediate(resolve));});
   assert.ok(checkbox('/all-stars'));assert.ok(checkbox('/content/second'));assert.ok(!checkbox('/content/first'));
