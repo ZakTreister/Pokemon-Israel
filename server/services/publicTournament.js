@@ -1,3 +1,4 @@
+import { readRoundTimer } from './roundTimer.js';
 import { tournamentLifecycle, clubRegistrationOpen } from '../../shared/tournamentDomain.js';
 import { calculateInterTeamScore } from './interTeamScore.js';
 import { calculateStandings } from './swiss.js';
@@ -56,6 +57,7 @@ export function publicTournament(t, detail = false, eventCoverUrl = '') {
         : legacyResults(t),
   };
   if (detail) {
+    data.serverTime = new Date().toISOString();
     data.teamScore = type === 'inter_team' && t.engineVersion === 'swiss-v1' && t.interTeamSides?.length === 2
       ? calculateInterTeamScore(t).map((score, index) => ({
           name: t.interTeamSides[index].nameSnapshot || 'נבחרת',
@@ -69,6 +71,9 @@ export function publicTournament(t, detail = false, eventCoverUrl = '') {
     data.rounds = t.engineVersion === 'swiss-v1' && t.phase !== 'setup'
       ? (t.rounds || []).map(round => ({
           number: round.number,
+          timer: ['quarterly', 'inter_team'].includes(type) && t.source === 'live'
+            ? readRoundTimer(t.roundTimers?.get?.(String(round.number)) ?? t.roundTimers?.[String(round.number)])
+            : undefined,
           bench: type === 'inter_team' ? (t.interTeamSides || []).map(side => ({
             teamName: side.nameSnapshot || 'נבחרת',
             playerNames: (round.benchPlayerIds || [])
@@ -108,6 +113,13 @@ export function publicTournament(t, detail = false, eventCoverUrl = '') {
               player: `legacy-${index}`,
               ...row,
             }));
+    if (t.engineVersion === 'swiss-v1' &&
+        (t.source !== 'historical' || (t.rounds || []).length > 0)) {
+      const participated = new Set((t.rounds || []).flatMap(round => round.matches.flatMap(match =>
+        [match.player1, match.player2].filter(Boolean).map(String))));
+      data.standings = data.standings.filter(row => participated.has(row.player))
+        .map((row,index) => ({...row,position:index+1}));
+    }
     data.teamPlayers =
       t.engineVersion === 'swiss-v1' && ['team_internal', 'inter_team'].includes(type);
   }

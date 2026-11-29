@@ -1,6 +1,7 @@
 import type { PageQuery, PageResult } from '../types/pagination';
 import api from './api';
 import type { Deck } from '../types/deck';
+import type { RoundTimerState } from './roundTimer';
 import type { InterTeamScoreboardSide } from '../types/interTeam';
 import type { Standing } from '../types/internalTournament';
 import type {
@@ -31,6 +32,7 @@ export interface PublicTournamentSummary {
 }
 export interface PublicTournamentRound {
   number: number;
+  timer?: RoundTimerState;
   bench?: { teamName: string; playerNames: string[] }[];
   matches: {
     table: number;
@@ -40,6 +42,7 @@ export interface PublicTournamentRound {
   }[];
 }
 export interface PublicTournament extends PublicTournamentSummary {
+  serverTime?: string;
   teamScore?: InterTeamScoreboardSide[];
   rounds: PublicTournamentRound[];
   standings: (Standing & { deck?: Deck | null })[];

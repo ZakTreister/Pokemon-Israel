@@ -209,6 +209,13 @@ test('end-to-end inter-team API, manual swaps, rotating bench, staff live and cl
       anonymous.on('connect',()=>anonymous.emit('tournament:public:subscribe',created.id,resolve));
     });
     assert.deepEqual(await Promise.race([subscribed,delayPromise(5000,'anonymous subscription')]),{ok:true});
+    const timerChanged=new Promise(resolve=>anonymous.once('tournament:public:updated',resolve));
+    const liveTimer=await ok(timerPath,'PUT',{action:'start',expectedTimerVersion:3});
+    assert.deepEqual(await Promise.race([timerChanged,delayPromise(5000,'public timer update')]),{id:created.id});
+    const timerPublic=await (await fetch(`${origin}/api/tournaments/${created.id}`)).json();
+    assert.deepEqual(timerPublic.rounds[0].timer,liveTimer.timer);
+    assert.ok(timerPublic.serverTime);
+    await ok(timerPath,'PUT',{action:'pause',expectedTimerVersion:liveTimer.timer.version});
     const updated = new Promise(resolve => anonymous.once('tournament:public:updated',resolve));
     notifyTournament({app:{get:()=>io}},await Tournament.findById(created.id));
     assert.deepEqual(await Promise.race([updated,delayPromise(5000,'public update')]),{id:created.id});
@@ -245,6 +252,9 @@ test('end-to-end inter-team API, manual swaps, rotating bench, staff live and cl
   const ranked = await (await fetch(`${origin}/api/tournaments/${created.id}`)).json();
   assert.ok(ranked.standings.length > 0);
   assert.equal(ranked.teamPlayers,true);
+  const playedIds=new Set(latest.rounds.flatMap(round=>round.matches.flatMap(match=>[String(match.player1),String(match.player2)])));
+  assert.deepEqual(new Set(ranked.standings.map(row=>row.player)),playedIds);
+  assert.deepEqual(ranked.standings.map(row=>row.position),ranked.standings.map((_,index)=>index+1));
   assert.deepEqual(ranked.teamScore.map(side=>[side.matchWins,side.matchDraws,side.gameWins]),latest.teamScore.map(side=>[side.matchWins,side.matchDraws,side.gameWins]));
   assert.deepEqual(ranked.teamScore.map(side=>side.name),latest.interTeamSides.map(side=>side.nameSnapshot));
   assert.equal(latest.teamScore[0].matchWins,1);
@@ -310,6 +320,10 @@ test('end-to-end inter-team API, manual swaps, rotating bench, staff live and cl
   assert.equal(completedPublic.status, 200, 'completed results can remain public without live viewing');
   assert.equal((await completedPublic.json()).lifecycle,'completed');
   assert.equal((await request(`/${created.id}`,'GET',undefined,'judge')).body.phase,'completed');
+  const formerlyActive=String(done.rounds[0].matches[0].player1);
+  await Player.updateOne({_id:formerlyActive},{$set:{isActive:false}});
+  const retained=await (await fetch(`${origin}/api/tournaments/${created.id}`)).json();
+  assert.ok(retained.standings.some(row=>row.player===formerlyActive),'a child who played retains results regardless of later activation status');
 });
 
 test('unchecking a participant saves next-round selection and permits drawing without changing team membership',async()=>{

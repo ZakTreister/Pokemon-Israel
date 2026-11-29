@@ -4,7 +4,7 @@ import TestRenderer, {act} from 'react-test-renderer';
 import {MemoryRouter,Routes,Route} from 'react-router-dom';
 import {createServer} from 'vite';
 globalThis.localStorage={getItem:()=>null};
-globalThis.window={location:{origin:'http://localhost'}};
+globalThis.window={location:{origin:'http://localhost'},setInterval,clearInterval};
 let changed, connectionChanged, subscriptions=0, disconnected=0;
 globalThis.__publicMeetingSubscribe=(_id,callback,onConnection)=>{
   subscriptions++;changed=callback;connectionChanged=onConnection;return ()=>{disconnected++;};
@@ -21,6 +21,10 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
 try {
   const {publicTournaments}=await vite.ssrLoadModule('/src/services/publicTournaments.ts');
   const {default:Page}=await vite.ssrLoadModule('/src/pages/TournamentDetailsPage.tsx');
+  const {roundTimerApi}=await vite.ssrLoadModule('/src/services/roundTimer.ts');
+  let timerRequests=0;
+  roundTimerApi.get=async()=>{timerRequests++;throw new Error('Public timer must not use staff APIs');};
+  roundTimerApi.update=async()=>{timerRequests++;throw new Error('Public timer must not write');};
   let data={id:'meeting',eventId:'event',title:'מפגש נבחרות',type:'inter_team',engineVersion:'swiss-v1',
     teamScore:[{name:'נבחרת א',logo:'/a.png',matchWins:0,matchDraws:0,gameWins:0},{name:'נבחרת ב',logo:'/b.png',matchWins:0,matchDraws:0,gameWins:0}],
     phase:'setup',lifecycle:'upcoming',date:'2026-11-29',currentParticipants:2,standings:[],rounds:[],teamPlayers:true};
@@ -34,8 +38,20 @@ try {
   assert.equal(points('נבחרת א'),'0');assert.equal(points('נבחרת ב'),'0');
   assert.ok(renderer.root.findAllByType('a').some(a=>a.props.href==='/events/event'));
   act(()=>renderer.unmount());
-  data={...data,phase:'running',lifecycle:'active',rounds:[{number:1,bench:[{teamName:'נבחרת א',playerNames:['ספסל ראשון']}],matches:[{table:1,player1Name:'ראשון',player2Name:'שני',result:null}]}]};
+  data={...data,phase:'running',lifecycle:'active',serverTime:new Date().toISOString(),rounds:[{number:1,timer:{durationSeconds:120,remainingSeconds:75,status:'paused',startedAt:null,version:1},bench:[{teamName:'נבחרת א',playerNames:['ספסל ראשון']}],matches:[{table:1,player1Name:'ראשון',player2Name:'שני',result:null}]}]};
   await mount();assert.equal(subscriptions,1);
+  const clock=()=>renderer.root.findByProps({role:'timer'}).children.join('');
+  assert.equal(clock(),'01:15');
+  assert.equal(renderer.root.findAllByType('input').length,0,'public clock has no duration fields');
+  assert.ok(!renderer.root.findAllByType('button').some(button=>['הפעל','עצור','איפוס','עדכן זמן'].includes(button.children.join(''))));
+  assert.equal(timerRequests,0);
+  data={...data,serverTime:new Date().toISOString(),rounds:[{...data.rounds[0],timer:{...data.rounds[0].timer,status:'running',startedAt:new Date().toISOString(),remainingSeconds:60,version:2}}]};
+  await act(async()=>{changed();await flush();});
+  assert.equal(clock(),'01:00');
+  data={...data,serverTime:new Date().toISOString(),rounds:[{...data.rounds[0],timer:{...data.rounds[0].timer,status:'paused',startedAt:null,remainingSeconds:42,version:3}}]};
+  await act(async()=>{changed();await flush();});
+  assert.equal(clock(),'00:42');
+
   const liveStatus=()=>renderer.root.findByProps({'aria-label':'מצב עדכונים חיים'});
   assert.ok(liveStatus().children.join('').includes('מתחבר לעדכונים חיים'));
   assert.equal(renderer.root.findAllByProps({'aria-label':'LIVE'}).length,0);
@@ -68,6 +84,8 @@ try {
   data={...data,lifecycle:'completed',phase:'completed'};
   await act(async()=>{changed();await flush();});
   assert.equal(disconnected,1);
+  assert.equal(renderer.root.findAllByProps({role:'timer'}).length,0);
+  assert.equal(timerRequests,0);
   assert.equal(points('נבחרת א'),'4');assert.equal(points('נבחרת ב'),'1');
   assert.equal(renderer.root.findAllByProps({'aria-label':'מצב עדכונים חיים'}).length,0);
   assert.ok(JSON.stringify(renderer.toJSON()).includes('דירוג סופי'));

@@ -10,6 +10,7 @@ import InterTeamScoreboard from '../features/tournaments/components/InterTeamSco
 import TournamentStandings from '../features/tournaments/components/TournamentStandings';
 import TournamentLiveIndicator from '../features/tournaments/components/TournamentLiveIndicator';
 import PublicRoundBench from '../features/tournaments/components/PublicRoundBench';
+import RoundTimer from '../components/tournaments/RoundTimer';
 import PublicMatchCard from '../components/tournaments/PublicMatchCard';
 
 export default function TournamentDetailsPage() {
@@ -17,10 +18,12 @@ export default function TournamentDetailsPage() {
   const [t, setTournament] = useState<PublicTournament | null>(null);
   const [error, setError] = useState('');
   const [liveConnection, setLiveConnection] = useState<'connecting' | 'connected' | 'disconnected'>('connecting');
+  const [timerReceivedAt, setTimerReceivedAt] = useState(() => Date.now());
   const [selectedRound, setSelectedRound] = useState<number | null>(null);
   const refresh = useCallback(async () => {
     try {
       const data = await publicTournaments.get(id);
+      setTimerReceivedAt(Date.now());
       setTournament(data);
       setError('');
     } catch (caught) {
@@ -36,7 +39,7 @@ export default function TournamentDetailsPage() {
     setError('');
     setSelectedRound(null);
     void publicTournaments.get(id).then(data => {
-      if (active) setTournament(data);
+      if (active) {setTimerReceivedAt(Date.now());setTournament(data);}
     }).catch(caught => {
       if (active) setError(requestError(caught));
     });
@@ -50,8 +53,10 @@ export default function TournamentDetailsPage() {
   useEffect(() => {
     if (!live) return;
     setLiveConnection('connecting');
-    return subscribePublicTournament(id, () => { void refresh(); },
+    const unsubscribe = subscribePublicTournament(id, () => { void refresh(); },
       connected => setLiveConnection(connected ? 'connected' : 'disconnected'));
+    const interval = window.setInterval(() => { void refresh(); }, 15000);
+    return () => { window.clearInterval(interval); unsubscribe(); };
   }, [id, live, refresh]);
 
   const displayedRound = t?.rounds?.find(round => round.number === selectedRound) || t?.rounds?.[t.rounds.length - 1];
@@ -94,6 +99,10 @@ export default function TournamentDetailsPage() {
                 </select>
               </label>
             </div>
+            {displayedRound?.timer && t.serverTime && <RoundTimer
+              key={`${id}:${displayedRound.number}`} tournamentId={id} roundNumber={displayedRound.number}
+              endpoint="" readOnly receivedAt={timerReceivedAt}
+              publicSnapshot={{roundNumber:displayedRound.number,timer:displayedRound.timer,serverTime:t.serverTime}}/>}
             <div className="grid gap-3 xl:grid-cols-2">
               {displayedRound?.matches
                 .slice().sort((a,b) => a.table - b.table).map(match => (
