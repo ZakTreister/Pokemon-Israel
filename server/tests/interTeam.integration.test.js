@@ -104,7 +104,10 @@ test('end-to-end inter-team API, manual swaps, rotating bench, staff live and cl
   await Tournament.updateOne({_id:created.id},{$set:{date:new Date()}});
   assert.equal(created.phase,'setup');
   assert.equal(created.interTeamSides.length,2);
-  assert.equal(created.playerParticipants.length,8);
+  assert.equal(created.playerParticipants.length,8,'setup response previews the current roster');
+  const storedSetup=await Tournament.findById(created.id);
+  assert.equal(storedSetup.playerParticipants.length,0);
+  assert.equal(storedSetup.nextRoundParticipantIds,undefined);
   assert.ok((await ok('/active')).some(row=>row.id===created.id && row.phase==='setup'),
     'setup meetings can be reopened from the dashboard');
   assert.equal((await request(`/public/${created.id}`, 'GET', undefined, null)).status,401);
@@ -356,13 +359,18 @@ test('creation excludes already disabled Players and round draws repair stale sa
   assert.ok(!created.nextRoundParticipantIds.includes(disabled.id));
   assert.ok(!created.nextRoundParticipantIds.includes(dismissed.id));
   // Legacy/imported/cached meeting state can still contain obsolete snapshots.
-  await Tournament.updateOne({_id:created.id},{$set:{date:new Date()},$push:{
+  await Tournament.updateOne({_id:created.id},{$set:{date:new Date(),nextRoundParticipantIds:[...created.nextRoundParticipantIds,disabled.id]},$push:{
     playerParticipants:{player:disabled._id,team:disabled.team,nameSnapshot:'Disabled Before creation'},
-    nextRoundParticipantIds:disabled._id,
   }});
-  const first=await ok(`/${created.id}/rounds`,'POST',{expectedRevision:created.revision},'admin');
+  const cleaned=await ok(`/${created.id}/participants`,'PUT',{
+    playerIds:[...created.nextRoundParticipantIds,disabled.id],expectedRevision:created.revision,
+  },'admin');
+  assert.equal(cleaned.currentParticipants,6);
+  assert.ok(!cleaned.nextRoundParticipantIds.includes(disabled.id));
+  assert.equal((await Tournament.findById(created.id)).playerParticipants.length,0);
+  const first=await ok(`/${created.id}/rounds`,'POST',{expectedRevision:cleaned.revision},'admin');
   assert.ok(!first.nextRoundParticipantIds.includes(disabled.id));
-  assert.equal(first.playerParticipants.length,7,'historical snapshot remains intact');
+  assert.equal(first.playerParticipants.length,6,'first draw freezes only actual eligible participants');
   assert.equal(first.currentParticipants,6);
   let saved=first;
   for(const match of first.rounds[0].matches)saved=await ok(`/${created.id}/rounds/1/matches/${match._id}`,'PUT',{

@@ -3,14 +3,13 @@ import asyncHandler from 'express-async-handler';
 import Tournament from '../models/tournamentModel.js';
 import Event from '../models/eventModel.js';
 import Team from '../models/teamModel.js';
-import Player from '../models/playerModel.js';
 import { protect, authorize } from '../middleware/authMiddleware.js';
 import { SWISS_POLICY, calculateStandings, validateScore } from '../services/swiss.js';
 import { planInterTeamRound, validateInterTeamPairings } from '../services/interTeamPairings.js';
 import { notifyTournament } from '../services/tournamentLive.js';
 import { createRoundTimer, stopRoundTimer } from '../services/roundTimer.js';
 import { getRoundTimer, updateRoundTimer } from '../controllers/roundTimerController.js';
-import { planInterTeamParticipants, eligibleInterTeamRoundParticipants } from '../services/interTeamParticipants.js';
+import { planInterTeamParticipants, planInterTeamDrawParticipants, previewInterTeamParticipants } from '../services/interTeamParticipants.js';
 import { withRosterLocks } from '../services/rosterLock.js';
 import { calculateInterTeamScore } from '../services/interTeamScore.js';
 
@@ -18,8 +17,9 @@ const router = express.Router();
 const israelDay = value => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit'}).format(value);
 const validId = value => typeof value === 'string' && /^[a-f\d]{24}$/i.test(value);
 const fail = (code, message) => { const error = new Error(message); error.statusCode = code; throw error; };
-const serial = doc => ({
+const serial = async doc => ({
   ...doc.toJSON(),
+  ...(doc.phase==='setup'&&!doc.rounds.length ? await previewInterTeamParticipants(doc) : {}),
   standings: calculateStandings(doc.playerParticipants, doc.rounds),
   teamScore: calculateInterTeamScore(doc),
 });
@@ -40,10 +40,6 @@ async function save(req, doc, updates) {
   notifyTournament(req,updated);
   return serial(updated);
 }
-const snapshot = player => ({
-  player:player._id, team:player.team,
-  nameSnapshot:`${player.firstName} ${player.lastName}`, citySnapshot:player.city || '',
-});
 
 router.use(protect,authorize('admin','judge'));
 router.get('/',asyncHandler(async(req,res)=>{
@@ -83,15 +79,11 @@ router.post('/',asyncHandler(async(req,res)=>{
     if(fixture.tournament){
       const existing=await Tournament.findOne({_id:fixture.tournament,eventId:event._id,type:'inter_team'});
       if(!existing)fail(409,'המפגש משויך לטורניר שאינו זמין');
-      return res.json(serial(existing));
+      return res.json(await serial(existing));
     }
   }
   const teams=await Team.find({_id:{$in:teamIds},isActive:true});
   if (teams.length!==2) fail(400,'יש לבחור שתי נבחרות פעילות');
-  const players=await Player.find({team:{$in:teamIds},playerType:'team',isActive:true,
-    teamMembershipStatus:{$ne:'dismissed'}}).sort({firstName:1,lastName:1,_id:1});
-  if (teamIds.some(id=>!players.some(p=>String(p.team)===id))) fail(400,'לכל נבחרת נדרש שחקן פעיל');
-  if (players.length > 128) fail(400,'ניתן לפתוח מפגש עם עד 128 משתתפים');
   const ordered=teamIds.map(id=>teams.find(t=>String(t._id)===id));
   const now=new Date();
   const doc=await Tournament.create({
@@ -99,12 +91,11 @@ router.post('/',asyncHandler(async(req,res)=>{
     title:`${ordered[0].name} מול ${ordered[1].name}`,
     description:'מפגש בין נבחרות',date:scheduledDate||fixture?.date||now,registrationDeadline:scheduledDate||fixture?.date||now,
     location:(scheduled?req.body.location?.trim():fixture?.location)||ordered.map(t=>t.name).join(' / '),image:'',
-    maxParticipants:128,currentParticipants:players.length,source:'live',phase:'setup',
+    maxParticipants:128,currentParticipants:0,source:'live',phase:'setup',
     status:'upcoming',createdBy:req.user._id,
     ...(event?{eventId:event._id}:{}),
     interTeamSides:ordered.map(t=>({team:t._id,nameSnapshot:t.name,logoSnapshot:t.toJSON().logo})),
-    playerParticipants:players.map(snapshot),
-    nextRoundParticipantIds:players.map(p=>p._id),
+    playerParticipants:[],
   });
   if(event&&fixture){
     const result=await Event.updateOne({
@@ -116,12 +107,12 @@ router.post('/',asyncHandler(async(req,res)=>{
       const matched=fresh?.fixtures.id(fixture._id);
       if(matched?.tournament){
         const existing=await Tournament.findOne({_id:matched.tournament,eventId:event._id,type:'inter_team'});
-        if(existing) return res.json(serial(existing));
+        if(existing) return res.json(await serial(existing));
       }
       fail(409,'המפגש כבר הופעל או עודכן במקביל');
     }
   }
-  res.status(201).json(serial(doc));
+  res.status(201).json(await serial(doc));
 }));
 router.get('/active',asyncHandler(async(req,res)=>{
   const assigned=req.user.role==='admin'?null:await Team.find({teacher:req.user._id}).distinct('_id');
@@ -149,31 +140,35 @@ router.use('/:id',asyncHandler(async(req,res,next)=>{
 const interTeamTimerScope = (req, res, next) => { req.timerType = 'inter_team'; next(); };
 router.get('/:id/rounds/:roundNumber/timer', interTeamTimerScope, getRoundTimer);
 router.put('/:id/rounds/:roundNumber/timer', interTeamTimerScope, updateRoundTimer);
-router.get('/:id',asyncHandler(async(req,res)=>res.json(serial(await get(req.params.id)))));
+router.get('/:id',asyncHandler(async(req,res)=>res.json(await serial(await get(req.params.id)))));
 router.put('/:id/participants',asyncHandler(async(req,res)=>{
   const doc=await get(req.params.id);
   const ids=req.body.playerIds;
   if (!Array.isArray(ids)||ids.length<2||ids.length>128||!ids.every(validId)||new Set(ids).size!==ids.length)
     fail(400,'בחירת משתתפים אינה חוקית');
-  const updates=await planInterTeamParticipants(doc,ids);
-  res.json(await save(req,doc,updates));
+  const result=await withRosterLocks(doc.interTeamSides.map(side=>side.team),async()=>{
+    const updates=await planInterTeamParticipants(doc,ids);
+    return save(req,doc,updates);
+  });
+  res.json(result);
 }));
 router.post('/:id/rounds',asyncHandler(async(req,res)=>{
   const doc=await get(req.params.id);
   if (doc.phase==='setup'&&israelDay(doc.date)>israelDay(new Date())) fail(400,'מועד המפגש טרם הגיע');
   if (doc.rounds.length>=16) fail(400,'ניתן לקיים עד 16 סבבים');
   const result=await withRosterLocks(doc.interTeamSides.map(side=>side.team),async()=>{
-    const eligibleIds=await eligibleInterTeamRoundParticipants(doc);
+    const participants=await planInterTeamDrawParticipants(doc);
+    const eligibleIds=participants.nextRoundParticipantIds;
     let plan;
     try {
-      plan=planInterTeamRound({participants:doc.playerParticipants,rounds:doc.rounds,
+      plan=planInterTeamRound({participants:participants.playerParticipants,rounds:doc.rounds,
         teamIds:doc.interTeamSides.map(s=>s.team),eligibleIds});
     } catch(error){fail(400,error.message);}
     const now=new Date();
     const previousTimer=doc.roundTimers?.get(String(doc.rounds.length));
     const round={number:doc.rounds.length+1,createdAt:now,createdBy:req.user._id,...plan};
     return save(req,doc,{phase:'running',
-      nextRoundParticipantIds:eligibleIds,currentParticipants:eligibleIds.length,
+      ...participants,
       rounds:[...doc.rounds.map(r=>r.toObject()),round],
       [`roundTimers.${round.number}`]:createRoundTimer(previousTimer?.durationSeconds),
       ...(previousTimer?.status==='running'?{
