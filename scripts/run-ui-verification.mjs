@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 
 // Run every independent UI suite even when an earlier one fails.
 const suites = [
+  "scripts/verify-inter-team-participants.mjs",
   "scripts/verify-public-inter-team.mjs",
   "scripts/verify-stage-a-ui.mjs",
   "scripts/verify-internal-tournament-ui.mjs",

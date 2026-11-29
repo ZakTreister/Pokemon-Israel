@@ -60,3 +60,6 @@ All staff mutations except initial creation require `expectedRevision` for colli
 
 ## Live round clock (2026-11-24)
 The current encounter round has a persistent staff-only countdown shown above match tables. Pairing a round creates a **stopped** clock; a judge/admin must start it explicitly after players have taken their seats. Staff may pause/resume/configure between or within rounds, and enlarge just the clock. Each next round inherits the chosen duration but never auto-starts; all clients synchronize via the authenticated tournament Socket.IO room. See [ROUND_TIMERS.md](ROUND_TIMERS.md) for the canonical timer behavior and API.
+
+## Participant checkbox deselection (2026-11-29)
+Unchecking a child changes only `nextRoundParticipantIds`. The child remains in the team roster and visible as an unchecked choice; historical snapshots, pairings and scores are preserved. Saving a reduced selection validates that both meeting sides still participate, but does not revalidate every retained child's current global team membership. Only additions/rechecked children are validated against current active team Players. A previously recorded child cannot switch meeting sides by being rechecked. The next draw uses the saved selection only.

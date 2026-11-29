@@ -306,3 +306,38 @@ test('end-to-end inter-team API, manual swaps, rotating bench, staff live and cl
   assert.equal((await completedPublic.json()).lifecycle,'completed');
   assert.equal((await request(`/${created.id}`,'GET',undefined,'judge')).body.phase,'completed');
 });
+
+test('unchecking a participant saves next-round selection and permits drawing without changing team membership',async()=>{
+  const admin=await User.findOne({role:'admin'});
+  const teams=await Team.create([{name:'Checkbox Alpha',createdBy:admin._id},{name:'Checkbox Beta',createdBy:admin._id}]);
+  const players=await Player.create(teams.flatMap(team=>Array.from({length:3},(_,index)=>({
+    firstName:`Checkbox${index}`,lastName:team.name,playerType:'team',city:'Test',team:team._id,isActive:true,
+  }))));
+  const event=await Event.create({title:'Checkbox meeting',category:'all_stars',createdBy:admin._id});
+  let doc=await ok('/','POST',{teamIds:teams.map(team=>team.id),eventId:event.id,scheduledDate:new Date(Date.now()+86400000).toISOString()},'admin',201);
+  await Tournament.updateOne({_id:doc.id},{$set:{date:new Date()}});
+  const first=await ok(`/${doc.id}/rounds`,'POST',{expectedRevision:doc.revision},'admin');
+  doc=first;
+  for(const match of first.rounds[0].matches)doc=await ok(`/${doc.id}/rounds/1/matches/${match._id}`,'PUT',{
+    expectedRevision:doc.revision,result:{winner:'player1',score1:2,score2:0},
+  },'admin');
+  const oldRounds=structuredClone(doc.rounds);
+  const unchecked=players[0];
+  const selected=players.filter(player=>player.id!==unchecked.id).map(player=>player.id);
+  const saved=await ok(`/${doc.id}/participants`,'PUT',{playerIds:selected,expectedRevision:doc.revision},'admin');
+  assert.deepEqual(saved.nextRoundParticipantIds,selected);
+  assert.equal(saved.playerParticipants.length,6);
+  assert.deepEqual(saved.rounds,oldRounds);
+  const rosterPlayer=await Player.findById(unchecked.id);
+  assert.equal(String(rosterPlayer.team),String(unchecked.team));
+  assert.equal(rosterPlayer.isActive,true);
+  const next=await ok(`/${doc.id}/rounds`,'POST',{expectedRevision:saved.revision},'admin');
+  assert.equal(next.rounds.length,2);
+  assert.deepEqual(next.rounds[0],oldRounds[0]);
+  const nextPlayers=[...next.rounds[1].matches.flatMap(match=>[String(match.player1),String(match.player2)]),...next.rounds[1].benchPlayerIds.map(String)];
+  assert.ok(!nextPlayers.includes(unchecked.id));
+  assert.equal(nextPlayers.length,5);
+  const rechecked=await ok(`/${doc.id}/participants`,'PUT',{playerIds:players.map(player=>player.id),expectedRevision:next.revision},'admin');
+  assert.ok(rechecked.nextRoundParticipantIds.includes(unchecked.id));
+  assert.deepEqual(rechecked.rounds,next.rounds);
+});
