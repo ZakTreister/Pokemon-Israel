@@ -7,12 +7,15 @@ import { subscribePublicTournament } from '../services/tournamentLive';
 import { tournamentTypes, tournamentStatuses } from '../../shared/tournamentDomain';
 import { requestError } from '../utils/requestError';
 import TournamentStandings from '../features/tournaments/components/TournamentStandings';
+import TournamentLiveIndicator from '../features/tournaments/components/TournamentLiveIndicator';
+import PublicRoundBench from '../features/tournaments/components/PublicRoundBench';
 import PublicMatchCard from '../components/tournaments/PublicMatchCard';
 
 export default function TournamentDetailsPage() {
   const { id = '' } = useParams();
   const [t, setTournament] = useState<PublicTournament | null>(null);
   const [error, setError] = useState('');
+  const [liveConnection, setLiveConnection] = useState<'connecting' | 'connected' | 'disconnected'>('connecting');
   const [selectedRound, setSelectedRound] = useState<number | null>(null);
   const refresh = useCallback(async () => {
     try {
@@ -45,8 +48,12 @@ export default function TournamentDetailsPage() {
     t.phase === 'running' && t.lifecycle === 'active';
   useEffect(() => {
     if (!live) return;
-    return subscribePublicTournament(id, () => { void refresh(); });
+    setLiveConnection('connecting');
+    return subscribePublicTournament(id, () => { void refresh(); },
+      connected => setLiveConnection(connected ? 'connected' : 'disconnected'));
   }, [id, live, refresh]);
+
+  const displayedRound = t?.rounds?.find(round => round.number === selectedRound) || t?.rounds?.[t.rounds.length - 1];
 
   return (
     <div className="container py-12 space-y-5">
@@ -58,6 +65,11 @@ export default function TournamentDetailsPage() {
           {t.image && <img src={t.image} alt="" className="w-full max-h-72 rounded-lg object-cover" />}
           <div className="flex items-center gap-3"><LeagueLogo league={t.type==='quarterly'?'kids':'allStars'} decorative className="size-16 shrink-0"/><h1 className="text-3xl font-extrabold">{t.title}</h1></div>
           <p>{tournamentTypes[t.type]} · {tournamentStatuses[t.lifecycle]}</p>
+          {live && <p role="status" className="flex items-center gap-2 text-sm font-semibold" aria-label="מצב עדכונים חיים">
+            <TournamentLiveIndicator live={liveConnection === 'connected'}/>
+            {liveConnection === 'connected' ? 'מתעדכן בזמן אמת' : liveConnection === 'connecting'
+              ? 'מתחבר לעדכונים חיים…' : 'החיבור לעדכונים החיים נותק'}
+          </p>}
           <p>{new Date(t.date).toLocaleDateString('he-IL')} · {t.location}</p>
           {t.description && <p>{t.description}</p>}
           {t.teamNameSnapshot && <p>{t.teamNameSnapshot}</p>}
@@ -78,11 +90,12 @@ export default function TournamentDetailsPage() {
               </label>
             </div>
             <div className="grid gap-3 xl:grid-cols-2">
-              {(t.rounds.find(r => r.number === selectedRound) || t.rounds[t.rounds.length - 1]).matches
+              {displayedRound?.matches
                 .slice().sort((a,b) => a.table - b.table).map(match => (
                   <PublicMatchCard key={match.table} match={match} />
                 ))}
             </div>
+            {t.type === 'inter_team' && displayedRound && <PublicRoundBench round={displayedRound}/>}
           </section>
         )}
         {t.type === 'inter_team' && t.lifecycle !== 'completed' && !t.standings.length && (
@@ -106,6 +119,7 @@ export default function TournamentDetailsPage() {
                   {round.matches.slice().sort((a,b) => a.table - b.table).map(match =>
                     <PublicMatchCard key={match.table} match={match} />)}
                 </div>
+                {t.type === 'inter_team' && <PublicRoundBench round={round}/>}
               </section>)}
             </div>
           </details>

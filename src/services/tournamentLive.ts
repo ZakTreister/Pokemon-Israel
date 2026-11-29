@@ -35,13 +35,18 @@ export function subscribeTournament(
 }
 
 /** Live public updates; intentionally does not send a staff authentication token. */
-export function subscribePublicTournament(id: string, changed: () => void) {
+export function subscribePublicTournament(
+  id: string, changed: () => void, connectionChanged?: (connected: boolean) => void,
+) {
   const socket = io(api.defaults.baseURL, { reconnection: true });
   socket.on('connect', () => {
     socket.emit('tournament:public:subscribe', id, (response: { ok: boolean }) => {
+      connectionChanged?.(response.ok);
       if (response.ok) changed();
     });
   });
+  socket.on('disconnect', () => connectionChanged?.(false));
+  socket.on('connect_error', () => connectionChanged?.(false));
   socket.on('tournament:public:updated', (event: { id: string }) => {
     if (event.id === id) changed();
   });

@@ -20,13 +20,17 @@ export default function PublicMatchCard({ match }: { match: PublicMatch }) {
           {bye ? 'BYE' : finished ? 'תוצאה סופית' : 'טרם הוזנה תוצאה'}
         </span>
       </header>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2 items-stretch">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2 items-stretch" dir="rtl">
         <div className={playerClass(winner === 'player1' || bye)}>
           {match.player1Name}
           {(winner === 'player1' || bye) && <span className="block text-xs font-normal mt-1">מנצח</span>}
         </div>
-        <div className="flex items-center justify-center min-w-12 px-1 font-black tabular-nums" dir="ltr">
-          {bye ? '3 נק׳' : result ? `${result.score1}–${result.score2}` : 'VS'}
+        <div className="flex items-center justify-center gap-1 min-w-12 px-1 font-black tabular-nums" dir="rtl">
+          {bye ? '3 נק׳' : result ? <>
+            <span dir="ltr" aria-label={`ניצחונות במשחקונים של ${match.player1Name}`}>{result.score1}</span>
+            <span aria-hidden="true">–</span>
+            <span dir="ltr" aria-label={`ניצחונות במשחקונים של ${match.player2Name}`}>{result.score2}</span>
+          </> : 'VS'}
         </div>
         <div className={playerClass(winner === 'player2')}>
           {match.player2Name || 'BYE'}

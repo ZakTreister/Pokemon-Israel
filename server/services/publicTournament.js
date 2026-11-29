@@ -58,9 +58,16 @@ export function publicTournament(t, detail = false, eventCoverUrl = '') {
     // Explicit public projection: do not expose player IDs, staff identities,
     // raw match documents, revisions or operational metadata.
     const names = new Map((t.playerParticipants || []).map(row => [String(row.player), row.nameSnapshot]));
+    const participantTeams = new Map((t.playerParticipants || []).map(row => [String(row.player), String(row.team)]));
     data.rounds = t.engineVersion === 'swiss-v1' && t.phase !== 'setup'
       ? (t.rounds || []).map(round => ({
           number: round.number,
+          bench: type === 'inter_team' ? (t.interTeamSides || []).map(side => ({
+            teamName: side.nameSnapshot || 'נבחרת',
+            playerNames: (round.benchPlayerIds || [])
+              .filter(player => participantTeams.get(String(player)) === String(side.team))
+              .map(player => names.get(String(player)) || 'שחקן'),
+          })).filter(group => group.playerNames.length > 0) : [],
           matches: round.matches.map(match => ({
             table: match.table,
             player1Name: names.get(String(match.player1)) || 'שחקן',

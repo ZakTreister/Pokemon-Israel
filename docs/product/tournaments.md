@@ -572,3 +572,11 @@ Event-linked inter-team tournaments open the existing public `/tournaments/:id` 
 
 ## Event results links and LIVE state (2026-11-29)
 Event tournament buttons use **צפייה בתוצאות** in every lifecycle. An accessible red pulsing LIVE dot is displayed only once at least one round exists, while phase is running and lifecycle is active. Setup and completed events have no LIVE dot. Use a shared indicator that respects reduced motion. The public summary supplies `isLive` derived from persisted tournament state.
+
+## Public bench and mobile results action (2026-11-29)
+Event tournament cards stack the results action below the text on mobile; desktop can place them side by side. Public inter-team rounds expose bench player names grouped by saved team name, without participant/team identifiers or operational metadata. Show the bench below the selected round's matchups, update it through the existing public live subscription, and include each round's bench in completed history. Empty benches show an explicit empty message. Reuse the same read-only bench component in live and historical views; management behavior is unchanged.
+
+Public live pages display a red pulsing dot beside **מתעדכן בזמן אמת** only after the anonymous subscription is acknowledged. While connecting or disconnected, show truthful connection status without the LIVE dot. Remove the indicator on completion; use the existing shared reduced-motion-aware red dot and public Socket.IO connection.
+
+## Public match score orientation (2026-11-29)
+Public match cards use an explicit RTL player grid and matching RTL score layout. Render each player's game-win count as a separate isolated number, associated with that player's name; do not use a forced-LTR combined score string inside RTL player positions. Winner highlighting, result values and historical records are unchanged.
