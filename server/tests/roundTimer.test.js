@@ -68,3 +68,19 @@ test('new round freezes old running clock without restarting the next one', () =
   assert.equal(next.status, 'ready');
   assert.equal(next.remainingSeconds, 1200);
 });
+
+test('timer changes notify public viewers with an identifier only and retain full staff snapshots',async()=>{
+  const {notifyRoundTimer}=await import('../services/tournamentLive.js');
+  const messages=[];
+  const io={to:room=>({emit:(event,payload)=>messages.push({room,event,payload})})};
+  const request={app:{get:()=>io}};
+  const timer={roundNumber:1,timer:createRoundTimer(),serverTime:new Date().toISOString()};
+  notifyRoundTimer(request,{id:'meeting',type:'inter_team'},timer);
+  assert.deepEqual(messages.find(message=>message.room==='public-tournament:meeting'),{
+    room:'public-tournament:meeting',event:'tournament:public:updated',payload:{id:'meeting'},
+  });
+  assert.deepEqual(messages.find(message=>message.room==='internal-tournament:meeting').payload,{id:'meeting',...timer});
+  messages.length=0;
+  notifyRoundTimer(request,{id:'internal',type:'team_internal'},timer);
+  assert.equal(messages.length,1,'internal-team timers are not broadcast publicly');
+});

@@ -72,3 +72,32 @@ test('public team balance reuses the management score, including partial rounds 
   t.phase='completed';t.status='completed';t.finalStandings=[];
   assert.deepEqual(publicTournament(t,true).teamScore,scored);
 });
+
+test('public standings exclude bench-only and unselected children but retain anyone who played',()=>{
+  const t=fixture([{number:1,matches:[match(win)],benchPlayerIds:['bench-only']}]);
+  t.playerParticipants=[...participants,{player:'bench-only',nameSnapshot:'רק ספסל'},
+    {player:'unchecked',nameSnapshot:'לא משתתף'}];
+  t.nextRoundParticipantIds=['one']; // two played, then was unchecked for the next round.
+  const before=structuredClone(t);
+  const data=publicTournament(t,true);
+  assert.deepEqual(data.standings.map(row=>row.player),['one','two']);
+  assert.deepEqual(data.standings.map(row=>row.position),[1,2]);
+  assert.deepEqual(t,before,'public filtering must not edit history or current eligibility');
+  t.phase='completed';t.status='completed';
+  t.finalStandings=[...data.standings,{player:'bench-only',playerName:'רק ספסל',position:3,points:0}];
+  assert.deepEqual(publicTournament(t,true).standings.map(row=>row.player),['one','two']);
+  t.type='quarterly';
+  assert.deepEqual(publicTournament(t,true).standings.map(row=>row.player),['one','two'],'the shared club page also omits never-played snapshots');
+});
+
+test('public timer projection uses persisted clocks without operational metadata',()=>{
+  const t=fixture([{number:1,matches:[match(null)]}]);
+  const timer={durationSeconds:300,remainingSeconds:270,status:'running',startedAt:'2026-11-29T16:00:00Z',version:3};
+  t.roundTimers=new Map([['1',{...timer,privateAudit:'staff-only'}]]);
+  const data=publicTournament(t,true);
+  assert.deepEqual(data.rounds[0].timer,timer);
+  assert.ok(Number.isFinite(Date.parse(data.serverTime)));
+  assert.ok(!JSON.stringify(data).includes('staff-only'));
+  t.roundTimers.set('1',{...timer,status:'paused',startedAt:null,remainingSeconds:200,version:4});
+  assert.equal(publicTournament(t,true).rounds[0].timer.remainingSeconds,200);
+});

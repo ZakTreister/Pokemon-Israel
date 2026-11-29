@@ -60,11 +60,12 @@ export function configureTournamentLive(io) {
 }
 
 export function notifyRoundTimer(req, tournament, payload) {
-  // Authenticated staff room only, separate from tournament.revision.
+  // Full timer snapshot stays in the staff channel. Public viewers refetch.
   req.app.get('io')?.to(staffRoom(tournament.id)).emit('tournament:timer:updated', {
     id: tournament.id,
     ...payload,
   });
+  notifyPublicTournament(req, tournament);
 }
 
 export function notifyTournament(req, tournament, deleted = false) {
@@ -74,6 +75,10 @@ export function notifyTournament(req, tournament, deleted = false) {
   // freshly projected public DTO over HTTP. This final update also closes live
   // viewers' sockets when the tournament finishes.
   // Club and inter-team spectators share the identifier-only public channel.
+  notifyPublicTournament(req, tournament);
+}
+
+function notifyPublicTournament(req, tournament) {
   if (['quarterly', 'inter_team'].includes(tournament.type) || tournament.type == null) {
     req.app.get('io')?.to(publicRoom(tournament.id)).emit('tournament:public:updated', {
       id: tournament.id,

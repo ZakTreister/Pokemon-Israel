@@ -15,6 +15,9 @@ interface RoundTimerProps {
   roundNumber: number;
   endpoint: string;
   notification?: RoundTimerNotification | null;
+  readOnly?: boolean;
+  publicSnapshot?: RoundTimerSnapshot;
+  receivedAt?: number;
 }
 
 const formatTime = (seconds: number) => {
@@ -29,7 +32,7 @@ const formatTime = (seconds: number) => {
 };
 
 export default function RoundTimer({
-  tournamentId, roundNumber, endpoint, notification,
+  tournamentId, roundNumber, endpoint, notification, readOnly = false, publicSnapshot, receivedAt,
 }: RoundTimerProps) {
   const [snapshot, setSnapshot] = useState<SyncedSnapshot | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -39,11 +42,11 @@ export default function RoundTimer({
   const [error, setError] = useState('');
   const [full, setFull] = useState(false);
 
-  const receive = useCallback((value: RoundTimerSnapshot) => {
+  const receive = useCallback((value: RoundTimerSnapshot, received?: number) => {
     if (value.roundNumber !== roundNumber) return;
     const incoming = {
       ...value,
-      offsetMs: Date.parse(value.serverTime) - Date.now(),
+      offsetMs: Date.parse(value.serverTime) - (received ?? Date.now()),
     };
     setSnapshot(current =>
       current && current.timer.version > incoming.timer.version ? current : incoming);
@@ -60,11 +63,16 @@ export default function RoundTimer({
   }, [endpoint, receive]);
 
   useEffect(() => {
+    if (readOnly) return;
     // The timer also reconciles via HTTP on reconnect or missed socket updates.
     void refresh();
     const interval = window.setInterval(() => void refresh(), 15000);
     return () => window.clearInterval(interval);
-  }, [refresh]);
+  }, [refresh, readOnly]);
+
+  useEffect(() => {
+    if (readOnly && publicSnapshot) receive(publicSnapshot, receivedAt);
+  }, [readOnly, publicSnapshot, receivedAt, receive]);
 
   useEffect(() => {
     if (notification?.id === tournamentId && notification.roundNumber === roundNumber)
@@ -117,7 +125,7 @@ export default function RoundTimer({
     type: 'start' | 'pause' | 'reset' | 'configure',
     nextDuration?: number,
   ) => {
-    if (!timer || busy) return;
+    if (readOnly || !timer || busy) return;
     setBusy(true);
     setError('');
     try {
@@ -165,7 +173,7 @@ export default function RoundTimer({
         </div>}
       </div>
 
-      {timer && <div className="flex flex-wrap items-center justify-center gap-2">
+      {!readOnly && timer && <div className="flex flex-wrap items-center justify-center gap-2">
         {timer.status === 'running' ? (
           <Button type="button" disabled={busy} onClick={() => void action('pause')}>
             <Pause size={17} aria-hidden="true" className="ml-2" /> עצור
@@ -182,7 +190,7 @@ export default function RoundTimer({
         </Button>
       </div>}
 
-      {timer && <div className={full ? 'flex flex-wrap items-center justify-center gap-3' : 'flex flex-wrap items-center justify-center gap-2 border-t pt-3'}>
+      {!readOnly && timer && <div className={full ? 'flex flex-wrap items-center justify-center gap-3' : 'flex flex-wrap items-center justify-center gap-2 border-t pt-3'}>
         <span className="text-sm font-semibold">משך הסבב:</span>
         <label className="flex items-center gap-1 text-sm">
           <input type="number" min={0} max={180} step={1} value={minutes}
@@ -200,9 +208,9 @@ export default function RoundTimer({
           className={full ? 'border-slate-400 bg-slate-900 text-white hover:bg-slate-800' : ''}
           onClick={() => void action('configure', duration)}>עדכן זמן</Button>
       </div>}
-      <p className={full ? 'text-center text-sm text-slate-300' : 'text-center text-xs text-slate-500'}>
+      {!readOnly && <p className={full ? 'text-center text-sm text-slate-300' : 'text-center text-xs text-slate-500'}>
         הטיימר מתחיל רק בלחיצה על הפעל. סיום הזמן אינו מסיים את הסבב.
-      </p>
+      </p>}
       {error && <p role="alert" className={full ? 'text-red-300' : 'text-sm text-red-700'}>{error}</p>}
     </section>
   );
