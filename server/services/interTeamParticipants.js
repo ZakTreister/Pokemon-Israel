@@ -37,3 +37,16 @@ export async function planInterTeamParticipants(tournament, playerIds, loadPlaye
     fail('יש לבחור לפחות שחקן משתתף אחד מכל נבחרת');
   return {playerParticipants: historical, nextRoundParticipantIds: playerIds, currentParticipants: playerIds.length};
 }
+
+/** Pair only currently eligible Players, intersected with the saved checkbox
+ * selection. Historical snapshots are retained even when a child is disabled.
+ */
+export async function eligibleInterTeamRoundParticipants(tournament, loadPlayers = ids =>
+  Player.find({_id: {$in: ids}, playerType: 'team', isActive: true,
+    team: {$in: tournament.interTeamSides.map(side => side.team)},
+    teamMembershipStatus: {$ne: 'dismissed'}}).select('_id team')) {
+  const selected=(tournament.nextRoundParticipantIds ?? tournament.playerParticipants.map(row=>row.player)).map(id);
+  const teamsByPlayer=new Map(tournament.playerParticipants.map(row=>[id(row.player),id(row.team)]));
+  const active=new Map((await loadPlayers(selected)).map(player=>[id(player._id),id(player.team)]));
+  return selected.filter(player=>active.has(player)&&active.get(player)===teamsByPlayer.get(player));
+}

@@ -63,3 +63,6 @@ The current encounter round has a persistent staff-only countdown shown above ma
 
 ## Participant checkbox deselection (2026-11-29)
 Unchecking a child changes only `nextRoundParticipantIds`. The child remains in the team roster and visible as an unchecked choice; historical snapshots, pairings and scores are preserved. Saving a reduced selection validates that both meeting sides still participate, but does not revalidate every retained child's current global team membership. Only additions/rechecked children are validated against current active team Players. A previously recorded child cannot switch meeting sides by being rechecked. The next draw uses the saved selection only.
+
+## Current eligibility at every draw (2026-11-29)
+Before persisting a new round, intersect the saved checkbox selection with current active, non-deleted, non-dismissed team Players still assigned to their historical meeting side. Persist the cleaned next-round IDs and count atomically with the round. Do not add unchecked children, rewrite old rounds, remove historical snapshots or alter permanent membership. Use existing ordered roster locks around eligibility lookup and round persistence. Creation already excludes inactive/dismissed Players; fixture launch may return an already-linked meeting and its existing snapshots, so eligibility must also be checked at draw time.

@@ -10,7 +10,8 @@ import { planInterTeamRound, validateInterTeamPairings } from '../services/inter
 import { notifyTournament } from '../services/tournamentLive.js';
 import { createRoundTimer, stopRoundTimer } from '../services/roundTimer.js';
 import { getRoundTimer, updateRoundTimer } from '../controllers/roundTimerController.js';
-import { planInterTeamParticipants } from '../services/interTeamParticipants.js';
+import { planInterTeamParticipants, eligibleInterTeamRoundParticipants } from '../services/interTeamParticipants.js';
+import { withRosterLocks } from '../services/rosterLock.js';
 import { calculateInterTeamScore } from '../services/interTeamScore.js';
 
 const router = express.Router();
@@ -161,21 +162,26 @@ router.post('/:id/rounds',asyncHandler(async(req,res)=>{
   const doc=await get(req.params.id);
   if (doc.phase==='setup'&&israelDay(doc.date)>israelDay(new Date())) fail(400,'מועד המפגש טרם הגיע');
   if (doc.rounds.length>=16) fail(400,'ניתן לקיים עד 16 סבבים');
-  let plan;
-  try {
-    plan=planInterTeamRound({participants:doc.playerParticipants,rounds:doc.rounds,
-      teamIds:doc.interTeamSides.map(s=>s.team),eligibleIds:doc.nextRoundParticipantIds});
-  } catch(error){fail(400,error.message);}
-  const now=new Date();
-  const previousTimer=doc.roundTimers?.get(String(doc.rounds.length));
-  const round={number:doc.rounds.length+1,createdAt:now,createdBy:req.user._id,...plan};
-  res.json(await save(req,doc,{phase:'running',
-    rounds:[...doc.rounds.map(r=>r.toObject()),round],
-    [`roundTimers.${round.number}`]:createRoundTimer(previousTimer?.durationSeconds),
-    ...(previousTimer?.status==='running'?{
-      [`roundTimers.${round.number-1}`]:stopRoundTimer(previousTimer,now),
-    }:{}),
-  }));
+  const result=await withRosterLocks(doc.interTeamSides.map(side=>side.team),async()=>{
+    const eligibleIds=await eligibleInterTeamRoundParticipants(doc);
+    let plan;
+    try {
+      plan=planInterTeamRound({participants:doc.playerParticipants,rounds:doc.rounds,
+        teamIds:doc.interTeamSides.map(s=>s.team),eligibleIds});
+    } catch(error){fail(400,error.message);}
+    const now=new Date();
+    const previousTimer=doc.roundTimers?.get(String(doc.rounds.length));
+    const round={number:doc.rounds.length+1,createdAt:now,createdBy:req.user._id,...plan};
+    return save(req,doc,{phase:'running',
+      nextRoundParticipantIds:eligibleIds,currentParticipants:eligibleIds.length,
+      rounds:[...doc.rounds.map(r=>r.toObject()),round],
+      [`roundTimers.${round.number}`]:createRoundTimer(previousTimer?.durationSeconds),
+      ...(previousTimer?.status==='running'?{
+        [`roundTimers.${round.number-1}`]:stopRoundTimer(previousTimer,now),
+      }:{}),
+    });
+  });
+  res.json(result);
 }));
 router.put('/:id/rounds/:number/pairings',asyncHandler(async(req,res)=>{
   const doc=await get(req.params.id);

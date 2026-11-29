@@ -20,6 +20,7 @@ export interface PublicTournamentSummary {
   status: string;
   engineVersion?: string | null;
   phase?: string | null;
+  isLive?: boolean;
   currentParticipants: number;
   maxParticipants: number | null;
   registrationDeadline: string;

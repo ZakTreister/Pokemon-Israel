@@ -569,3 +569,6 @@ Both regular/club Swiss management and inter-team encounter management display t
 
 ## 2026-11-29 — public inter-team meeting view
 Event-linked inter-team tournaments open the existing public `/tournaments/:id` page in setup, running and completed states. Reuse public matchup cards, round selection, standings and anonymous identifier-only Socket.IO. Staff mutation routes remain authenticated. Connect only while running, refetch on reconnect/update and disconnect on completion. Individual meeting standings become available after the first fully scored round and include fully completed rounds only; an in-progress round does not change that ranking. Completed meetings retain final standings and round history. This supersedes previous club-only live-view restrictions; the homepage live discovery remains club-only.
+
+## Event results links and LIVE state (2026-11-29)
+Event tournament buttons use **צפייה בתוצאות** in every lifecycle. An accessible red pulsing LIVE dot is displayed only once at least one round exists, while phase is running and lifecycle is active. Setup and completed events have no LIVE dot. Use a shared indicator that respects reduced motion. The public summary supplies `isLive` derived from persisted tournament state.
