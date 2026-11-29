@@ -5,9 +5,9 @@ import {MemoryRouter,Routes,Route} from 'react-router-dom';
 import {createServer} from 'vite';
 globalThis.localStorage={getItem:()=>null};
 globalThis.window={location:{origin:'http://localhost'}};
-let changed, subscriptions=0, disconnected=0;
-globalThis.__publicMeetingSubscribe=(_id,callback)=>{
-  subscriptions++;changed=callback;return ()=>{disconnected++;};
+let changed, connectionChanged, subscriptions=0, disconnected=0;
+globalThis.__publicMeetingSubscribe=(_id,callback,onConnection)=>{
+  subscriptions++;changed=callback;connectionChanged=onConnection;return ()=>{disconnected++;};
 };
 const vite=await createServer({server:{middlewareMode:true},appType:'custom',logLevel:'error',
   optimizeDeps:{noDiscovery:true,include:[]},plugins:[{
@@ -33,6 +33,18 @@ try {
   act(()=>renderer.unmount());
   data={...data,phase:'running',lifecycle:'active',rounds:[{number:1,bench:[{teamName:'נבחרת א',playerNames:['ספסל ראשון']}],matches:[{table:1,player1Name:'ראשון',player2Name:'שני',result:null}]}]};
   await mount();assert.equal(subscriptions,1);
+  const liveStatus=()=>renderer.root.findByProps({'aria-label':'מצב עדכונים חיים'});
+  assert.ok(liveStatus().children.join('').includes('מתחבר לעדכונים חיים'));
+  assert.equal(renderer.root.findAllByProps({'aria-label':'LIVE'}).length,0);
+  await act(async()=>{connectionChanged(true);});
+  assert.ok(liveStatus().children.join('').includes('מתעדכן בזמן אמת'));
+  const dot=renderer.root.findByProps({'aria-label':'LIVE'});
+  assert.ok(dot.props.className.includes('bg-red-600'));
+  assert.ok(dot.props.className.includes('motion-safe:animate-pulse'));
+  await act(async()=>{connectionChanged(false);});
+  assert.equal(renderer.root.findAllByProps({'aria-label':'LIVE'}).length,0);
+  assert.ok(liveStatus().children.join('').includes('החיבור לעדכונים החיים נותק'));
+  await act(async()=>{connectionChanged(true);});
   assert.equal(renderer.root.findAllByType('select').length,1);
   assert.equal(renderer.root.findAllByType('table').length,0);
   const bench=number=>renderer.root.findByProps({'aria-label':`ספסל סבב ${number}`});
@@ -51,6 +63,7 @@ try {
   data={...data,lifecycle:'completed',phase:'completed'};
   await act(async()=>{changed();await flush();});
   assert.equal(disconnected,1);
+  assert.equal(renderer.root.findAllByProps({'aria-label':'מצב עדכונים חיים'}).length,0);
   assert.ok(JSON.stringify(renderer.toJSON()).includes('דירוג סופי'));
   assert.equal(renderer.root.findAllByType('details').length,1);
   assert.ok(bench(1));assert.ok(bench(2));
