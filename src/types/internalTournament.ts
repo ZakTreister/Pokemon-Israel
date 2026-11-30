@@ -26,6 +26,7 @@ export interface InternalRound {
 export interface Standing {
   player: string;
   playerName: string;
+  teamLogo?: string;
   position: number;
   points: number;
   omp: number | null;
