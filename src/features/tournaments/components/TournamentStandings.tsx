@@ -31,7 +31,7 @@ export default function TournamentStandings({
                 className="text-blue-500 font-bold"
                 to={`/all-stars/players/${row.player}`}
               >
-                {row.playerName}
+                <span className="inline-flex items-center gap-2">{row.teamLogo && <img src={row.teamLogo} alt="" className="size-6 object-contain" />}{row.playerName}</span>
               </Link>
             ) : (
               row.playerName
