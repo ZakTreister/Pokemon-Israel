@@ -11,24 +11,28 @@ function meeting(sides,matches){
     player1:'p0',player2:'p1',result:{winner:score1>score2?'player1':score1<score2?'player2':'draw',score1,score2,drawnGames:0}
    }))}]};
 }
-test('official meeting league scoring 3/1/0 and individual game differential',()=>{
- const teams=[team('a','א'),team('b','ב'),team('c','ג')];
- const rows=teamLeagueStandings(teams,[meeting(['a','b'],[[2,0],[2,1]]),meeting(['a','c'],[[0,2],[1,1]])]);
- const a=rows.find(x=>x.id==='a'),b=rows.find(x=>x.id==='b'),c=rows.find(x=>x.id==='c');
- assert.equal(a.leaguePoints,3);
- assert.equal(a.played,2);
- assert.equal(a.gameDifference,1);
- assert.equal(b.leaguePoints,0);
- assert.equal(c.leaguePoints,3);
- assert.equal(c.gameDifference,2);
- assert.equal(c.position,1);
- assert.equal(a.position,2);
+test('official league standings sum individual match points and W/D/L across meetings', () => {
+ const teams = [team('a', 'א'), team('b', 'ב'), team('c', 'ג')];
+ const rows = teamLeagueStandings(teams, [
+  meeting(['a', 'b'], [[2, 0], [2, 1]]),
+  meeting(['a', 'c'], [[0, 2], [1, 1]]),
+ ]);
+ assert.deepEqual(rows.map(({id, leaguePoints, played, wins, draws, losses, position}) => ({
+  id, leaguePoints, played, wins, draws, losses, position,
+ })), [
+  {id: 'a', leaguePoints: 7, played: 4, wins: 2, draws: 1, losses: 1, position: 1},
+  {id: 'c', leaguePoints: 4, played: 2, wins: 1, draws: 1, losses: 0, position: 2},
+  {id: 'b', leaguePoints: 0, played: 2, wins: 0, draws: 0, losses: 2, position: 3},
+ ]);
 });
-test('shared positions when league points and game difference tie',()=>{
- const rows=teamLeagueStandings([team('a','א'),team('b','ב')],[meeting(['a','b'],[[2,1],[1,2]])]);
- assert.equal(rows[0].leaguePoints,1);assert.equal(rows[1].leaguePoints,1);
- assert.equal(rows[0].gameDifference,0);assert.equal(rows[1].gameDifference,0);
- assert.equal(rows[0].position,1);assert.equal(rows[1].position,1);
+test('equal match points share a position even when game differential differs', () => {
+ const rows = teamLeagueStandings([team('a', 'א'), team('b', 'ב')], [
+  meeting(['a', 'b'], [[2, 0], [1, 2]]),
+ ]);
+ assert.deepEqual(rows.map(({leaguePoints, position}) => ({leaguePoints, position})), [
+  {leaguePoints: 3, position: 1},
+  {leaguePoints: 3, position: 1},
+ ]);
 });
 test('unfinished/non-official tournaments never score',()=>{
  const rows=teamLeagueStandings([team('a','א'),team('b','ב')],[
