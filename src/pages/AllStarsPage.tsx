@@ -15,9 +15,9 @@ import RankingFreshness from '../components/rankings/RankingFreshness';
 import { requestError } from '../utils/requestError';
 import updatesService from '../features/updates/updatesService';
 import type { Update } from '../types/update';
-interface LeagueRow {id:string;name:string;position:number;played:number;wins:number;leaguePoints:number;draws:number;losses:number;}
+import type { LeagueRow } from '../services/allStars';
 interface RecentMeeting {id:string;date:string;eventId:string|null;teams:Array<{id:string;name:string}>;gameWins:number[];matchWins:number[];}
-interface Fixture {openingRound?:boolean;eventStartDate?:string|null;id:string;eventId:string;date:string;location:string;firstTeam:{id:string;name:string};secondTeam:{id:string;name:string};tournamentId:string|null;}
+interface Fixture {phase?:string|null;openingRound?:boolean;eventStartDate?:string|null;id:string;eventId:string;date:string;location:string;firstTeam:{id:string;name:string};secondTeam:{id:string;name:string};tournamentId:string|null;}
 export default function AllStarsPage(){
  const [lastUpdatedAt,setLastUpdatedAt]=useState<string|null>(null);
  const [updates,setUpdates]=useState<Update[]>([]),[recentMeetings,setRecentMeetings]=useState<RecentMeeting[]>([]),[teams,setTeams]=useState<Team[]>([]),[table,setTable]=useState<LeagueRow[]>([]),[fixtures,setFixtures]=useState<Fixture[]>([]),[events,setEvents]=useState<EventSummary[]>([]),[error,setError]=useState(''),[loading,setLoading]=useState(true);
@@ -27,7 +27,7 @@ export default function AllStarsPage(){
  eventsService.list({category:'all_stars',pageSize:20}),
  updatesService.getUpdates(),
  ]).then(([t,overview,e,u])=>{if(active){setTeams(t);setTable(overview.standings);setLastUpdatedAt(overview.lastUpdatedAt??null);setFixtures(overview.fixtures);setRecentMeetings(overview.recentMeetings||[]);setEvents(e.items);setUpdates(u);}}).catch(e=>{if(active)setError(requestError(e));}).finally(()=>{if(active)setLoading(false);});return()=>{active=false};},[]);
- const now=Date.now(),upcoming=fixtures.filter(f=>new Date(f.date).getTime()>=now),recent=fixtures.filter(f=>new Date(f.date).getTime()<now).reverse();
+ const now=Date.now(),upcoming=fixtures.filter(f=>f.phase!=='completed'&&new Date(f.date).getTime()>=now);
  const fan=useFavoriteSelection();
  const favorite=fan.selected;
  const leagueUpdates=updates.filter(u=>u.teamIds?.length||u.eventId&&events.some(ev=>ev.id===u.eventId)).sort((a,b)=>{
@@ -44,12 +44,47 @@ export default function AllStarsPage(){
  {upcoming.length?upcoming.slice(0,6).map(f=><article key={f.id} className="cs-public-card p-5 flex flex-wrap gap-3 justify-between items-center">
  <div><h3 className="font-extrabold text-xl">{f.firstTeam.name} מול {f.secondTeam.name}</h3><p className="text-muted-foreground">{new Date(f.date).toLocaleString('he-IL')}{f.location?' · '+f.location:''}</p></div>
  <Link className="text-blue-500 font-bold" to={'/events/'+f.eventId}>למשחק ולעדכונים ←</Link></article>):<p>המפגש הקרוב יופיע לאחר פרסום לוח המשחקים.</p>}
- {!!recent.length&&<details className="border rounded-lg p-4"><summary className="cursor-pointer font-bold">מפגשים קודמים</summary>{recent.slice(0,6).map(f=><p key={f.id}><Link to={f.tournamentId?'/tournaments/'+f.tournamentId:'/events/'+f.eventId}>{f.firstTeam.name} מול {f.secondTeam.name}</Link></p>)}</details>}{!!recentMeetings.length&&<div className="space-y-2"><h3 className="font-bold text-lg">תוצאות אחרונות</h3>{recentMeetings.slice(0,4).map(m=><Link key={m.id} to={'/tournaments/'+m.id} className="block border rounded-lg p-3 hover:border-blue-500"><strong>{m.teams.map(t=>t.name).join(' מול ')}</strong><p className="text-sm text-muted-foreground">{new Date(m.date).toLocaleDateString('he-IL')} · ניצחונות במשחקונים {m.gameWins.join(' : ')}</p></Link>)}</div>}</Card></section>
+ {!!recentMeetings.length&&<div className="space-y-2"><h3 className="font-bold text-lg">תוצאות אחרונות</h3>{recentMeetings.slice(0,4).map(m=><Link key={m.id} to={'/tournaments/'+m.id} className="block border rounded-lg p-3 hover:border-blue-500"><strong>{m.teams.map(t=>t.name).join(' מול ')}</strong><p className="text-sm text-muted-foreground">{new Date(m.date).toLocaleDateString('he-IL')} · ניצחונות במשחקונים {m.gameWins.join(' : ')}</p></Link>)}</div>}</Card></section>
  <section id="standings" className="scroll-mt-24"><Card variant="public" className="space-y-3 p-4 sm:p-6"><h2 className="text-2xl font-extrabold">טבלת הנבחרות</h2>
  <RankingFreshness lastUpdatedAt={lastUpdatedAt}/>
- <div className="space-y-2 sm:hidden">{table.map(t=><Link key={t.id} to={'/teams/'+t.id} className="border rounded-lg p-3 flex gap-3 items-center"><strong className="text-blue-500 text-xl w-8">{t.position}</strong><span className="font-bold flex-1 min-w-0 break-words">{t.name}</span><span className="text-center"><strong className="block">{t.leaguePoints}</strong><span className="text-xs text-muted-foreground">נקודות</span><span className="block text-xs">משחקים: {t.played} · ניצחונות: {t.wins} · תיקו: {t.draws} · הפסדים: {t.losses}</span></span></Link>)}</div>
- <div className="hidden sm:block"><table className="w-full text-sm sm:text-base"><thead><tr className="bg-navy-700 text-white">{['מקום','נבחרת','ניקוד','משחקים','ניצחונות','תיקו','הפסדים'].map(h=><th key={h} className="p-2 text-start">{h}</th>)}</tr></thead><tbody>{table.map(t=><tr key={t.id} className="border-b"><td className="p-2">{t.position}</td><td className="p-2 font-bold"><Link to={'/teams/'+t.id}>{t.name}</Link></td><td className="p-2 font-bold">{t.leaguePoints}</td><td className="p-2">{t.played}</td><td className="p-2">{t.wins}</td><td className="p-2">{t.draws}</td><td className="p-2">{t.losses}</td></tr>)}</tbody></table></div>
- <p className="text-sm text-muted-foreground">ניצחון במפגש: 3 נקודות · תיקו: נקודה אחת</p><details className="text-sm"><summary className="cursor-pointer font-bold">איך נקבע הדירוג?</summary><p>הפסד במפגש: 0 נקודות. שוויון מוכרע לפי הפרש ניצחונות פחות הפסדים במשחקונים האישיים. טורנירי אימון לא נכללים.</p></details></Card></section>
+ <ul className="space-y-3 md:hidden">
+ {table.map(t=>(
+   <li key={t.id}>
+     <Card className="p-3">
+       <div className="flex flex-wrap items-center justify-between gap-3">
+         <div className="flex min-w-0 flex-1 items-center gap-2">
+           {t.logo&&<img src={t.logo} alt="" className="size-9 shrink-0 object-contain"/>}
+           <div className="min-w-0">
+             <Link to={'/teams/'+t.id} className="break-words font-bold hover:underline">
+               <bdi>{t.name}</bdi>
+             </Link>
+             <p className="text-sm text-muted-foreground">מקום {t.position}</p>
+           </div>
+         </div>
+         <div className="shrink-0 rounded-md bg-muted px-3 py-1 text-center">
+           <strong className="block text-xl tabular-nums">{t.leaguePoints}</strong>
+           <span className="text-xs text-muted-foreground">נקודות</span>
+         </div>
+       </div>
+       <dl className="mt-3 grid grid-cols-2 gap-x-2 gap-y-2 border-t border-border pt-3 text-center min-[360px]:grid-cols-4">
+         {[
+           {label:'משחקים',value:t.played},
+           {label:'ניצחונות',value:t.wins},
+           {label:'תיקו',value:t.draws},
+           {label:'הפסדים',value:t.losses},
+         ].map(({label,value})=>(
+           <div key={label}>
+             <dt className="text-xs text-muted-foreground">{label}</dt>
+             <dd className="font-semibold tabular-nums">{value}</dd>
+           </div>
+         ))}
+       </dl>
+     </Card>
+   </li>
+ ))}
+ </ul>
+ <div className="hidden md:block"><table className="w-full text-sm sm:text-base"><thead><tr className="bg-navy-700 text-white">{['מקום','נבחרת','ניקוד','משחקים','ניצחונות','תיקו','הפסדים'].map(h=><th key={h} className="p-2 text-start">{h}</th>)}</tr></thead><tbody>{table.map(t=><tr key={t.id} className="border-b"><td className="p-2">{t.position}</td><td className="p-2 font-bold"><Link to={'/teams/'+t.id}>{t.name}</Link></td><td className="p-2 font-bold">{t.leaguePoints}</td><td className="p-2">{t.played}</td><td className="p-2">{t.wins}</td><td className="p-2">{t.draws}</td><td className="p-2">{t.losses}</td></tr>)}</tbody></table></div>
+ <p className="text-sm text-muted-foreground">ניצחון במשחק: 3 נקודות · תיקו: נקודה אחת</p><details className="text-sm"><summary className="cursor-pointer font-bold">איך נקבע הדירוג?</summary><p>הדירוג נקבע לפי סך הנקודות במשחקים ששוחקו במפגשי הליגה שהסתיימו. הפסד מזכה ב־0 נקודות. נבחרות עם ניקוד שווה חולקות את אותו מקום.</p></details></Card></section>
  <section className="space-y-4"><h2 className="text-2xl font-extrabold">איזו נבחרת אתם מעודדים?</h2><TeamFanCards teams={teams} favorite={fan}/></section>
  <WeeklyTrainingResults teams={teams} favoriteId={favorite}/>
  <section><Card variant="public" className="space-y-3 p-4 sm:p-6"><h2 className="text-2xl font-extrabold">מה חדש בליגה?</h2><div className="grid gap-3 sm:grid-cols-2">{events.map(ev=><Link key={ev.id} className="cs-public-card p-4" to={'/events/'+ev.id}><h3 className="font-bold">{ev.title}</h3><p className="line-clamp-2 text-muted-foreground">{ev.description}</p></Link>)}</div>{leagueUpdates.slice(0,6).map(u=><Link key={u.id} to={"/news/"+u.id} className="block border rounded-lg p-3"><strong>{u.title}</strong>{u.image&&<img className="mt-2 w-full max-w-xs aspect-video object-cover rounded-lg" src={u.image} alt="" loading="lazy"/>}</Link>)}</Card></section>
