@@ -1,6 +1,6 @@
 import { readRoundTimer } from './roundTimer.js';
 import { tournamentLifecycle, clubRegistrationOpen } from '../../shared/tournamentDomain.js';
-import { calculateInterTeamScore } from './interTeamScore.js';
+import { calculateInterTeamScore, calculateInterTeamPersonalStandings } from './interTeamScore.js';
 import { calculateStandings } from './swiss.js';
 import { tournamentImage } from './tournamentImage.js';
 const percentage = (value) =>
@@ -97,7 +97,7 @@ export function publicTournament(t, detail = false, eventCoverUrl = '') {
       lifecycle === 'upcoming' || (type === 'inter_team' && t.engineVersion === 'swiss-v1' && !completedRounds.length)
         ? []
         : t.engineVersion === 'swiss-v1'
-          ? (lifecycle === 'completed'
+          ? (type === 'inter_team' ? calculateInterTeamPersonalStandings(t) : lifecycle === 'completed'
               ? t.finalStandings
               : calculateStandings(t.playerParticipants, type === 'inter_team' ? completedRounds : t.rounds)
             ).map((row) => ({
@@ -105,6 +105,7 @@ export function publicTournament(t, detail = false, eventCoverUrl = '') {
               playerName: row.playerName,
               position: row.position,
               points: row.points,
+              ...(type === 'inter_team' ? {teamLogo: (t.interTeamSides || []).find(side => String(side.team) === participantTeams.get(String(row.player)))?.logoSnapshot || ''} : {}),
               omp: row.omp ?? null,
               gwp: row.gwp ?? null,
               ogp: row.ogp ?? null,
