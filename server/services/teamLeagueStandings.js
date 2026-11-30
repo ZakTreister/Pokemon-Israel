@@ -7,7 +7,7 @@ export function isCountedLeagueMeeting(meeting, teamIds){
 export function teamLeagueStandings(teams,completedMeetings){
  const table=new Map(teams.map(t=>[id(t._id),{
   id:id(t._id),name:t.name,logo:t.toJSON?.().logo||'',played:0,wins:0,draws:0,losses:0,
-  leaguePoints:0,gameWins:0,gameLosses:0,gameDifference:0,position:0,
+  leaguePoints:0,position:0,
  }]));
  for(const meeting of completedMeetings){
   if(!isCountedLeagueMeeting(meeting,table))continue;
@@ -18,15 +18,13 @@ export function teamLeagueStandings(teams,completedMeetings){
   if(!ta||!tb)continue;
   const ap=a.matchWins*3+a.matchDraws,bp=b.matchWins*3+b.matchDraws;
   for(const [target,own,other,won,lost] of [[ta,a,b,ap,bp],[tb,b,a,bp,ap]]){
-   target.played++;target.gameWins+=own.gameWins;target.gameLosses+=other.gameWins;
-   target.gameDifference+=own.gameWins-other.gameWins;
-   if(won>lost){target.wins++;target.leaguePoints+=3;}
-   else if(won<lost){target.losses++;}
-   else{target.draws++;target.leaguePoints+=1;}
+   target.played+=own.matchWins+own.matchDraws+other.matchWins;
+   target.wins+=own.matchWins;target.draws+=own.matchDraws;target.losses+=other.matchWins;
+   target.leaguePoints+=won;
   }
  }
- const rows=[...table.values()].sort((a,b)=>b.leaguePoints-a.leaguePoints||b.gameDifference-a.gameDifference||a.name.localeCompare(b.name,'he'));
- rows.forEach((row,i)=>{row.position=i>0&&row.leaguePoints===rows[i-1].leaguePoints&&row.gameDifference===rows[i-1].gameDifference?rows[i-1].position:i+1;});
+ const rows=[...table.values()].sort((a,b)=>b.leaguePoints-a.leaguePoints||a.name.localeCompare(b.name,'he'));
+ rows.forEach((row,i)=>{row.position=i>0&&row.leaguePoints===rows[i-1].leaguePoints?rows[i-1].position:i+1;});
  return rows;
 }
 export function leagueYearStart(now=new Date()){
