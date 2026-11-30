@@ -1,3 +1,4 @@
+import { calculateInterTeamPersonalStandings } from '../services/interTeamScore.js';
 import { notifyTournament } from '../services/tournamentLive.js';
 import { createRoundTimer, stopRoundTimer } from '../services/roundTimer.js';
 import { planRoundPairingEdit } from '../services/roundPairings.js';
@@ -503,8 +504,13 @@ export async function allStarsRankingData(teamId) {
     competitionYear: COMPETITION_YEAR,
     team: teamId,
   }).select("finalStandings");
+  const meetings = await Tournament.find({type:'inter_team', engineVersion:ENGINE, phase:'completed', status:'completed', 'interTeamSides.team':teamId}).select('playerParticipants rounds interTeamSides');
+  const meetingResults = meetings.map(meeting => {
+    const members = new Set(meeting.playerParticipants.filter(p=>String(p.team)===teamId).map(p=>String(p.player)));
+    return {finalStandings:calculateInterTeamPersonalStandings(meeting).filter(row=>members.has(row.player))};
+  });
   const totals = new Map();
-  for (const tournament of tournaments)
+  for (const tournament of [...tournaments,...meetingResults])
     for (const row of tournament.finalStandings) {
       const key = String(row.player);
       const current = totals.get(key) || {
