@@ -102,10 +102,13 @@ function base(team, participants, req, source) {
     fail(400, "יש לבחור תאריך היסטורי חוקי");
   if (req.body.title !== undefined && typeof req.body.title !== "string")
     fail(400, "שם טורניר לא חוקי");
+  const practiceOnly = source === "live" && req.body.practiceOnly === true;
+  const defaultTitle = source === "historical"
+    ? `טורניר פנימי — ${team.name}`
+    : `${practiceOnly ? "אימון ללא ניקוד" : "אימון"} – ${team.name}`;
   return {
-    practiceOnly: source === "live" && req.body.practiceOnly === true,
-    title: req.body.title?.trim() || (source === "live" && req.body.practiceOnly === true
-      ? `טורניר אימון — ${team.name}` : `טורניר פנימי — ${team.name}`),
+    practiceOnly,
+    title: req.body.title?.trim() || defaultTitle,
     description: `טורניר All Stars פנימי של ${team.name}`,
     date,
     registrationDeadline: date,
