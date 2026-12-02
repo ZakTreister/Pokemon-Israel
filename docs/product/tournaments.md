@@ -352,9 +352,9 @@ Requirements:
 - completed/closed live tournaments no longer block a new one
 
 UI behavior:
-- each available mode has its own dashboard action
-- show **טורניר אימון עם ניקוד** or **טורניר אימון ללא ניקוד** when that mode is available to start
-- show the corresponding **המשך אימון** action while that mode is open
+- the team management pages offer only ranked practice, and the assigned teacher’s dashboard offers an action for each mode
+- show **התחל אימון** or **התחל טורניר ללא ניקוד** when that mode is available to start
+- show the corresponding **המשך** action while that mode is open
 - if a stale UI still sends a create request and the server reports an existing tournament, recover by directing the user to that existing tournament rather than creating a duplicate
 
 From a team page, staff can create a `team_internal` tournament.

@@ -405,8 +405,8 @@ try {
   assert.ok(!text(renderer.toJSON()).includes('חברי נבחרת חדשים'));
   const button = (label) =>
     renderer.root.findAllByType('button').find((node) => text(node) === label);
-  assert.ok(button('המשך אימון ללא ניקוד'));
-  await act(async () => button('המשך אימון עם ניקוד').props.onClick());
+  assert.ok(button('המשך טורניר ללא ניקוד'));
+  await act(async () => button('המשך אימון').props.onClick());
   assert.equal(location(), '/manage/tournaments/open');
   unmount();
 

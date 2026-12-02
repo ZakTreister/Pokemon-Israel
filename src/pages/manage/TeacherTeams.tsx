@@ -50,7 +50,7 @@ export default function TeacherTeams() {
                 team={{ ...team, leaguePosition: team.leaguePosition || null }}
               />
             )}
-            <OperationalTeamCard team={team} />
+            <OperationalTeamCard team={team} showUnranked />
           </div>
         ))
       )}

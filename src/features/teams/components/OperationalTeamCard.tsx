@@ -10,9 +10,11 @@ import TeamTournamentAction from './TeamTournamentAction';
 export default function OperationalTeamCard({
   team,
   members = false,
+  showUnranked = false,
 }: {
   team: Team;
   members?: boolean;
+  showUnranked?: boolean;
 }) {
   const admin = useAppSelector((state) => state.auth.user?.role === 'admin');
   const dispatch = useAppDispatch();
@@ -47,7 +49,7 @@ export default function OperationalTeamCard({
             עריכת נבחרת
           </Button>
         )}
-        <TeamTournamentAction team={team} />
+        <TeamTournamentAction team={team} showUnranked={showUnranked} />
         {members && (
           <Button asChild size="sm" variant="outline">
             <Link to={`/manage/teams/${team.id}`}>חברי נבחרת</Link>
