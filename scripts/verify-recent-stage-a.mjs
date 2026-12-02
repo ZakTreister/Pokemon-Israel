@@ -379,7 +379,7 @@ try {
       name: 'נבחרת ראשונה',
       isActive: true,
       playerCount: 2,
-      teacher: { id: 'staff', name: 'מורה', role: 'judge' },
+      teacher: { id: 'other-staff', name: 'מורה', role: 'judge' },
     },
     {
       id: 'second',
@@ -392,7 +392,7 @@ try {
     },
   ];
   fixture.auth.user = { id: 'staff', name: 'מנהל', role: 'admin' };
-  teamsService.getMyTeams = async () => structuredClone(teams);
+  teamsService.getTeams = async () => structuredClone(teams);
   const { internalTournaments } = await load('services/internalTournaments.ts');
   internalTournaments.create = async () => {
     throw new Error('Continue must not create');
@@ -405,6 +405,9 @@ try {
   assert.ok(!text(renderer.toJSON()).includes('חברי נבחרת חדשים'));
   const button = (label) =>
     renderer.root.findAllByType('button').find((node) => text(node) === label);
+  assert.ok(text(renderer.toJSON()).includes('אימוני נבחרות'));
+  assert.ok(button('טורניר אימון עם ניקוד'));
+  assert.ok(button('טורניר אימון ללא ניקוד'));
   assert.ok(button('המשך אימון ללא ניקוד'));
   await act(async () => button('המשך אימון עם ניקוד').props.onClick());
   assert.equal(location(), '/manage/tournaments/open');

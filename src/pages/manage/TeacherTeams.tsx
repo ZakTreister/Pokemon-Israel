@@ -19,7 +19,7 @@ export default function TeacherTeams() {
     let active = true;
     const query = judge
       ? getOverview().then((data) => (data.role === 'judge' ? data.teams : []))
-      : teamsService.getMyTeams();
+      : teamsService.getTeams().then(rows => rows.filter(team => team.isActive));
     query
       .then((rows) => {
         if (active) setTeams(rows);
@@ -35,7 +35,7 @@ export default function TeacherTeams() {
 
   return (
     <section className="space-y-3 mt-8 mb-8">
-      <h2 className="text-2xl font-bold">הנבחרות שלי</h2>
+      <h2 className="text-2xl font-bold">{judge ? 'הנבחרות שלי' : 'אימוני נבחרות'}</h2>
       {error ? (
         <p role="alert" className="text-destructive">
           {error}
