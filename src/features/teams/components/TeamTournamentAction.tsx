@@ -46,7 +46,7 @@ export default function TeamTournamentAction({ team }: { team: Team }) {
           ? 'פותח טורניר…'
           : team.openInternalTournament
             ? 'המשך טורניר'
-            : 'התחל טורניר'}
+            : 'טורניר אימון עם ניקוד'}
       </Button>
       {!team.openInternalTournament && canOpenPractice && (
         <Button
@@ -55,7 +55,7 @@ export default function TeamTournamentAction({ team }: { team: Team }) {
           disabled={busy || !team.isActive || team.playerCount < 2}
           onClick={() => void start(true)}
         >
-          פתח אימון ללא ניקוד
+          טורניר אימון ללא ניקוד
         </Button>
       )}
     </div>

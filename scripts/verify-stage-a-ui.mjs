@@ -429,7 +429,7 @@ try {
   };
   const teamRow = render(ManageTeams, '/', 'admin', teamFixture);
   const judgeTeamRow = render(ManageTeams, '/', 'judge', teamFixture);
-  assert.ok(judgeTeamRow.includes('התחל טורניר'));
+  assert.ok(judgeTeamRow.includes('טורניר אימון עם ניקוד'));
   assert.ok(!judgeTeamRow.includes('ילד'), 'Team cards do not expand members');
   assert.ok(judgeTeamRow.includes('href="/manage/teams/fixture-team"'));
   assert.ok(!teamRow.includes('סגל וטורנירים'));
@@ -444,7 +444,7 @@ try {
   const TournamentList = await load('pages/manage/ManageTournaments.tsx');
   assert.ok(!render(TournamentList, '/', 'judge').includes('Excel'));
   assert.ok(render(TournamentList, '/', 'admin').includes('Excel'));
-  for (const label of ['חברי נבחרת', 'התחל טורניר']) {
+  for (const label of ['חברי נבחרת', 'טורניר אימון עם ניקוד']) {
     const labelIndex = teamRow.lastIndexOf(label);
     assert.ok(labelIndex >= 0, `Team row action: ${label}`);
     const actionStart = Math.max(

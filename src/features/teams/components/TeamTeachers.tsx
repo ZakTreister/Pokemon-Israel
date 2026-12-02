@@ -4,7 +4,8 @@ import type { Team } from '../../../types/team';
 
 export default function TeamTeachers({ teams }: { teams: Team[] }) {
   const withTeachers = teams.filter(team => team.publicTeacher);
-  if (!withTeachers.length) return null;
+  if (!withTeachers.some(({ publicTeacher }) =>
+    publicTeacher?.description.trim() || publicTeacher?.photoUrl)) return null;
 
   return (
     <section className="space-y-4">
