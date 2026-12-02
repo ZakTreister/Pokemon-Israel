@@ -51,6 +51,7 @@ async function registeredRoster(tournament) {
         (user?.name || user?.username || 'משתתף ישן ללא שחקן מקושר'),
       city: linkedPlayer?.city || '',
       registeredAt: entry.registeredAt,
+      checkedInAt: entry.checkedInAt || null,
       needsPlayerLink: !linkedPlayer,
     };
   });
@@ -62,6 +63,7 @@ async function registeredRoster(tournament) {
       name: player ? (player.firstName + ' ' + player.lastName).trim() : entry.nameSnapshot,
       city: player?.city || entry.citySnapshot || '',
       registeredAt: entry.registeredAt,
+      checkedInAt: entry.checkedInAt || null,
       needsPlayerLink: false,
     });
   }
@@ -84,6 +86,7 @@ export const getClubParticipants = asyncHandler(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json({
     registered,
+    requireCheckIn: !!tournament.requireCheckIn,
     available: clubRegistrationOpen(tournament) ? availablePlayers
       .filter(player => !player.user || !excludedUsers.has(String(player.user)))
       .map(player => ({
@@ -157,4 +160,19 @@ export const removeClubParticipant = asyncHandler(async (req, res) => {
   if (!updated) fail(409, 'רשימת המשתתפים השתנתה. רעננו ונסו שוב', 'STALE_REVISION');
   notifyTournament(req, updated);
   res.json({ message: 'המשתתף הוסר מהטורניר' });
+});
+
+export const setClubCheckIn = asyncHandler(async (req,res)=>{
+  const tournament=await getClub(req.params.id);
+  if(!clubRegistrationOpen(tournament)) fail(409,'לא ניתן לשנות נוכחות לאחר תחילת הטורניר');
+  const {source,registrationId}=req.params;
+  if(!isId(registrationId)||!['user','player'].includes(source)||typeof req.body.arrived!=='boolean') fail(400,'נתוני הגעה לא תקינים');
+  const path=source==='user'?'participants':'clubRegistrations';
+  const identity=source==='user'?'user':'player';
+  const updated=await Tournament.findOneAndUpdate({_id:tournament._id,revision:tournament.revision,status:'upcoming',engineVersion:{$ne:'swiss-v1'},phase:{$nin:['running','completed']},[path+'.'+identity]:registrationId},{
+    $set:{[path+'.$.checkedInAt']:req.body.arrived?new Date():null,[path+'.$.checkedInBy']:req.body.arrived?req.user._id:null},
+    $inc:{revision:1,__v:1},
+  },{new:true,runValidators:true});
+  if(!updated)fail(409,'הרשימה השתנתה. יש לנסות שוב');
+  notifyTournament(req,updated);res.json({ok:true});
 });
