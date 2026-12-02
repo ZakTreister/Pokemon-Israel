@@ -187,11 +187,11 @@ The cancelled round is archived for audit/history, removed from active standings
 Previous rounds stay intact. The future participant plan remains independently editable and never rewrites an already-created round.
 
 
-## 2026-10 — One open internal tournament per team
-Each All Stars team may have at most one open/live internal tournament at a time.
+## 2026-10 — One open internal tournament per mode and team
+Each All Stars team may have one ranked and one unranked internal tournament open at the same time.
 
 The rule is backend-enforced and concurrency-safe.
-When an open tournament exists, the team UI shows **המשך טורניר** instead of allowing another **התחל טורניר** action.
+The team dashboard shows a separate start or resume action for each mode.
 Completed and historical tournaments do not block creation of the next live tournament.
 
 

@@ -93,6 +93,10 @@ before(async () => {
     name: 'one_open_internal_per_team', unique: true,
     partialFilterExpression: { engineVersion: 'swiss-v1', type: 'team_internal', source: 'live', status: 'upcoming', phase: { $in: ['setup', 'running', null] } },
   });
+  await Tournament.collection.createIndex({ team: 1 }, {
+    name: 'one_open_internal_per_team_active', unique: true,
+    partialFilterExpression: { deletedAt: null, engineVersion: 'swiss-v1', type: 'team_internal', source: 'live', status: 'upcoming', phase: { $in: ['setup', 'running', null] } },
+  });
   for (const role of ['admin', 'judge', 'player']) {
     const user = await User.create({
       name: `Test ${role}`,
@@ -1194,8 +1198,9 @@ test('soft deletion retains audit data, frees open team slot and hides all norma
   const replacement = await ok('/internal-tournaments', 'POST', { teamId: team.id }, 'judge', 201);
   assert.notEqual(replacement.id, t.id);
   const indexes = await Tournament.collection.indexes();
-  assert.ok(indexes.some(index => index.name === 'one_open_internal_per_team_active'));
-  assert.ok(!indexes.some(index => index.name === 'one_open_internal_per_team'));
+  assert.ok(indexes.some(index => index.name === 'one_open_ranked_internal_per_team'));
+  assert.ok(indexes.some(index => index.name === 'one_open_unranked_internal_per_team'));
+  assert.ok(!indexes.some(index => ['one_open_internal_per_team', 'one_open_internal_per_team_active'].includes(index.name)));
   assert.equal((await ok(`/teams/${team.id}`)).openInternalTournament.id, replacement.id);
   const historical = await ok('/internal-tournaments/historical', 'POST', { teamId: team.id, date: '2026-10-04', results: players.map((p,i) => ({ player:p.id, position:i+1, points:6-i*3 })) }, 'admin', 201);
   assert.ok((await ok(`/all-stars/rankings?teamId=${team.id}`,  'GET', undefined, null)).rankings.some(row => row.playerId === players[0].id));
@@ -2603,6 +2608,21 @@ test('assigned judge can finish an unranked practice without changing team stand
   assert.equal((await request('/internal-tournaments', 'POST', { teamId: other.id, practiceOnly: true }, 'judge')).status, 403);
   let tournament = await ok('/internal-tournaments', 'POST', { teamId: team.id, practiceOnly: true }, 'judge', 201);
   assert.equal(tournament.practiceOnly, true);
+  const ranked = await ok('/internal-tournaments', 'POST', { teamId: team.id }, 'judge', 201);
+  const rankedId = new mongoose.Types.ObjectId(ranked.id);
+  await Tournament.collection.updateOne({ _id: rankedId }, { $unset: { practiceOnly: '' } });
+  const legacyRanked = await Tournament.collection.findOne({ _id: rankedId });
+  const { _id: ignored, ...duplicateRanked } = legacyRanked;
+  assert.ok(ignored);
+  await assert.rejects(Tournament.collection.insertOne({ ...duplicateRanked, practiceOnly: false }), { code: 11000 });
+  for (const [practiceOnly, id] of [[false, ranked.id], [true, tournament.id]]) {
+    const conflict = await request('/internal-tournaments', 'POST', { teamId: team.id, practiceOnly }, 'judge');
+    assert.equal(conflict.status, 409);
+    assert.equal(conflict.body.existingTournamentId, id);
+  }
+  const dashboard = (await ok('/teams/overview')).teams.find(row => row.id === team.id);
+  assert.equal(dashboard.openInternalTournament.id, ranked.id);
+  assert.equal(dashboard.openUnrankedInternalTournament.id, tournament.id);
   const path = `/internal-tournaments/${tournament.id}`;
   tournament = await ok(path + '/rounds', 'POST', { expectedRevision: tournament.revision }, 'judge');
   tournament = await ok(path + `/rounds/1/matches/${tournament.rounds[0].matches[0]._id}`, 'PUT', {

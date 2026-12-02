@@ -1,3 +1,8 @@
+interface OpenInternalTournament {
+  id: string;
+  phase: 'setup' | 'running' | null;
+}
+
 export interface StaffTeacher {
   id: string;
   name: string;
@@ -6,10 +11,8 @@ export interface StaffTeacher {
 export interface Team {
   teacher?: StaffTeacher | null;
   publicTeacher?: { name: string; description: string; photoUrl: string } | null;
-  openInternalTournament?: {
-    id: string;
-    phase: 'setup' | 'running' | null;
-  } | null;
+  openInternalTournament?: OpenInternalTournament | null;
+  openUnrankedInternalTournament?: OpenInternalTournament | null;
   id: string;
   name: string;
   isActive: boolean;

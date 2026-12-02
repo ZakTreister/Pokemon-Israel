@@ -101,20 +101,11 @@ async function summaryCounts(teams) {
   });
 }
 async function managementTeams(teams) {
-  const [count, open] = await Promise.all([
-    summaryCounts(teams),
-    Tournament.find({
-      ...OPEN_INTERNAL_FILTER,
-      team: { $in: teams.map((t) => t._id) },
-    }).select('team phase'),
-  ]);
-  const byTeam = new Map(
-    open.map((t) => [String(t.team), { id: t.id, phase: t.phase }]),
-  );
-  return teams.map((team) => ({
+  const [count, byTeam] = await Promise.all([summaryCounts(teams), openForTeams(teams)]);
+  return teams.map(team => ({
     ...team.toJSON(),
     ...count(team),
-    openInternalTournament: byTeam.get(team.id) || null,
+    ...openTournamentActions(byTeam, team.id),
   }));
 }
 export const getMyTeams = asyncHandler(async (req, res) => {
@@ -154,12 +145,25 @@ const publicTeam = async (team) => ({
   ...(await counts(team)),
   officialStats: null,
 });
-async function openForTeam(team) {
-  const open = await Tournament.findOne({
+async function openForTeams(teams) {
+  const tournaments = await Tournament.find({
     ...OPEN_INTERNAL_FILTER,
-    team: team._id,
-  }).select('phase');
-  return open ? { id: open.id, phase: open.phase } : null;
+    team: { $in: teams.map(team => team._id) },
+  }).select('team phase practiceOnly');
+  const ranked = new Map();
+  const unranked = new Map();
+  for (const tournament of tournaments) {
+    const byTeam = tournament.practiceOnly ? unranked : ranked;
+    byTeam.set(String(tournament.team), { id: tournament.id, phase: tournament.phase });
+  }
+  return { ranked, unranked };
+}
+
+function openTournamentActions({ ranked, unranked }, teamId) {
+  return {
+    openInternalTournament: ranked.get(teamId) || null,
+    openUnrankedInternalTournament: unranked.get(teamId) || null,
+  };
 }
 
 export const getPublicTeams = asyncHandler(async (req, res) => {
@@ -234,15 +238,12 @@ export const getTeam = asyncHandler(async (req, res) => {
       `firstName lastName city playerNumber teamMembershipStatus playerType isActive team description photoMedia joinedAt deckMedia pokemon ${req.user.role === 'admin' ? 'dateOfBirth' : ''}`,
     )
     .sort({ firstName: 1, lastName: 1 });
-  const open = await Tournament.findOne({
-    ...OPEN_INTERNAL_FILTER,
-    team: team._id,
-  }).select('phase');
+  const open = await openForTeams([team]);
   res.json({
     ...team.toJSON(),
     ...(await counts(team)),
     players,
-    openInternalTournament: open ? { id: open.id, phase: open.phase } : null,
+    ...openTournamentActions(open, team.id),
   });
 });
 export const createTeam = asyncHandler(async (req, res) => {
@@ -288,7 +289,7 @@ export const updateTeam = asyncHandler(async (req, res) => {
     await finishAttachment(req, attachment, previousMedia);
     await finishAttachment(req, coverAttachment, previousCover);
     await team.populate('teacher', 'name role');
-    return { ...team.toJSON(), ...await counts(team), openInternalTournament: await openForTeam(team) };
+    return { ...team.toJSON(), ...await counts(team), ...openTournamentActions(await openForTeams([team]), team.id) };
   });
   res.json(output);
 });
