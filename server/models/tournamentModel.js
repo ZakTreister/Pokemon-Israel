@@ -127,10 +127,13 @@ const tournamentSchema = new mongoose.Schema({
   nextRoundParticipantIds: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Player' }], default: undefined },
   // Club/quarterly QR registrations reference canonical Player records,
   // without creating child login accounts or changing any team roster.
+  requireCheckIn: { type: Boolean, default: false },
   clubRegistrations: [{
     player: { type: mongoose.Schema.Types.ObjectId, ref: 'Player', required: true },
     nameSnapshot: { type: String, required: true },
     citySnapshot: String,
+    checkedInAt: { type: Date, default: null },
+    checkedInBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     registeredAt: { type: Date, default: Date.now },
   }],
   playerParticipants: [{
@@ -148,6 +151,8 @@ const tournamentSchema = new mongoose.Schema({
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
     },
+    checkedInAt: { type: Date, default: null },
+    checkedInBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     registeredAt: {
       type: Date,
       default: Date.now,
