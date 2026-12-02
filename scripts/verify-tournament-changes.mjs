@@ -414,9 +414,9 @@ try {
       ),
     );
   });
-  assert.ok(!button('התחל טורניר'));
-  assert.equal(button('המשך טורניר').props.disabled, false);
-  await act(async () => button('המשך טורניר').props.onClick());
+  assert.ok(!button('טורניר אימון עם ניקוד'));
+  assert.equal(button('המשך אימון עם ניקוד').props.disabled, false);
+  await act(async () => button('המשך אימון עם ניקוד').props.onClick());
   assert.equal(
     text(renderer.root.findByProps({ id: 'location' })),
     '/manage/tournaments/existing',
@@ -454,9 +454,9 @@ try {
     );
     await flush();
   });
-  assert.ok(!button('התחל טורניר'));
-  assert.equal(button('המשך טורניר').props.disabled, false);
-  await act(async () => button('המשך טורניר').props.onClick());
+  assert.ok(!button('טורניר אימון עם ניקוד'));
+  assert.equal(button('המשך אימון עם ניקוד').props.disabled, false);
+  await act(async () => button('המשך אימון עם ניקוד').props.onClick());
   assert.equal(
     text(renderer.root.findByProps({ id: 'location' })),
     '/manage/tournaments/existing',

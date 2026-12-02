@@ -391,6 +391,7 @@ try {
       openUnrankedInternalTournament: { id: 'unranked', phase: 'running' },
     },
   ];
+  fixture.auth.user = { id: 'staff', name: 'מנהל', role: 'admin' };
   teamsService.getMyTeams = async () => structuredClone(teams);
   const { internalTournaments } = await load('services/internalTournaments.ts');
   internalTournaments.create = async () => {
@@ -409,7 +410,6 @@ try {
   assert.equal(location(), '/manage/tournaments/open');
   unmount();
 
-  fixture.auth.user = { id: 'staff', name: 'מנהל', role: 'admin' };
   fixture.teams.teams = teams;
   fixture.teams.manageablePlayers = [
     {
