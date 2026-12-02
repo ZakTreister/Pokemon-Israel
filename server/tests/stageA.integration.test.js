@@ -1981,6 +1981,7 @@ test('2026.10.5 A26 groups completed internal meetings by event date, including 
   {...fixture,date:now,deletedAt:now},
   {...fixture,date:now,status:'upcoming',phase:'setup'},
   {...fixture,date:now,type:'inter_team'},
+  {...fixture,date:now,source:"live",phase:"completed",practiceOnly:true},
   {...fixture,date:now,type:'quarterly'},
   {...fixture,date:now,team:b._id},
   ...Array.from({length:10},()=>({...fixture,date:now,team:inactive._id})),
@@ -2608,7 +2609,9 @@ test('assigned judge can finish an unranked practice without changing team stand
   assert.equal((await request('/internal-tournaments', 'POST', { teamId: other.id, practiceOnly: true }, 'judge')).status, 403);
   let tournament = await ok('/internal-tournaments', 'POST', { teamId: team.id, practiceOnly: true }, 'judge', 201);
   assert.equal(tournament.practiceOnly, true);
+  assert.equal(tournament.title, `אימון ללא ניקוד – ${team.name}`);
   const ranked = await ok('/internal-tournaments', 'POST', { teamId: team.id }, 'judge', 201);
+  assert.equal(ranked.title, `אימון – ${team.name}`);
   const rankedId = new mongoose.Types.ObjectId(ranked.id);
   await Tournament.collection.updateOne({ _id: rankedId }, { $unset: { practiceOnly: '' } });
   const legacyRanked = await Tournament.collection.findOne({ _id: rankedId });

@@ -92,6 +92,7 @@ export async function internalMeetingBalance(teams, now = new Date()) {
           $match: {
             ...tournamentQuery({ status: 'completed' }, now),
             type: 'team_internal',
+            practiceOnly: { $ne: true },
             team: { $in: teams.map((team) => team._id) },
             deletedAt: null,
             date: { $gte: window.start, $lt: window.end },
