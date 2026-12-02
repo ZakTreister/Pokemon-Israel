@@ -30,7 +30,7 @@ export const startClubTournament = asyncHandler(async (req, res) => {
 
   // Registrations without a canonical Player identity cannot be paired.
   // Never silently discard old User participants or create duplicate children.
-  const userIds = tournament.participants.map(row => row.user);
+  const userIds = tournament.participants.filter(row => !tournament.requireCheckIn || row.checkedInAt).map(row => row.user);
   const users = await User.find({ _id: { $in: userIds } }).select('player');
   const userPlayers = new Map(users.map(user => [String(user._id), user.player && String(user.player)]));
   const unlinked = userIds.filter(id => !userPlayers.get(String(id)));
@@ -38,13 +38,13 @@ export const startClubTournament = asyncHandler(async (req, res) => {
     fail(409, 'יש ' + unlinked.length + ' משתתפים ישנים ללא שחקן מקושר. יש לשייך אותם לשחקנים לפני התחלת הטורניר', 'UNLINKED_PARTICIPANTS');
 
   const ids = [
-    ...tournament.clubRegistrations.map(row => String(row.player)),
+    ...tournament.clubRegistrations.filter(row => !tournament.requireCheckIn || row.checkedInAt).map(row => String(row.player)),
     ...userIds.map(id => userPlayers.get(String(id))),
   ];
   if (new Set(ids).size !== ids.length)
     fail(409, 'יש משתתפים כפולים ברישום. יש לתקן לפני ההגרלה', 'DUPLICATE_PARTICIPANTS');
   if (ids.length < 2)
-    fail(409, 'נדרשים לפחות שני שחקנים רשומים כדי להתחיל', 'NOT_ENOUGH_PLAYERS');
+    fail(409, 'נדרשים לפחות שני שחקנים זכאים להגרלה כדי להתחיל', 'NOT_ENOUGH_PLAYERS');
 
   const players = await Player.find({ _id: { $in: ids }, isActive: true, playerType: { $in: ['quarterly', 'team'] } });
   if (players.length !== ids.length)

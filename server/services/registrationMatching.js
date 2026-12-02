@@ -1,0 +1,35 @@
+export const normalizeName = value => String(value ?? '').normalize('NFKC')
+  .replace(/[\u0591-\u05BD\u05BF-\u05C7]/g, '')
+  .replace(/["'״׳\u05BE\-–—]/g, ' ').trim().toLowerCase().replace(/\s+/g, ' ');
+const compact = value => normalizeName(value).replace(/\s/g, '');
+const consonants = value => compact(value).replace(/[אהוי]/g, '').replace(/[ךםןףץ]/g, x => ({ך:'כ',ם:'מ',ן:'נ',ף:'פ',ץ:'צ'})[x]);
+function distance(a,b) {
+  let row = Array.from({length:b.length+1}, (_,i)=>i);
+  for (let i=1;i<=a.length;i++) {
+    const next=[i];
+    for(let j=1;j<=b.length;j++) next[j]=Math.min(row[j]+1,next[j-1]+1,row[j-1]+Number(a[i-1]!==b[j-1]));
+    row=next;
+  }
+  return row[b.length];
+}
+export function matchRegistration(fields, players) {
+  const full=normalizeName(fields.fullName);
+  const city=normalizeName(fields.city);
+  const words=full.split(' ');
+  const candidates=[];
+  for(const p of players) {
+    const name=normalizeName(p.firstName+' '+p.lastName);
+    const parts=name.split(' ');
+    const exact=compact(name)===compact(full);
+    const sameCity=!!city&&city===normalizeName(p.city);
+    const sameEdges=words.length>1&&parts.length>1&&words[0]===parts[0]&&words.at(-1)===parts.at(-1);
+    const skeleton=consonants(name);
+    const similar=exact||(skeleton.length>=4&&skeleton===consonants(full))||
+      words.slice().sort().join(' ')===parts.slice().sort().join(' ')||sameEdges||
+      (compact(full).length>=6&&distance(compact(name),compact(full))<=1);
+    if(similar) candidates.push({id:String(p._id),name:p.firstName+' '+p.lastName,city:p.city||'',active:p.isActive,exact,sameCity,score:(exact?80:45)+(sameCity?20:0)});
+  }
+  candidates.sort((a,b)=>b.score-a.score);
+  const best=candidates[0];
+  return {playerId:best?.exact&&best.sameCity&&best.active&&candidates.length===1?best.id:null,candidates:candidates.slice(0,15)};
+}

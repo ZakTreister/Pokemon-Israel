@@ -1,4 +1,6 @@
 import 'dotenv/config';
+import registrationIntegrationRoutes from './routes/registrationIntegrationRoutes.js';
+import { startRegistrationScheduler } from './services/registrationSync.js';
 import express from 'express';
 import cors from 'cors';
 import { createServer } from 'http';
@@ -104,6 +106,7 @@ app.get('/health', (req, res) => {
 
 // API Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/registration-integrations', registrationIntegrationRoutes);
 app.use('/api/tournaments', tournamentRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/decks', deckRoutes);
@@ -232,6 +235,7 @@ const startServer = async () => {
     
     // Check and create admin user after database connection
     await checkAndCreateAdminUser();
+    startRegistrationScheduler();
     
     httpServer.listen(PORT, '0.0.0.0', () => {
       console.log(`Server running on port ${PORT}`);

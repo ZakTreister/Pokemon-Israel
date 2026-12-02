@@ -1,0 +1,22 @@
+# Registration integrations (Google Sheets)
+
+## Approved flow
+All integration configuration belongs in /manage/integrations (admin only), not the club tournament editor. One integration reads one spreadsheet and source tab; its mappings can target multiple future club tournaments. Columns and filter values are read dynamically, AND across rules and OR within a rule. No Grow-specific columns, values or IDs are hard-coded.
+
+The immediate release is import-only. Google Sheets remains the source of contact email addresses. Do not persist addresses in MongoDB, logs, synchronization history or registration snapshots. Keep registration and email state independent: existing imported records are pending for an explicit future bulk-ticket action. No actual SES sending is enabled by this implementation.
+
+## Deployment prerequisites
+- Enable Google Sheets API in Google Cloud, create a service account and share the source spreadsheet with the account as Viewer.
+- Configure GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON in the backend secret environment (JSON service account credentials, never commit or expose to browser). Restart the backend.
+- MongoDB must support transactions (replica set/Atlas). The import uses a database-wide sync lock; if a process dies during import, an administrator must verify no job is running and remove the stale global document from registration_sync_locks.
+- Configure integration in admin UI, select tab, name/city/source ID/email columns, filter columns, mappings and run dry run. Then click sync without emails. The nightly schedule is 03:00 Asia/Jerusalem when enabled and backend is running.
+- No email credentials are needed for import. Production environment and actual sheet access have not been verified.
+
+## Identity and safety
+Exact normalized name + same nonempty city + unique active candidate can auto-link. Other candidates (spelling, Hebrew vowel letters, middle names, transpositions of words, one edit) require review. No generated name variants are persisted. Explicitly approved matches can be reused when the same normalized name and city are seen and no contradictory exact candidate exists. New players require name and city. Source ledger is keyed by a hash of unique external ID or name/city/tournament if no external ID; ambiguous duplicate source rows or multiple mappings are counted as review but must be corrected in the integration/source (not auto-imported). A stable unique registration ID is strongly recommended; edits to source identity may require reconciliation. Do not remove registered children when a source row disappears.
+
+## Attendance
+Import automatically enables check-in for that club tournament. Staff can mark arrival manually using the existing participant manager. The first-round start endpoint includes only checked-in registrants when this flag is set. Existing non-integrated club and historical/team tournament behavior is unchanged.
+
+## Remaining scope
+SES delivery, QR ticket generation and QR check-in, robust source reconciliation/duplicate conflict review, explicit bulk resume, live multi-staff refresh and late-arrival flow require subsequent implementation. Do not mark these as complete. 
