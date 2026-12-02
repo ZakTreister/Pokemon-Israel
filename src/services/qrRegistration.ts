@@ -6,7 +6,7 @@ export interface QrPlayer {
   lastName: string;
   city: string;
   birthYear: number | null;
-  playerType: 'quarterly';
+  playerType: 'quarterly' | 'team';
 }
 export interface QrTournament {
   id: string;

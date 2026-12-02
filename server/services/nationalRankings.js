@@ -55,6 +55,7 @@ export function buildNationalRanking(historicalRows, postImportTournamentRows, o
       isAllStars: false,
       bestRank: null,
     };
+    row.isAllStars ||= result.isAllStars === true;
     row.points += Number.isFinite(result.points) ? result.points : 0;
     row.tournaments += 1;
     if (Number.isInteger(result.position) && result.position > 0)

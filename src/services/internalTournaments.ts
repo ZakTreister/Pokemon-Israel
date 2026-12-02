@@ -15,11 +15,12 @@ export const internalTournaments = {
     ).data,
   get: async (id: string) =>
     (await api.get<InternalTournament>(`/api/internal-tournaments/${id}`)).data,
-  create: async (teamId: string): Promise<InternalTournament> => {
+  create: async (teamId: string, practiceOnly = false): Promise<InternalTournament> => {
     try {
       return (
         await api.post<InternalTournament>('/api/internal-tournaments', {
           teamId,
+          practiceOnly,
         })
       ).data;
     } catch (error) {
@@ -28,10 +29,10 @@ export const internalTournaments = {
         error.response?.status === 409 &&
         error.response.data.code === 'OPEN_INTERNAL_TOURNAMENT' &&
         error.response.data.existingTournamentId
-      )
-        return internalTournaments.get(
-          error.response.data.existingTournamentId,
-        );
+      ) {
+        const existing = await internalTournaments.get(error.response.data.existingTournamentId);
+        if (Boolean(existing.practiceOnly) === practiceOnly) return existing;
+      }
       throw error;
     }
   },

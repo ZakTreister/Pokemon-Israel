@@ -1,3 +1,4 @@
+import { publicMediaUrl } from '../services/storage/mediaMetadata.js';
 import {fanCounts} from '../services/teamFavorites.js';
 import {adminOverview} from '../services/overview.js';
 import {tournamentQuery} from '../services/pagination.js';
@@ -162,7 +163,13 @@ async function openForTeam(team) {
 }
 
 export const getPublicTeams = asyncHandler(async (req, res) => {
-  const teams = await Team.find({ isActive: true }).sort({ normalizedName: 1 });
+  const teams = await Team.find({ isActive: true })
+    .populate({
+      path: 'teacher',
+      match: { role: { $in: ['admin', 'judge'] } },
+      select: 'name description photoMedia',
+    })
+    .sort({ normalizedName: 1 });
   const count = await summaryCounts(teams);
   res.json(
     teams.map((team) => ({
@@ -174,6 +181,11 @@ export const getPublicTeams = asyncHandler(async (req, res) => {
       description: team.description || '',
       themeColor: team.themeColor || '#2563eb',
       isActive: team.isActive,
+      publicTeacher: team.teacher ? {
+        name: team.teacher.name,
+        description: team.teacher.description || '',
+        photoUrl: publicMediaUrl(team.teacher.photoMedia),
+      } : null,
       ...count(team),
       officialStats: null,
     })),

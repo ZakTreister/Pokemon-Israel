@@ -163,11 +163,11 @@ export default function ClubParticipantsManager({
         </CardContent>
       </Card>
       {showPicker && data?.canAdd && (
-        <Modal title="הוסף שחקן חוג לטורניר" onClose={() => setShowPicker(false)}
+        <Modal title="הוסף שחקן לטורניר חוגים" onClose={() => setShowPicker(false)}
           panelClassName="max-w-2xl">
           <div className="space-y-4">
             <label className="block relative">
-              <span className="sr-only">חיפוש שחקן חוג</span>
+              <span className="sr-only">חיפוש שחקן</span>
               <Search className="absolute right-3 top-3 text-muted-foreground" size={19}/>
               <input className="w-full border rounded-md bg-background py-2 pr-10 pl-3"
                 placeholder="חפש שחקן לפי שם או עיר"
@@ -176,7 +176,7 @@ export default function ClubParticipantsManager({
             <div className="max-h-[50vh] overflow-y-auto space-y-2">
               {available.length === 0
                 ? <p className="text-muted-foreground py-4">
-                    {search ? 'לא נמצאו שחקני חוגים התואמים לחיפוש' : 'כל שחקני החוגים כבר רשומים, או שאין שחקנים זמינים'}
+                    {search ? 'לא נמצאו שחקנים התואמים לחיפוש' : 'אין שחקנים זמינים להוספה'}
                   </p>
                 : available.map(player => (
                   <div key={player.id} className="flex flex-wrap items-center justify-between gap-3 p-3 border rounded-md">

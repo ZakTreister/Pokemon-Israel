@@ -10,6 +10,7 @@ import { io as connectSocket } from 'socket.io-client';
 import { configureTournamentLive, notifyTournament } from '../services/tournamentLive.js';
 import seasonRoutes from '../routes/seasonRoutes.js';
 import updateRoutes from '../routes/updateRoutes.js';
+import userRoutes from '../routes/userRoutes.js';
 import mediaRoutes from '../routes/mediaRoutes.js';
 import { getNationalRankings } from '../controllers/rankingController.js';
 import mongoose from 'mongoose';
@@ -115,6 +116,7 @@ before(async () => {
   app.use('/api/seasons', seasonRoutes);
   app.use('/api/updates', updateRoutes);
   app.use('/api/media', mediaRoutes);
+  app.use('/api/users', userRoutes);
   app.use('/api/site-settings',siteSettingsRoutes);
   app.get('/api/rankings', getNationalRankings);
   app.use(errorHandler);
@@ -446,10 +448,7 @@ test('complete Stage A workflow on standalone Mongo with compatibility and concu
     'admin',
     201,
   );
-  // A team-linked account must no longer be able to enter a club tournament.
-  assert.equal((await request(
-    `/tournaments/${regular.id}/register`, 'POST', {}, 'player'
-  )).status, 409);
+  await ok(`/tournaments/${regular.id}/register`, 'POST', {}, 'player');
   const clubUser = await User.create({
     name: 'Legacy Club User', username: 'legacy-qr-fixture',
     password: randomBytes(24).toString('hex'), role: 'player',
@@ -458,7 +457,7 @@ test('complete Stage A workflow on standalone Mongo with compatibility and concu
   const registered = await ok(
     `/tournaments/${regular.id}/register`, 'POST', {}, 'clubPlayer',
   );
-  assert.equal(registered.currentParticipants, 1);
+  assert.equal(registered.currentParticipants, 2);
   assert.deepEqual(await ok(
     `/tournaments/${regular.id}/register`, 'GET', undefined, 'clubPlayer'
   ), {registered:true});
@@ -2092,12 +2091,10 @@ test('club-only QR flow registers Player records and keeps regular results linke
   assert.equal((await request(route, 'GET', undefined, null)).status, 401);
   assert.equal((await request(route, 'GET', undefined, 'player')).status, 403);
   assert.equal((await request(route, 'POST', {}, 'player')).status, 403);
-  const teamPreview = await request(route + '?playerId=' + teamPlayer.id);
-  assert.equal(teamPreview.status, 409);
-  assert.equal(teamPreview.body.code, 'INVALID_PLAYER_TYPE');
-  const teamNewLink = await request(route + '/duplicates?firstName=Team&lastName=Only&city=Jerusalem');
-  assert.equal(teamNewLink.status, 409);
-  assert.equal(teamNewLink.body.code, 'TEAM_PLAYER_NOT_ELIGIBLE');
+  const teamPreview = await ok(route + '?playerId=' + teamPlayer.id);
+  assert.equal(teamPreview.player.playerType, 'team');
+  const teamMatches = await ok(route + '/duplicates?firstName=Team&lastName=Only&city=Jerusalem');
+  assert.ok(teamMatches.matches.some(player => player.id === teamPlayer.id));
   const preview = await ok(route, 'GET', undefined, 'judge');
   assert.equal(preview.tournament.type, 'quarterly');
   const fromId = await ok(route + '?playerId=' + existing.id);
@@ -2155,14 +2152,13 @@ test('club-only QR flow registers Player records and keeps regular results linke
   assert.equal(loaded.participants.length, 0);
   assert.equal(loaded.currentParticipants, 3);
   assert.ok(loaded.currentParticipants > 1); // No club participant limit.
-  const teamDenied = await request(route, 'POST', {
-    firstName: teamPlayer.firstName, lastName: teamPlayer.lastName, city: teamPlayer.city,
-    playerId: teamPlayer.id, expectedRevision: loaded.revision,
-  }, 'judge');
-  assert.equal(teamDenied.status, 409);
-  assert.equal(teamDenied.body.code, 'INVALID_PLAYER_TYPE');
+  const teamFields = { firstName: teamPlayer.firstName, lastName: teamPlayer.lastName, city: teamPlayer.city, expectedRevision: loaded.revision };
+  const duplicateTeam = await request(route, 'POST', { ...teamFields, allowDuplicate: true });
+  assert.equal(duplicateTeam.status, 409);
+  assert.equal(duplicateTeam.body.code, 'EXISTING_TEAM_PLAYER_REQUIRED');
+  await ok(route, 'POST', { ...teamFields, playerId: teamPlayer.id }, 'judge', 201);
   loaded = await Tournament.findById(event.id);
-  assert.equal(loaded.clubRegistrations.length, 3);
+  assert.equal(loaded.clubRegistrations.length, 4);
   assert.equal((await Player.findById(teamPlayer.id)).team, null);
   assert.equal(loaded.playerParticipants.length, 0);
 
@@ -2170,7 +2166,7 @@ test('club-only QR flow registers Player records and keeps regular results linke
     firstName: 'QrLater', lastName: 'Child', city: '', expectedRevision: 0,
   })).status, 409);
   const adminRead = await ok('/tournaments/management/legacy/' + event.id, 'GET', undefined, 'admin');
-  assert.equal(adminRead.clubRegistrations.length, 3);
+  assert.equal(adminRead.clubRegistrations.length, 4);
 
   const invalidResult = await request('/tournaments/' + event.id + '/results', 'POST', {
     results: [{ player: new mongoose.Types.ObjectId().toString(), playerModel: 'Player', playerName: 'Unregistered', points: 4, position: 1 }],
@@ -2181,6 +2177,7 @@ test('club-only QR flow registers Player records and keeps regular results linke
     results: [
       { player: created.player.id, playerModel: 'Player', playerName: 'QrFresh Participant', position: 1, points: 4, rawPoints: 9 },
       { player: existing.id, playerModel: 'Player', playerName: 'QrExistingUpdated Club', position: 2, points: 3, rawPoints: 6 },
+      { player: teamPlayer.id, playerModel: 'Player', playerName: 'Team Only', position: 3, points: 2, rawPoints: 3 },
     ],
   }, 'admin');
   assert.equal(results.status, 'completed');
@@ -2189,6 +2186,24 @@ test('club-only QR flow registers Player records and keeps regular results linke
   assert.equal(String(managed.results[0].player), created.player.id);
   const national = await ok('/rankings?search=QrFresh', 'GET', undefined, null);
   assert.ok(national.rankings.some(row => row.playerName === 'QrFresh Participant' && row.points >= 4));
+
+  const teamScore = await ok('/rankings?search=Team%20Only&includeAllStars=true', 'GET', undefined, null);
+  assert.ok(teamScore.rankings.some(row => row.playerId === teamPlayer.id && row.isAllStars && row.points === 2));
+
+  const legacyAccount = await User.create({
+    name: 'Team Only', username: 'legacy-qr-team-only', role: 'player',
+    password: randomBytes(24).toString('hex'), player: teamPlayer._id,
+  });
+  await Tournament.create({
+    title: 'Legacy team player at club tournament', description: 'Test', date: new Date(),
+    location: 'Hall', registrationDeadline: new Date(), type: 'quarterly', status: 'completed',
+    results: [{ player: legacyAccount._id, playerName: 'Team Only', position: 1, points: 4 }],
+  });
+  const combined = await ok('/rankings?search=Team%20Only&includeAllStars=true', 'GET', undefined, null);
+  assert.equal(combined.rankings.length, 1);
+  assert.equal(combined.rankings[0].playerId, teamPlayer.id);
+  assert.equal(combined.rankings[0].points, 6);
+  assert.equal(combined.rankings[0].tournaments, 2);
 
   const noTeam = await Tournament.create({
     title: 'not for clubs', description: 'Test', date: new Date(),
@@ -2310,7 +2325,7 @@ test('judge starts only a club event and reuses Swiss round workflow without tou
   }, 'admin')).status, 409);
 });
 
-test('starting a club tournament rejects unlinked users and team players without altering registration', async () => {
+test('starting a club tournament requires legacy identity links and pairs All-Stars players', async () => {
   const event = await ok('/tournaments', 'POST', {
     date: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
     location: 'Mixed Registration',
@@ -2320,12 +2335,12 @@ test('starting a club tournament rejects unlinked users and team players without
     password: randomBytes(24).toString('hex'), role: 'player',
   });
   const teamPlayer = await Player.create({
-    firstName: 'Forbidden', lastName: 'Team', city: 'Tel Aviv',
+    firstName: 'Mixed', lastName: 'Team', city: 'Tel Aviv',
     playerType: 'team', isActive: true,
   });
   await Tournament.findByIdAndUpdate(event.id, {
     $set: { participants: [{ user: old._id }], clubRegistrations: [
-      { player: teamPlayer._id, nameSnapshot: 'Forbidden Team' },
+      { player: teamPlayer._id, nameSnapshot: 'Mixed Team' },
     ], currentParticipants: 2 },
   });
   const path = '/tournaments/' + event.id;
@@ -2337,16 +2352,17 @@ test('starting a club tournament rejects unlinked users and team players without
     playerType: 'quarterly', isActive: true,
   });
   await User.findByIdAndUpdate(old.id, { $set: { player: clubPlayer._id } });
-  const invalid = await request(path + '/start', 'POST', {}, 'judge');
-  assert.equal(invalid.status, 409);
-  assert.equal(invalid.body.code, 'INELIGIBLE_PLAYERS');
-  const unchanged = await Tournament.findById(event.id);
-  assert.equal(unchanged.engineVersion, null);
-  assert.equal(unchanged.rounds.length, 0);
+  await ok(path + '/start', 'POST', {}, 'judge', 201);
+  const started = await Tournament.findById(event.id);
+  assert.equal(started.rounds.length, 1);
+  assert.ok(started.playerParticipants.some(row => String(row.player) === teamPlayer.id));
+  await ok(path + '/round-management/participants', 'PUT', {
+    expectedRevision: started.revision, playerIds: [teamPlayer.id, clubPlayer.id],
+  }, 'judge');
 });
 
 
-test('club roster combines QR and legacy signups, offers only unregistered club Players, and supports staff edits', async () => {
+test('club roster combines QR and legacy signups, offers unregistered active Players, and supports staff edits', async () => {
   const event = await ok('/tournaments', 'POST', {
     date: new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10),
     location: 'Unified Club Roster', type: 'quarterly',
@@ -2384,28 +2400,29 @@ test('club roster combines QR and legacy signups, offers only unregistered club 
   assert.deepEqual(data.registered.map(row => row.name).sort(), [
     'Roster First', 'Roster Second',
   ]);
-  assert.deepEqual(data.available.filter(row => row.name.startsWith('Roster')).map(row => row.name), ['Roster Third']);
-  assert.ok(!data.available.some(row => row.id === teamPlayer.id || row.id === staffPlayer.id));
+  assert.deepEqual(data.available.filter(row => row.name.startsWith('Roster') && row.name !== 'Roster Race').map(row => row.name), ['Roster Team', 'Roster Third']);
+  assert.ok(!data.available.some(row => row.id === staffPlayer.id));
   assert.equal((await request(base, 'POST', { playerId: club[0].id })).status, 409);
   assert.equal((await request(base, 'POST', { playerId: club[1].id })).status, 409);
-  assert.equal((await request(base, 'POST', { playerId: teamPlayer.id })).status, 409);
+  await ok(base, 'POST', { playerId: teamPlayer.id }, 'judge', 201);
+  await ok(base + '/player/' + teamPlayer.id, 'DELETE', undefined, 'admin');
   assert.equal((await request(base, 'POST', { playerId: staffPlayer.id })).status, 409);
   assert.equal((await request(base, 'POST', { playerId: club[2].id }, 'player')).status, 403);
   await ok(base, 'POST', { playerId: club[2].id }, 'judge', 201);
   const updated = await ok(base, 'GET', undefined, 'admin');
   assert.equal(updated.registered.length, 3);
-  assert.equal(updated.available.filter(row => row.name.startsWith('Roster')).length, 0);
+  assert.equal(updated.available.filter(row => row.name.startsWith('Roster') && row.name !== 'Roster Race').length, 1);
   assert.equal(updated.canAdd, true);
   assert.equal((await request(base, 'POST', { playerId: club[2].id }, 'admin')).status, 409);
   assert.equal((await request(base + '/player/' + club[2].id, 'DELETE', undefined, 'player')).status, 403);
   await ok(base + '/player/' + club[2].id, 'DELETE', undefined, 'admin');
   const afterPlayer = await ok(base);
   assert.equal(afterPlayer.registered.length, 2);
-  assert.equal(afterPlayer.available.filter(row => row.name.startsWith('Roster')).length, 1);
+  assert.equal(afterPlayer.available.filter(row => row.name.startsWith('Roster') && row.name !== 'Roster Race').length, 2);
   await ok(base + '/user/' + legacyUser.id, 'DELETE');
   const afterLegacy = await ok(base);
   assert.equal(afterLegacy.registered.length, 1);
-  assert.equal(afterLegacy.available.filter(row => row.name.startsWith('Roster')).length, 2);
+  assert.equal(afterLegacy.available.filter(row => row.name.startsWith('Roster') && row.name !== 'Roster Race').length, 3);
   assert.equal((await Tournament.findById(event.id)).currentParticipants, 1);
   assert.ok(await Player.findById(club[2].id));
   assert.ok(await User.findById(legacyUser.id));
@@ -2568,4 +2585,51 @@ test('league logos use independent verified uploads and preserve unrelated setti
  const cleared=await ok(management,'PUT',{...defaults,kidsLogoUploadId:null,allStarsLogoUploadId:null},'admin');
  assert.deepEqual(cleared.logos,{kids:'',allStars:''});
  assert.ok(removedMedia.includes(replacement.storageKey));assert.ok(removedMedia.includes(b.storageKey));
+});
+
+test('assigned judge can finish an unranked practice without changing team standings', async () => {
+  const team = await ok('/teams', 'POST', { name: 'Unranked Practice', teacher: staffIds.judge }, 'admin', 201);
+  const other = await ok('/teams', 'POST', { name: 'Other Practice' }, 'admin', 201);
+  const players = await ok(`/teams/${team.id}/players`, 'POST', {
+    players: ['First', 'Second'].map(firstName => ({ firstName, lastName: 'Practice' })),
+  }, 'admin', 201);
+  await ok('/internal-tournaments/historical', 'POST', {
+    teamId: team.id, date: '2026-10-04',
+    results: players.map((player, index) => ({ player: player.id, position: index + 1, points: 6 - index * 3 })),
+  }, 'admin', 201);
+  const rankingPath = `/all-stars/rankings?teamId=${team.id}`;
+  const before = await ok(rankingPath, 'GET', undefined, null);
+  assert.equal(before.rankings.length, 2);
+  assert.equal((await request('/internal-tournaments', 'POST', { teamId: other.id, practiceOnly: true }, 'judge')).status, 403);
+  let tournament = await ok('/internal-tournaments', 'POST', { teamId: team.id, practiceOnly: true }, 'judge', 201);
+  assert.equal(tournament.practiceOnly, true);
+  const path = `/internal-tournaments/${tournament.id}`;
+  tournament = await ok(path + '/rounds', 'POST', { expectedRevision: tournament.revision }, 'judge');
+  tournament = await ok(path + `/rounds/1/matches/${tournament.rounds[0].matches[0]._id}`, 'PUT', {
+    expectedRevision: tournament.revision, result: { winner: 'player1', score1: 1, score2: 0 },
+  }, 'judge');
+  tournament = await ok(path + '/close', 'POST', { expectedRevision: tournament.revision }, 'judge');
+  assert.equal(tournament.finalStandings.length, 2);
+  assert.deepEqual(await ok(rankingPath, 'GET', undefined, null), before);
+});
+
+test('admin can attach a teacher profile and All-Stars exposes only its public fields', async () => {
+  const teacher = await User.create({
+    name: 'Profile Teacher', username: 'all-stars-profile-teacher',
+    password: randomBytes(24).toString('hex'), role: 'judge',
+  });
+  const team = await ok('/teams', 'POST', { name: 'Teacher Profile Team', teacher: teacher.id }, 'admin', 201);
+  const photo = await uploaded('staff-photo', teacher.id);
+  const path = '/users/' + teacher.id;
+  assert.equal((await request(path, 'PUT', { description: 'Forbidden' }, 'judge')).status, 403);
+  assert.equal((await request('/users/' + staffIds.judge, 'PUT', { photoUploadId: photo.uploadId }, 'admin')).status, 400);
+  const updated = await ok(path, 'PUT', { description: 'מורה לנבחרת', photoUploadId: photo.uploadId }, 'admin');
+  assert.equal(updated.photoUrl, photo.url);
+  const publicProfile = async () => (await ok('/teams/public', 'GET', undefined, null))
+    .find(row => row.id === team.id).publicTeacher;
+  assert.deepEqual(await publicProfile(), {
+    name: 'Profile Teacher', description: 'מורה לנבחרת', photoUrl: photo.url,
+  });
+  await ok(path, 'PUT', { description: '', photoUploadId: null }, 'admin');
+  assert.deepEqual(await publicProfile(), { name: 'Profile Teacher', description: '', photoUrl: '' });
 });

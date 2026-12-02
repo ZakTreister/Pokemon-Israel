@@ -4,6 +4,7 @@ export type UploadPurpose =
   | 'league-kids-logo'
   | 'league-all-stars-logo'
   | 'team-logo'
+  | 'staff-photo'
   | 'player-photo'
   | 'player-deck'
   | 'badge-program-image'

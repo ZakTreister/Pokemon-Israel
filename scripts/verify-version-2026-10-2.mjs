@@ -1114,10 +1114,12 @@ try {
   unmount();
   const {default:TeacherOverview}=await load('pages/manage/TeacherTeams.tsx');
   state.auth.user.role='judge';
-  api.get=async path=>{assert.equal(path,'/api/teams/overview');return {data:{role:'judge',teams:[{...team,leaguePosition:null,openInternalTournament:{id:'open'}},{...team,id:'other',name:'אחרת',leaguePosition:null}]}};};
+  api.get=async path=>{assert.equal(path,'/api/teams/overview');return {data:{role:'judge',teams:[{...team,leaguePosition:null,openInternalTournament:{id:'open'}},{...team,id:'other',name:'אחרת',isActive:true,playerCount:2,teacher:{id:state.auth.user.id,name:'מורה',role:'judge'},leaguePosition:null}]}};};
   await mount(provided(route(el(TeacherOverview),'/manage')));
   assert.equal(renderer.root.findAllByType(StatCard).length,6,'three metrics per assigned team');assert.equal(renderer.root.findAllByType('article').length,2,'operational team cards preserved');
   assert.ok(renderer.root.findByType('section').props.className.split(' ').includes('mt-8'),'teacher teams have top spacing');
+  const dashboardActions = renderer.root.findAllByType('article')[1].findAllByType('button').map(text);
+  assert.deepEqual(dashboardActions, ['טורניר אימון עם ניקוד', 'טורניר אימון ללא ניקוד']);
   unmount();
   api.get=async path=>{assert.equal(path,'/api/teams/overview');return {data:{role:'judge',teams:[]}};};
   await mount(provided(route(el(TeacherOverview),'/manage')));
@@ -1129,6 +1131,21 @@ try {
   assert.ok(!text(renderer.toJSON()).includes('הנבחרות שלי'));
   assert.ok(!text(renderer.toJSON()).includes('אין נבחרות המשויכות'));
   unmount();state.auth.user.role='admin';
+  const {default: TeamTeachers} = await load('features/teams/components/TeamTeachers.tsx');
+  const assignedTeacher = { name: 'מורה משויך', description: '', photoUrl: '' };
+  const teacherTeam = {...team, publicTeacher: assignedTeacher};
+  await mount(route(el(TeamTeachers, {teams:[teacherTeam]})));
+  assert.equal(renderer.root.findAllByType('section').length, 0);
+  unmount();
+  await mount(route(el(TeamTeachers, {teams:[
+    teacherTeam,
+    {...team, id:'other-teacher', publicTeacher:{name:'מורה נוסף', description:'תיאור', photoUrl:''}},
+    {...team, id:'unassigned', name:'נבחרת ללא מורה', publicTeacher:null},
+  ]})));
+  const teachersText = text(renderer.toJSON());
+  assert.ok(teachersText.includes('מורה משויך') && teachersText.includes('מורה נוסף'));
+  assert.ok(!teachersText.includes('נבחרת ללא מורה'));
+  unmount();
   // Full profile hierarchy and graceful missing-media state.
   api.get=async()=>({data:{id:'v4',firstName:'לביא',lastName:'כהן',team:{id:'team',name:'נבחרת',logo:'https://example.com/team.png'},photoUrl:image.url,pokemon:['Pikachu','Iron Hands','Eevee','Mew','Pidgey','Charizard'],age:10,description:'ביוגרפיה',deckUrl:'https://example.com/deck.png',teamRanking:{position:1,points:3,tournaments:1},badges:[{name:'תג',description:'',awardedAt:'2026-10-13',icon:''}]}});
   await mount(route(el(PublicPlayer),'/all-stars/players/v4','/all-stars/players/:playerId'));

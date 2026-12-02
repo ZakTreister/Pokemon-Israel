@@ -58,14 +58,11 @@ async function loadClubPlayer(id) {
   if (!validId(id)) fail(400, 'מזהה שחקן אינו תקין');
   const player = await Player.findById(id);
   if (!player) fail(404, 'שחקן לא נמצא');
-  if (player.playerType !== 'quarterly' || !player.isActive)
-    fail(409, 'שחקן נבחרת אינו רשאי להירשם לטורניר חוגים', 'INVALID_PLAYER_TYPE');
+  if (!['quarterly', 'team'].includes(player.playerType) || !player.isActive)
+    fail(409, 'ניתן לרשום רק שחקן פעיל', 'INVALID_PLAYER_TYPE');
   return player;
 }
-async function rejectMatchingTeamIdentity(fields) {
-  // A forged new-player QR must not bypass an existing team membership.
-  // Exact normalized name, optionally refined by city, requires staff resolution
-  // outside this registration flow rather than creating a second Player identity.
+async function requireExistingTeamIdentity(fields) {
   const match = await Player.exists({
     playerType: 'team', isActive: true,
     normalizedFirstName: normalizeField(fields.firstName),
@@ -73,15 +70,14 @@ async function rejectMatchingTeamIdentity(fields) {
     ...(fields.city ? { normalizedCity: normalizeField(fields.city) } : {}),
   });
   if (match)
-    fail(409, 'קיים שחקן נבחרת בעל פרטים זהים. שחקני נבחרת אינם יכולים להירשם לטורנירי חוגים', 'TEAM_PLAYER_NOT_ELIGIBLE');
+    fail(409, 'קיים שחקן נבחרת בעל פרטים זהים. יש לבחור את השחקן הקיים', 'EXISTING_TEAM_PLAYER_REQUIRED');
 }
 async function findSimilar(fields) {
-  // Only regular club Players qualify; do not suggest All-Stars team players.
   const first = escapeRegExp(normalizeField(fields.firstName));
   const last = escapeRegExp(normalizeField(fields.lastName));
   const prefix = value => value.slice(0, Math.min(3, value.length));
   const matches = await Player.find({
-    playerType: 'quarterly', isActive: true,
+    playerType: { $in: ['quarterly', 'team'] }, isActive: true,
     $or: [
       { normalizedFirstName: new RegExp('^' + first, 'i'), normalizedLastName: new RegExp('^' + last, 'i') },
       { normalizedFirstName: new RegExp('^' + prefix(first), 'i'), normalizedLastName: new RegExp('^' + prefix(last), 'i') },
@@ -116,7 +112,6 @@ export const qrRegistrationPreview = asyncHandler(async (req, res) => {
 export const qrRegistrationDuplicates = asyncHandler(async (req, res) => {
   await loadClubTournament(req.params.id);
   const fields = parseFields(req.query);
-  await rejectMatchingTeamIdentity(fields);
   res.set('Cache-Control', 'no-store');
   res.json({ matches: await findSimilar(fields) });
 });
@@ -132,13 +127,13 @@ export const qrRegisterPlayer = asyncHandler(async (req, res) => {
   if (player && await alreadyRegistered(tournament, player))
     fail(409, 'השחקן כבר רשום לטורניר', 'ALREADY_REGISTERED');
   if (!player) {
-    await rejectMatchingTeamIdentity(fields);
     const matches = await findSimilar(fields);
     if (matches.length && req.body.allowDuplicate !== true)
       return res.status(409).json({
         code: 'PLAYER_DUPLICATE', message: 'נמצאו שחקנים בעלי שמות דומים', matches,
       });
   }
+  if (!player) await requireExistingTeamIdentity(fields);
   const changed = player && ['firstName', 'lastName', 'city', 'birthYear']
     .some(key => (player[key] ?? null) !== (fields[key] ?? null));
   if (changed && req.body.updateExisting !== true)

@@ -37,6 +37,7 @@ export function validateImage(buffer, mime) {
 }
 export function uploadNamespace(purpose, playerType) {
   if (purpose === 'rich-content-image') return 'public/content-pages';
+  if (purpose === 'staff-photo') return 'public/staff';
   if (purpose === 'team-logo' || purpose==='team-cover') return 'public/teams';
   if (purpose === 'update-image' || purpose === 'update-media') return 'public/updates';
   if (purpose === 'event-media') return 'public/events';
@@ -51,6 +52,7 @@ export function uploadNamespace(purpose, playerType) {
   fail(400, 'מטרת העלאה לא נתמכת');
 }
 async function owner(purpose, id) {
+  if (purpose === 'staff-photo') return mongoose.model('User').findById(id);
   const name =
     (purpose === 'team-logo' || purpose === 'team-cover')
       ? 'Team'
@@ -81,6 +83,7 @@ export async function presignUpload(req) {
     ![
       ...LEAGUE_LOGOS.map(logo=>logo.purpose),
       'team-logo',
+      'staff-photo',
       'team-cover',
       'player-photo',
       'player-deck',
@@ -98,6 +101,7 @@ export async function presignUpload(req) {
   // Video files are not supported in this release. Videos are YouTube links only.
   if (!Object.hasOwn(IMAGE_TYPES,contentType) || !Number.isInteger(size) || size<1 || size>MAX_IMAGE_BYTES)
     fail(400, 'ניתן להעלות תמונות PNG, JPEG או WebP עד 5MB בלבד. לסרטונים יש להוסיף קישור YouTube');
+  if (purpose === 'staff-photo' && !validId(entityId)) fail(400, 'יש לבחור משתמש להעלאת תמונה');
   let entity, id;
   const leagueLogo=LEAGUE_LOGOS.find(logo=>logo.purpose===purpose);
   if(leagueLogo){
@@ -272,10 +276,10 @@ export async function finishAttachment(req, attachment, previous) {
   try {
     const key = previous.storageKey;
     const referenced = await Promise.all(
-      ['Team', 'Player', 'BadgeDefinition', 'Update', 'Player', 'Team', 'Event', 'Event', 'Update','ContentPage','Gallery','BadgeProgram','SiteSettings','SiteSettings'].map(
+      ['Team', 'Player', 'BadgeDefinition', 'Update', 'Player', 'Team', 'Event', 'Event', 'Update','ContentPage','Gallery','BadgeProgram','SiteSettings','SiteSettings','User'].map(
         (name, index) =>
           mongoose.models[name]?.exists({
-            [`${['logoMedia', 'photoMedia', 'imageMedia', 'imageMedia', 'deckMedia', 'coverMedia', 'coverMedia', 'mediaItems.media', 'mediaItems.media','mediaItems.media','mediaItems.media','imageMedia','kidsLogoMedia','allStarsLogoMedia'][index]}.storageKey`]:
+            [`${['logoMedia', 'photoMedia', 'imageMedia', 'imageMedia', 'deckMedia', 'coverMedia', 'coverMedia', 'mediaItems.media', 'mediaItems.media','mediaItems.media','mediaItems.media','imageMedia','kidsLogoMedia','allStarsLogoMedia','photoMedia'][index]}.storageKey`]:
               key,
           }),
       ),

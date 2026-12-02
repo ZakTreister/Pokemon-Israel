@@ -1,6 +1,8 @@
 import type { RequestError } from '../../types/api';
 import { useEffect, useState } from 'react';
 import { Search, UserPlus } from 'lucide-react';
+import ImageUpload from '../../components/ui/ImageUpload';
+import type { UploadedImage } from '../../services/media';
 import Button from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import api from '../../services/api';
@@ -13,9 +15,12 @@ interface User {
   username: string;
   role: 'player' | 'judge' | 'admin';
   tournaments: number;
+  description?: string;
+  photoUrl?: string;
 }
 
 interface UserFormData {
+  description?: string;
   name: string;
   username: string;
   password: string;
@@ -33,6 +38,8 @@ export default function AdminUsers() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [photo, setPhoto] = useState<UploadedImage | null>();
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   
   // Form data for add/edit user - ensure all values are always strings
@@ -117,7 +124,7 @@ export default function AdminUsers() {
   };
 
   const handleEditUser = async () => {
-    if (!selectedUser) return;
+    if (!selectedUser || uploadingPhoto) return;
 
     try {
       setIsSubmitting(true);
@@ -134,15 +141,17 @@ export default function AdminUsers() {
         name: formData.name,
         username: formData.username,
         role: formData.role,
+        description: formData.description ?? '',
+        ...(photo !== undefined && { photoUploadId: photo?.uploadId ?? null }),
         ...(formData.password && { password: formData.password }) // Only include password if provided
       };
 
-      await api.put(`/api/users/${selectedUser.id}`, updateData);
+      const { data } = await api.put<User>(`/api/users/${selectedUser.id}`, updateData);
       
       // Update the user in the list
       setUsers(users.map(user => 
         user.id === selectedUser.id 
-          ? { ...user, ...updateData }
+          ? { ...user, ...data }
           : user
       ));
       
@@ -185,12 +194,15 @@ export default function AdminUsers() {
   };
 
   const handleEditClick = (user: User) => {
+    setError(null);
     setSelectedUser(user);
+    setPhoto(undefined);
     setFormData({
       name: user.name || '', // Ensure it's always a string
       username: user.username || '', // Ensure it's always a string
       password: '', // Don't pre-fill password
-      role: user.role
+      role: user.role,
+      description: user.description ?? '',
     });
     setShowEditModal(true);
   };
@@ -282,7 +294,7 @@ export default function AdminUsers() {
       </div>
 
       {/* Error Display */}
-      {error && (
+      {error && !showEditModal && (
         <div className="mb-4 p-3 rounded-md bg-destructive/10 text-destructive text-sm">
           {error}
         </div>
@@ -432,8 +444,9 @@ export default function AdminUsers() {
       {/* Edit User Modal */}
       {showEditModal && selectedUser && (
         <div className="fixed inset-0 bg-navy-900/60 backdrop-blur-sm p-4 flex items-center justify-center z-50">
-          <div className="bg-card p-6 rounded-lg w-full max-w-md">
+          <div className="bg-card p-6 rounded-lg w-full max-w-md max-h-[90dvh] overflow-y-auto">
             <h3 className="text-xl font-bold mb-4">עריכת משתמש</h3>
+            {error && <p role="alert" className="mb-3 text-sm text-destructive">{error}</p>}
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium mb-1">שם *</label>
@@ -477,17 +490,36 @@ export default function AdminUsers() {
                   <option value="admin">מנהל</option>
                 </select>
               </div>
+              <ImageUpload
+                purpose="staff-photo"
+                entityId={selectedUser.id}
+                label="תמונת משתמש"
+                value={photo === undefined ? selectedUser.photoUrl ?? '' : photo?.url ?? ''}
+                onChange={setPhoto}
+                onBusyChange={setUploadingPhoto}
+                disabled={isSubmitting}
+              />
+              <label className="block space-y-1 text-sm font-medium">
+                תיאור
+                <textarea
+                  className="block w-full rounded-md border border-input bg-background px-3 py-2"
+                  rows={3}
+                  maxLength={1000}
+                  value={formData.description ?? ''}
+                  onChange={e => setFormData({ ...formData, description: e.target.value })}
+                />
+              </label>
               <div className="flex justify-end gap-2 mt-6">
                 <Button
                   variant="outline"
                   onClick={handleCloseModals}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || uploadingPhoto}
                 >
                   ביטול
                 </Button>
                 <Button
                   onClick={handleEditUser}
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || uploadingPhoto}
                 >
                   {isSubmitting ? 'מעדכן משתמש...' : 'שמור שינויים'}
                 </Button>

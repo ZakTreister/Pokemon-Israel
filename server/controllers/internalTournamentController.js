@@ -103,7 +103,9 @@ function base(team, participants, req, source) {
   if (req.body.title !== undefined && typeof req.body.title !== "string")
     fail(400, "שם טורניר לא חוקי");
   return {
-    title: req.body.title?.trim() || `טורניר פנימי — ${team.name}`,
+    practiceOnly: source === "live" && req.body.practiceOnly === true,
+    title: req.body.title?.trim() || (source === "live" && req.body.practiceOnly === true
+      ? `טורניר אימון — ${team.name}` : `טורניר פנימי — ${team.name}`),
     description: `טורניר All Stars פנימי של ${team.name}`,
     date,
     registrationDeadline: date,
@@ -128,6 +130,11 @@ function base(team, participants, req, source) {
 }
 export const createInternalTournament = asyncHandler(async (req, res) => {
   if (!validId(req.body.teamId)) fail(400, "יש לבחור נבחרת");
+  if (req.body.practiceOnly !== undefined && typeof req.body.practiceOnly !== "boolean")
+    fail(400, "סוג הטורניר אינו תקין");
+  const requireAssignedTeacher = req.body.practiceOnly === true && req.user.role === "judge";
+  if (requireAssignedTeacher && !await Team.exists({ _id: req.body.teamId, teacher: req.user._id }))
+    fail(403, "ניתן לפתוח טורניר אימון רק לנבחרת שלך");
   // Never accept creates before the database's unique constraint is ready.
   await ensureOpenTournamentIndex(Tournament);
   const existing = () => Tournament.findOne({ ...OPEN_INTERNAL_FILTER, team: req.body.teamId });
@@ -145,6 +152,8 @@ export const createInternalTournament = asyncHandler(async (req, res) => {
         if (open) return { existing: open };
         const team = await Team.findById(req.body.teamId);
         if (!team?.isActive) fail(400, "נבחרת פעילה נדרשת לפתיחת טורניר");
+        if (requireAssignedTeacher && String(team.teacher) !== String(req.user._id))
+          fail(403, "ניתן לפתוח טורניר אימון רק לנבחרת שלך");
         const players = await Player.find({
           team: team._id,
           playerType: "team",
@@ -174,7 +183,7 @@ export const getInternalTournaments = asyncHandler(async (req, res) => {
   }
   const tournaments = await Tournament.find(query)
     .select(
-      "title date team teamNameSnapshot status phase source revision currentParticipants competitionYear",
+      "title date team teamNameSnapshot status phase source practiceOnly revision currentParticipants competitionYear",
     )
     .sort({ date: -1 });
   res.json(tournaments);
@@ -191,7 +200,7 @@ export const changeInternalParticipants = asyncHandler(async (req, res) => {
     const { playerIds } = req.body;
     if (!Array.isArray(playerIds) || playerIds.length < 2 ||
         !playerIds.every(validId) || new Set(playerIds).size !== playerIds.length)
-      fail(400, "יש לבחור לפחות שני שחקני חוגים ייחודיים");
+      fail(400, "יש לבחור לפחות שני שחקנים ייחודיים");
     // A registered club player may be omitted from NEXT round, but only
     // registered eligible Players can be added to it.
     const registered = new Set([
@@ -201,10 +210,10 @@ export const changeInternalParticipants = asyncHandler(async (req, res) => {
     if (playerIds.some(id => !registered.has(id)))
       fail(400, "ניתן לבחור רק שחקנים הרשומים לטורניר");
     const players = await Player.find({
-      _id: { $in: playerIds }, playerType: "quarterly", isActive: true,
+      _id: { $in: playerIds }, playerType: { $in: ["quarterly", "team"] }, isActive: true,
     });
     if (players.length !== playerIds.length)
-      fail(400, "ניתן לבחור רק שחקני חוגים פעילים");
+      fail(400, "ניתן לבחור רק שחקנים פעילים");
     return res.json(await commit(req, {
       nextRoundParticipantIds: playerIds,
     }));
@@ -502,6 +511,7 @@ export async function allStarsRankingData(teamId) {
     phase: "completed",
     status: "completed",
     competitionYear: COMPETITION_YEAR,
+    practiceOnly: { $ne: true },
     team: teamId,
   }).select("finalStandings");
   const meetings = await Tournament.find({type:'inter_team', engineVersion:ENGINE, phase:'completed', status:'completed', 'interTeamSides.team':teamId}).select('playerParticipants rounds interTeamSides');

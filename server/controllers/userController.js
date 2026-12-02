@@ -1,6 +1,9 @@
 import asyncHandler from 'express-async-handler';
 import User from '../models/userModel.js';
 import Tournament from '../models/tournamentModel.js';
+import { resolveUpload, finishAttachment } from '../services/mediaUpload.js';
+import { publicMediaUrl } from '../services/storage/mediaMetadata.js';
+import { fail } from '../utils/httpError.js';
 
 // Helper function to calculate tournament rounds and player record
 const calculatePlayerRecord = (rawPoints, tournamentResults) => {
@@ -115,7 +118,7 @@ export const getUserTournaments = asyncHandler(async (req, res) => {
 // @access  Private/Admin
 export const getUsers = asyncHandler(async (req, res) => {
   const users = await User.find({}).select('-password');
-  res.json(users);
+  res.json(users.map(user => ({ ...user.toJSON(), photoUrl: publicMediaUrl(user.photoMedia) })));
 });
 
 // @desc    Update user (admin only)
@@ -129,6 +132,14 @@ export const updateUser = asyncHandler(async (req, res) => {
     throw new Error('User not found');
   }
 
+  const { description } = req.body;
+  if (description !== undefined && (typeof description !== 'string' || description.trim().length > 1000))
+    fail(400, 'התיאור יכול להכיל עד 1,000 תווים');
+  const previousPhoto = user.photoMedia;
+  const attachment = await resolveUpload(req, 'staff-photo', user._id, previousPhoto);
+  if (attachment) user.photoMedia = attachment.media;
+  if (description !== undefined) user.description = description;
+
   // Update user fields
   user.name = req.body.name || user.name;
   user.username = req.body.username || user.username;
@@ -140,12 +151,15 @@ export const updateUser = asyncHandler(async (req, res) => {
   }
 
   const updatedUser = await user.save();
+  await finishAttachment(req, attachment, previousPhoto);
 
   res.json({
     id: updatedUser._id,
     name: updatedUser.name,
     username: updatedUser.username,
     role: updatedUser.role,
+    description: updatedUser.description,
+    photoUrl: publicMediaUrl(updatedUser.photoMedia),
   });
 });
 

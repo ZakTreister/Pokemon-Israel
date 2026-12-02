@@ -78,7 +78,7 @@ export const getClubParticipants = asyncHandler(async (req, res) => {
   const excludedUsers = new Set(staffUsers.map(user => String(user._id)));
   const excludedPlayerIds = new Set(staffUsers.map(user => user.player ? String(user.player) : null).filter(Boolean));
   const availablePlayers = await Player.find({
-    playerType: 'quarterly', isActive: true,
+    playerType: { $in: ['quarterly', 'team'] }, isActive: true,
     _id: { $nin: [...registeredPlayerIds, ...excludedPlayerIds] },
   }).select('firstName lastName city user').sort({ firstName: 1, lastName: 1, _id: 1 });
   res.set('Cache-Control', 'no-store');
@@ -101,8 +101,8 @@ export const addClubParticipant = asyncHandler(async (req, res) => {
   const { playerId } = req.body;
   if (!isId(playerId)) fail(400, 'מזהה שחקן לא תקין');
   const player = await Player.findById(playerId);
-  if (!player || !player.isActive || player.playerType !== 'quarterly')
-    fail(409, 'ניתן להוסיף רק שחקן חוג פעיל');
+  if (!player || !player.isActive || !['quarterly', 'team'].includes(player.playerType))
+    fail(409, 'ניתן להוסיף רק שחקן פעיל');
   const linkedUsers = await User.find({
     $or: [{ player: player._id }, ...(player.user ? [{ _id: player.user }] : [])],
   }).select('_id role');
