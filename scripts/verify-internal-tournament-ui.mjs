@@ -199,7 +199,7 @@ try {
       renderer = mount(role);
       await flush();
     });
-    assert.ok(button('טורניר אימון עם ניקוד'));
+    assert.ok(button('התחל אימון'));
     assert.equal(!!button('נבחרת חדשה'), role === 'admin');
     const rosterLink = renderer.root
       .findAllByType('a')
@@ -225,7 +225,7 @@ try {
     renderer = mount('judge');
     await flush();
   });
-  const start = button('טורניר אימון עם ניקוד').props.onClick;
+  const start = button('התחל אימון').props.onClick;
   act(() => {
     start();
     start();

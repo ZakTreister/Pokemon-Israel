@@ -1119,7 +1119,7 @@ try {
   assert.equal(renderer.root.findAllByType(StatCard).length,6,'three metrics per assigned team');assert.equal(renderer.root.findAllByType('article').length,2,'operational team cards preserved');
   assert.ok(renderer.root.findByType('section').props.className.split(' ').includes('mt-8'),'teacher teams have top spacing');
   const dashboardActions = renderer.root.findAllByType('article')[1].findAllByType('button').map(text);
-  assert.deepEqual(dashboardActions, ['טורניר אימון עם ניקוד', 'טורניר אימון ללא ניקוד']);
+  assert.deepEqual(dashboardActions, ['התחל אימון', 'התחל טורניר ללא ניקוד']);
   unmount();
   api.get=async path=>{assert.equal(path,'/api/teams/overview');return {data:{role:'judge',teams:[]}};};
   await mount(provided(route(el(TeacherOverview),'/manage')));

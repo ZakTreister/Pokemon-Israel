@@ -13,6 +13,7 @@ import type {
 } from '../../types/internalTournament';
 import type { TeamRosterPlayer } from '../../types/team';
 import Button from '../../components/ui/Button';
+import { Badge } from '../../components/ui/Badge';
 import { useAppSelector } from '../../hooks/redux';
 import MatchEditor from '../../components/MatchEditor';
 import RoundPairingsEditor from '../../components/tournaments/RoundPairingsEditor';
@@ -363,7 +364,9 @@ export default function InternalTournamentPage({ mode = 'team' }: { mode?: 'team
         message:
           club
             ? 'התוצאות הסופיות יישמרו והניקוד יתווסף לדירוג הארצי. לאחר הסיום לא ניתן לערוך סבבים.'
-            : 'התוצאות הסופיות יישמרו והניקוד יתווסף לדירוג All Stars. לאחר הסיום הטורניר אינו ניתן לעריכה.',
+            : tournament.practiceOnly
+              ? 'התוצאות הסופיות יישמרו בהיסטוריית האימונים. הניקוד לא יתווסף לדירוג הנבחרת. לאחר הסיום הטורניר אינו ניתן לעריכה.'
+              : 'התוצאות הסופיות יישמרו והניקוד יתווסף לדירוג הנבחרת. לאחר הסיום הטורניר אינו ניתן לעריכה.',
         confirmText: 'סיים טורניר',
       })
     )
@@ -406,7 +409,16 @@ export default function InternalTournamentPage({ mode = 'team' }: { mode?: 'team
       />}
       <div className="flex flex-wrap gap-3 justify-between">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold">{tournament.title}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl sm:text-2xl font-bold">{tournament.title}</h2>
+            {!club && (
+              <Badge variant={tournament.practiceOnly ? 'warning' : 'info'}>
+                {tournament.practiceOnly
+                  ? 'הניקוד לא נספר לדירוג הנבחרת'
+                  : 'הניקוד נספר לדירוג הנבחרת'}
+              </Badge>
+            )}
+          </div>
           {club ? (
             <Link to={`/manage/tournaments/regular/${id}`} className="text-blue-500">
               ← פרטי טורניר חוגים

@@ -6,9 +6,15 @@ import { useToast } from '../../../components/ui/ToastProvider';
 import { internalTournaments } from '../../../services/internalTournaments';
 import { requestError } from '../../../utils/requestError';
 import type { Team } from '../../../types/team';
-export default function TeamTournamentAction({ team }: { team: Team }) {
+export default function TeamTournamentAction({
+  team,
+  showUnranked = false,
+}: {
+  team: Team;
+  showUnranked?: boolean;
+}) {
   const user = useAppSelector(state => state.auth.user);
-  const canOpenPractice = user?.role === 'admin' || (user?.role === 'judge' && team.teacher?.id === user.id);
+  const canOpenPractice = showUnranked && (user?.role === 'admin' || (user?.role === 'judge' && team.teacher?.id === user.id));
   const navigate = useNavigate();
   const { showToast } = useToast();
   const lock = useRef(false);
@@ -42,7 +48,7 @@ export default function TeamTournamentAction({ team }: { team: Team }) {
         disabled={busy || (!ranked && !canStart)}
         onClick={() => void start()}
       >
-        {busy ? 'פותח טורניר…' : ranked ? 'המשך אימון עם ניקוד' : 'טורניר אימון עם ניקוד'}
+        {busy ? 'פותח טורניר…' : ranked ? 'המשך אימון' : 'התחל אימון'}
       </Button>
       {canOpenPractice && (
         <Button
@@ -51,7 +57,7 @@ export default function TeamTournamentAction({ team }: { team: Team }) {
           disabled={busy || (!unranked && !canStart)}
           onClick={() => void start(true)}
         >
-          {unranked ? 'המשך אימון ללא ניקוד' : 'טורניר אימון ללא ניקוד'}
+          {unranked ? 'המשך טורניר ללא ניקוד' : 'התחל טורניר ללא ניקוד'}
         </Button>
       )}
     </div>
