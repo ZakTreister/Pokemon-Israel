@@ -39,6 +39,7 @@ export interface Standing {
   byes?: number;
 }
 export interface InternalTournamentSummary {
+  practiceOnly?: boolean;
   id: string;
   title: string;
   date: string;

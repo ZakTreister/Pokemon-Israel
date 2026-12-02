@@ -116,6 +116,7 @@ const tournamentSchema = new mongoose.Schema({
   team: { type: mongoose.Schema.Types.ObjectId, ref: 'Team', default: null },
   teamNameSnapshot: String, teamLogoSnapshot: String,
   interTeamSides: [{ team: { type: mongoose.Schema.Types.ObjectId, ref: 'Team' }, nameSnapshot: String, logoSnapshot: String }],
+  practiceOnly: { type: Boolean, default: false },
   competitionYear: { type: String, default: null },
   phase: { type: String, enum: ['setup', 'running', 'completed'], default: null },
   source: { type: String, enum: ['live', 'historical'], default: null },

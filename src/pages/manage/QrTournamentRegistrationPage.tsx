@@ -160,7 +160,7 @@ export default function QrTournamentRegistrationPage() {
   return (
     <div className="cs-workspace container py-8 max-w-xl" dir="rtl">
       <Card>
-        <CardHeader><CardTitle>רישום שחקן חוג לטורניר</CardTitle>
+        <CardHeader><CardTitle>רישום שחקן לטורניר חוגים</CardTitle>
           <p className="text-muted-foreground">{tournament.title}</p>
         </CardHeader>
         <CardContent>
@@ -185,7 +185,7 @@ export default function QrTournamentRegistrationPage() {
                     setFields({ firstName: player.firstName, lastName: player.lastName,
                       city: player.city, birthYear: player.birthYear?.toString() || '' });
                   }} />
-                <span>{player.firstName} {player.lastName} · שחקן חוג · {player.city} · {player.birthYear || 'שנה לא ידועה'}</span>
+                <span>{player.firstName} {player.lastName} · {player.playerType === 'team' ? 'אולסטארז' : 'שחקן חוג'} · {player.city} · {player.birthYear || 'שנה לא ידועה'}</span>
               </label>)}
               <label className="flex items-center gap-2">
                 <input type="radio" name="player" checked={!selectedPlayerId && duplicateCreationApproved}

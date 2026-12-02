@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
+import { mediaSchema } from '../services/storage/mediaMetadata.js';
 
 const userSchema = new mongoose.Schema({
   name: {
@@ -27,6 +28,8 @@ const userSchema = new mongoose.Schema({
     enum: ['player', 'judge', 'admin'],
     default: 'player',
   },
+  description: { type: String, trim: true, maxlength: 1000, default: '' },
+  photoMedia: { type: mediaSchema, default: null },
   player: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Player',
@@ -42,7 +45,7 @@ userSchema.methods.matchPassword = async function(enteredPassword) {
 
 userSchema.pre('save', async function(next) {
   if (!this.isModified('password')) {
-    next();
+    return next();
   }
   
   try {
@@ -60,6 +63,7 @@ userSchema.set('toJSON', {
     ret.id = ret._id;
     delete ret._id;
     delete ret.__v;
+    delete ret.photoMedia;
     delete ret.password; // Never send password in JSON response
     return ret;
   }

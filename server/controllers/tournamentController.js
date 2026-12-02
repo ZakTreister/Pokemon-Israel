@@ -6,7 +6,6 @@ import Event from '../models/eventModel.js';
 import { publicMediaUrl } from '../services/storage/mediaMetadata.js';
 import Tournament from '../models/tournamentModel.js';
 import User from '../models/userModel.js';
-import Player from '../models/playerModel.js';
 import { clubDateKey, clubRegistrationOpen, isClubTournament } from '../../shared/tournamentDomain.js';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -263,18 +262,6 @@ export const getTournamentsBySeries = asyncHandler(async (req, res) => {
 });
 
 
-// A team/All-Stars Player is not eligible for regular club tournaments.
-async function preventTeamPlayerClubRegistration(userId, linkedId, tournament, res) {
-  if (!isClubTournament(tournament)) return;
-  const player = linkedId
-    ? await Player.findById(linkedId)
-    : await Player.findOne({ user: userId });
-  if (player?.playerType === 'team') {
-    res.status(409);
-    throw new Error('שחקן נבחרת אינו יכול להירשם לטורניר חוגים');
-  }
-}
-
 // @desc    Register for tournament
 // @route   POST /api/tournaments/:id/register
 // @access  Private
@@ -301,7 +288,6 @@ export const registerForTournament = asyncHandler(async (req, res) => {
     throw new Error('Tournament is full');
   }
 
-  await preventTeamPlayerClubRegistration(req.user._id, req.user.player, tournament, res);
 
   // A linked Player already enrolled via club QR cannot be enrolled again as a User.
   if (req.user.player && tournament.clubRegistrations.some(
@@ -416,7 +402,6 @@ export const addParticipant = asyncHandler(async (req, res) => {
     throw new Error('User ID is required');
   }
   const registrant = await User.findById(userId).select('player');
-  await preventTeamPlayerClubRegistration(userId, registrant?.player, tournament, res);
   if (registrant?.player && tournament.clubRegistrations.some(
     (entry) => String(entry.player) === String(registrant.player)
   )) {

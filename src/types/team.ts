@@ -5,6 +5,7 @@ export interface StaffTeacher {
 }
 export interface Team {
   teacher?: StaffTeacher | null;
+  publicTeacher?: { name: string; description: string; photoUrl: string } | null;
   openInternalTournament?: {
     id: string;
     phase: 'setup' | 'running' | null;

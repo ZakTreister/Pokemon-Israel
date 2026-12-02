@@ -256,3 +256,7 @@ Ordinary remove/unassign must not silently bypass the trial approval/dismissal f
 
 ### Teacher overview response
 The authenticated judge overview (`/api/teams/overview`) resolves the assigned teacher reference to the same `{id, name, role}` shape as the management team list. Return only the requesting judge's assigned teams; never expose credentials or change the public team DTO. The shared operational card must display the actual assigned teacher rather than a missing-assignment message.
+
+## Teacher profiles on All-Stars
+
+An admin can upload or remove a user photo and edit an optional description in the user editor. The public All-Stars page shows assigned staff teachers on active teams and displays their name, team, and any saved photo and description.

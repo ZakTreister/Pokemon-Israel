@@ -44,11 +44,11 @@ export const startClubTournament = asyncHandler(async (req, res) => {
   if (new Set(ids).size !== ids.length)
     fail(409, 'יש משתתפים כפולים ברישום. יש לתקן לפני ההגרלה', 'DUPLICATE_PARTICIPANTS');
   if (ids.length < 2)
-    fail(409, 'נדרשים לפחות שני שחקני חוגים רשומים כדי להתחיל', 'NOT_ENOUGH_PLAYERS');
+    fail(409, 'נדרשים לפחות שני שחקנים רשומים כדי להתחיל', 'NOT_ENOUGH_PLAYERS');
 
-  const players = await Player.find({ _id: { $in: ids }, isActive: true, playerType: 'quarterly' });
+  const players = await Player.find({ _id: { $in: ids }, isActive: true, playerType: { $in: ['quarterly', 'team'] } });
   if (players.length !== ids.length)
-    fail(409, 'נמצא שחקן חסר, לא פעיל או שחקן נבחרת ברישום. יש לתקן לפני ההגרלה', 'INELIGIBLE_PLAYERS');
+    fail(409, 'נמצא שחקן חסר או לא פעיל ברישום. יש לתקן לפני ההגרלה', 'INELIGIBLE_PLAYERS');
 
   const byId = new Map(players.map(player => [String(player._id), player]));
   const snapshots = ids.map(id => {
