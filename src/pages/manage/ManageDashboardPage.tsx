@@ -1,3 +1,4 @@
+import ManageRegistrationIntegrations from './ManageRegistrationIntegrations';
 import TeacherTeams from './TeacherTeams';
 import InterTeamManagePage from './InterTeamManagePage';
 import LiveClubTournaments from './LiveClubTournaments';
@@ -83,6 +84,7 @@ export default function ManageDashboardPage() {
     ...(admin ? [['events', 'אירועים'],['content-pages','עמודי תוכן'],['texts','ניהול טקסטים'],['gallery','גלריה'],['site-settings','הגדרות האתר']] : []),
     ...(admin
       ? [
+          ['integrations', 'אינטגרציות'],
           ['players', 'שחקנים'],
           ['users', 'משתמשים'],
           ['updates', 'עדכונים'],
@@ -230,6 +232,7 @@ export default function ManageDashboardPage() {
                 }
               />
               <Route path="tournaments" element={<ManageTournaments />} />
+              {admin && <Route path="integrations" element={<ManageRegistrationIntegrations />} />}
               {admin && <Route path="events" element={<ManageEvents />} />}
               {admin && <Route path="gallery" element={<ManageGallery />} />}
               {admin && <Route path="content-pages" element={<ManageContentPages />} />}
