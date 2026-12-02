@@ -388,6 +388,7 @@ try {
       playerCount: 2,
       teacher: { id: 'staff', name: 'מורה', role: 'judge' },
       openInternalTournament: { id: 'open', phase: 'running' },
+      openUnrankedInternalTournament: { id: 'unranked', phase: 'running' },
     },
   ];
   teamsService.getMyTeams = async () => structuredClone(teams);
@@ -403,7 +404,8 @@ try {
   assert.ok(!text(renderer.toJSON()).includes('חברי נבחרת חדשים'));
   const button = (label) =>
     renderer.root.findAllByType('button').find((node) => text(node) === label);
-  await act(async () => button('המשך טורניר').props.onClick());
+  assert.ok(button('המשך אימון ללא ניקוד'));
+  await act(async () => button('המשך אימון עם ניקוד').props.onClick());
   assert.equal(location(), '/manage/tournaments/open');
   unmount();
 

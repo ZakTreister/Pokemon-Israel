@@ -337,24 +337,24 @@ The server state is canonical.
 
 ## Internal team tournaments
 
-### One open internal tournament per team
-A team may have **at most one open/live internal tournament at a time**.
+### One open internal tournament per mode and team
+A team may have **one ranked and one unranked internal tournament open at the same time**.
 
 An open internal tournament means a live `team_internal` tournament for that team that has not reached the completed/closed state.
 
 Requirements:
-- before creating a new live internal tournament, the server must check whether the team already has an open one
+- before creating a new live internal tournament, the server must check whether the team already has one open in the requested mode
 - this must be enforced on the backend, not only by disabling/hiding a button
-- concurrent requests must not be able to create two open internal tournaments for the same team
+- concurrent requests must not be able to create two open internal tournaments in the same mode for the same team
 - use an atomic/database-enforced uniqueness strategy appropriate to the current standalone Mongo architecture
-- if creation is attempted while one already exists, return a clear conflict response that identifies the existing tournament when practical
+- if creation is attempted while one of that mode already exists, return a clear conflict response that identifies the existing tournament when practical
 - historical completed tournament creation does not count as an open live tournament
 - completed/closed live tournaments no longer block a new one
 
 UI behavior:
-- if no open internal tournament exists, show **התחל טורניר**
-- if an open internal tournament already exists, do not offer another create action
-- instead show **המשך טורניר** and navigate directly to the existing open tournament
+- each available mode has its own dashboard action
+- show **טורניר אימון עם ניקוד** or **טורניר אימון ללא ניקוד** when that mode is available to start
+- show the corresponding **המשך אימון** action while that mode is open
 - if a stale UI still sends a create request and the server reports an existing tournament, recover by directing the user to that existing tournament rather than creating a duplicate
 
 From a team page, staff can create a `team_internal` tournament.
@@ -590,5 +590,5 @@ For Swiss public tournament standings, include only Players appearing in a saved
 
 ## December 2026 — Unranked team practice and mixed club rosters
 
-- Admins and the judge assigned as team teacher can open an unranked practice from team management. It uses the existing internal tournament workflow and appears in the team's tournament history. Its results contribute neither points nor a participation to the internal team ranking. The one-open-tournament rule applies across both internal modes. Existing internal tournaments continue to count toward the team ranking.
+- Admins and the judge assigned as team teacher can open an unranked practice from team management. It uses the existing internal tournament workflow and appears in the team's tournament history. Its results contribute neither points nor a participation to the internal team ranking. Each mode can have one open tournament per team. The team dashboard provides a separate start or resume action for each mode. Existing internal tournaments continue to count toward the team ranking.
 - Active All-Stars players can enter club tournaments through the staff roster or QR registration. Use the existing Player ID and leave team membership unchanged. Results earned in completed club tournaments contribute to the national league ranking. The All-Stars filter controls their visibility in that table.

@@ -1,3 +1,4 @@
+import { OPEN_INTERNAL_INDEXES } from '../services/openInternalTournament.js';
 import { tournamentImage } from '../services/tournamentImage.js';
 import mongoose from 'mongoose';
 
@@ -180,14 +181,8 @@ const tournamentSchema = new mongoose.Schema({
 });
 
 tournamentSchema.index({ engineVersion: 1, team: 1, status: 1, competitionYear: 1 });
-tournamentSchema.index({ team: 1 }, {
-  name: 'one_open_internal_per_team_active',
-  unique: true,
-  partialFilterExpression: {
-    engineVersion: 'swiss-v1', type: 'team_internal', source: 'live',
-    deletedAt: null, status: 'upcoming', phase: { $in: ['setup', 'running', null] },
-  },
-});
+for (const index of OPEN_INTERNAL_INDEXES)
+  tournamentSchema.index({ team: 1 }, index);
 
 // Central scope also covers legacy queries/counts and populated tournament reads.
 // Audit tools may explicitly opt into deleted records; normal routes never do.

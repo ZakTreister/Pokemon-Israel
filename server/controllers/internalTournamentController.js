@@ -13,7 +13,7 @@ import {
   SWISS_POLICY,
 } from "../services/swiss.js";
 import { withRosterLocks } from "../services/rosterLock.js";
-import { OPEN_INTERNAL_FILTER, ensureOpenTournamentIndex } from '../services/openInternalTournament.js';
+import { openInternalPracticeFilter, ensureOpenTournamentIndex } from '../services/openInternalTournament.js';
 
 export const ENGINE = "swiss-v1";
 // One explicit, ongoing competition cycle. It does not advance with the date or
@@ -137,10 +137,10 @@ export const createInternalTournament = asyncHandler(async (req, res) => {
     fail(403, "ניתן לפתוח טורניר אימון רק לנבחרת שלך");
   // Never accept creates before the database's unique constraint is ready.
   await ensureOpenTournamentIndex(Tournament);
-  const existing = () => Tournament.findOne({ ...OPEN_INTERNAL_FILTER, team: req.body.teamId });
+  const existing = () => Tournament.findOne({ ...openInternalPracticeFilter(req.body.practiceOnly === true), team: req.body.teamId });
   const recover = (tournament) => res.status(409).json({
     code: 'OPEN_INTERNAL_TOURNAMENT',
-    message: 'כבר קיים טורניר פתוח לנבחרת. אפשר להמשיך בו.',
+    message: 'כבר קיים טורניר אימון מאותו סוג. אפשר להמשיך בו.',
     existingTournamentId: tournament.id,
   });
   for (let attempt = 0; attempt < 40; attempt++) {
