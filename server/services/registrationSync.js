@@ -12,7 +12,7 @@ export function registrationKey(row, fields, tournamentId='') {
   const name=normalizeName(row[fields.fullName]);
   const city=normalizeName(row[fields.city]);
   const external=fields.externalId?String(row[fields.externalId]||'').trim():'';
-  return createHash('sha256').update(JSON.stringify([external,name,city,external?'':String(tournamentId)])).digest('hex');
+  return createHash('sha256').update(JSON.stringify(external?['external',external]:['identity',name,city,String(tournamentId)])).digest('hex');
 }
 export function matchingMappings(row,mappings){
   return mappings.filter(m=>m.rules.length&&m.rules.every(r=>r.values.includes(row[r.column])));
@@ -45,7 +45,7 @@ async function enroll(record, player, session){
   record.playerId=player._id;record.state='registered';record.reason='';record.candidates=[];
   await record.save({session});
 }
-async function processRecord(record, choice){
+async function processRecord(record, choice, approved=false){
   await mongoose.connection.transaction(async session=>{
     const current=await ExternalRegistration.findById(record._id).session(session);
     if(!current||current.state==='registered') return;
@@ -57,6 +57,7 @@ async function processRecord(record, choice){
       player=new Player({firstName:parts.shift(),lastName:parts.join(' '),city:current.city,playerType:'quarterly',isActive:true});
       await player.save({session});
     }
+    current.approvedAlias=approved;
     await enroll(current,player,session);
   });
 }
@@ -66,6 +67,8 @@ export async function syncRegistrationIntegration(integration, dryRun=false){
     const fields=integration.fields;
     for(const col of [fields.fullName,fields.city,fields.externalId,fields.email,...integration.filterColumns].filter(Boolean))
       if(!columns.includes(col)) throw new Error('עמודה שהוגדרה אינה קיימת בגיליון');
+    let players=await Player.find({}).select('firstName lastName city isActive').lean();
+    const approved=await ExternalRegistration.find({state:'registered',approvedAlias:true,playerId:{$ne:null}}).select('fullName city playerId').lean();
     const stats={read:rows.length,registered:0,existing:0,review:0,unmapped:0,failed:0};
     const keys=new Map();
     for(const row of rows){if(!row[fields.fullName]) continue;const maps=matchingMappings(row,integration.mappings);if(maps.length!==1)continue;const key=registrationKey(row,fields,maps[0].tournamentId);keys.set(key,(keys.get(key)||0)+1);}
@@ -80,16 +83,18 @@ export async function syncRegistrationIntegration(integration, dryRun=false){
       if(keys.get(key)>1){stats.review++;continue;}
       const fullName=row[fields.fullName],city=row[fields.city]||'';
       if(fullName.length>100||city.length>100||fullName.includes('@')||city.includes('@')){stats.failed++;continue;}
-      const players=await Player.find({}).select('firstName lastName city isActive').lean();
       const result=matchRegistration({fullName,city},players);
+      const aliasIds=[...new Set(approved.filter(a=>city&&normalizeName(a.fullName)===normalizeName(fullName)&&normalizeName(a.city)===normalizeName(city)).map(a=>String(a.playerId)))];
+      const alias=aliasIds.length===1&&players.some(p=>String(p._id)===aliasIds[0]&&p.isActive)&&!result.candidates.some(c=>c.exact&&c.sameCity&&c.id!==aliasIds[0])?aliasIds[0]:null;
       const reason=result.candidates.length?'התאמת שם דורשת בדיקה':(!city||fullName.split(/\s+/).length<2?'חסרים פרטי זיהוי':'');
-      const auto=result.playerId||(!reason?'new':null);
+      const auto=alias||result.playerId||(!reason?'new':null);
       if(dryRun){stats[auto?'registered':'review']++;continue;}
       try{
         if(!record) record=await ExternalRegistration.create({integrationId:integration._id,sourceKey:key,tournamentId:mappings[0].tournamentId,fullName,city});
         if(String(record.tournamentId)!==String(mappings[0].tournamentId)) {stats.review++;continue;}
         if(!auto){record.state='review';record.reason=reason;record.candidates=result.candidates;await record.save();stats.review++;continue;}
         await processRecord(record,auto);stats.registered++;
+        if(auto==='new')players=await Player.find({}).select('firstName lastName city isActive').lean();
       }catch{stats.failed++;if(record){await ExternalRegistration.updateOne({_id:record._id,state:{$ne:'registered'}},{$set:{state:'review',reason:'הרישום נכשל; יש לבדוק ולנסות שוב',candidates:result.candidates}});}}
     }
     if(!dryRun) await RegistrationIntegration.updateOne({_id:integration._id},{$set:{lastRunAt:new Date(),lastSummary:stats}});
@@ -101,7 +106,7 @@ export async function resolveRegistration(id,choice){
     const record=await ExternalRegistration.findById(id);
     if(!record||record.state!=='review') throw new Error('רישום אינו ממתין לבדיקה');
     if(choice!=='new'&&!record.candidates.some(c=>c.id===choice)) throw new Error('יש לבחור מועמד מוצג');
-    await processRecord(record,choice);
+    await processRecord(record,choice,true);
   });
 }
 export function startRegistrationScheduler(){
