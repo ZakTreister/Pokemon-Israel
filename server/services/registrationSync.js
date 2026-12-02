@@ -8,11 +8,11 @@ import { clubRegistrationOpen } from '../../shared/tournamentDomain.js';
 import { readSheet } from './googleRegistrationSheets.js';
 import { matchRegistration,normalizeName } from './registrationMatching.js';
 
-export function registrationKey(row, fields) {
+export function registrationKey(row, fields, tournamentId='') {
   const name=normalizeName(row[fields.fullName]);
   const city=normalizeName(row[fields.city]);
   const external=fields.externalId?String(row[fields.externalId]||'').trim():'';
-  return createHash('sha256').update(JSON.stringify([external,name,city])).digest('hex');
+  return createHash('sha256').update(JSON.stringify([external,name,city,external?'':String(tournamentId)])).digest('hex');
 }
 export function matchingMappings(row,mappings){
   return mappings.filter(m=>m.rules.length&&m.rules.every(r=>r.values.includes(row[r.column])));
@@ -33,10 +33,14 @@ async function enroll(record, player, session){
     tournament.participants.some(r=>users.some(u=>String(u._id)===String(r.user)));
   if(!existing){
     const update=await Tournament.updateOne({_id:tournament._id,revision:tournament.revision,status:'upcoming',engineVersion:{$ne:'swiss-v1'},'clubRegistrations.player':{$ne:player._id}},{
+      $set:{requireCheckIn:true},
       $push:{clubRegistrations:{player:player._id,nameSnapshot:(player.firstName+' '+player.lastName).trim(),citySnapshot:player.city||'',registeredAt:new Date()}},
       $inc:{revision:1,__v:1,currentParticipants:1},
     },{session,runValidators:true});
     if(!update.modifiedCount) throw new Error('הטורניר השתנה במקביל');
+  } else if(!tournament.requireCheckIn){
+    const result=await Tournament.updateOne({_id:tournament._id,revision:tournament.revision,status:'upcoming',engineVersion:{$ne:'swiss-v1'}},{$set:{requireCheckIn:true},$inc:{revision:1,__v:1}},{session});
+    if(!result.modifiedCount) throw new Error('הטורניר השתנה במקביל');
   }
   record.playerId=player._id;record.state='registered';record.reason='';record.candidates=[];
   await record.save({session});
@@ -64,15 +68,16 @@ export async function syncRegistrationIntegration(integration, dryRun=false){
       if(!columns.includes(col)) throw new Error('עמודה שהוגדרה אינה קיימת בגיליון');
     const stats={read:rows.length,registered:0,existing:0,review:0,unmapped:0,failed:0};
     const keys=new Map();
-    for(const row of rows){if(!row[fields.fullName]) continue;const key=registrationKey(row,fields);keys.set(key,(keys.get(key)||0)+1);}
+    for(const row of rows){if(!row[fields.fullName]) continue;const maps=matchingMappings(row,integration.mappings);if(maps.length!==1)continue;const key=registrationKey(row,fields,maps[0].tournamentId);keys.set(key,(keys.get(key)||0)+1);}
     for(const row of rows){
       if(!row[fields.fullName]){stats.unmapped++;continue;}
       const mappings=matchingMappings(row,integration.mappings);
       if(!mappings.length){stats.unmapped++;continue;}
-      const key=registrationKey(row,fields);
+      if(mappings.length!==1){stats.review++;continue;}
+      const key=registrationKey(row,fields,mappings[0].tournamentId);
       let record=await ExternalRegistration.findOne({integrationId:integration._id,sourceKey:key});
-      if(record?.state==='registered'){stats.existing++;continue;}
-      if(mappings.length!==1||keys.get(key)>1){stats.review++;continue;}
+      if(record?.state==='registered'){stats[String(record.tournamentId)===String(mappings[0].tournamentId)?'existing':'review']++;continue;}
+      if(keys.get(key)>1){stats.review++;continue;}
       const fullName=row[fields.fullName],city=row[fields.city]||'';
       if(fullName.length>100||city.length>100||fullName.includes('@')||city.includes('@')){stats.failed++;continue;}
       const players=await Player.find({}).select('firstName lastName city isActive').lean();
