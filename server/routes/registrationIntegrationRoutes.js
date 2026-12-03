@@ -7,7 +7,7 @@ import {RegistrationIntegration,ExternalRegistration,RegistrationEmailTemplate} 
 import {readSheet,spreadsheetId} from '../services/googleRegistrationSheets.js';
 import {syncRegistrationIntegration,resolveRegistration,withRegistrationLock} from '../services/registrationSync.js';
 import {getDefaultTemplate,validateTemplate,renderTicket,testValues,newTicket,sendRegistrationTickets} from '../services/registrationEmail.js';
-import {sendEmail,validAddress} from '../services/emailService.js';
+import {sendEmail,validAddress,emailErrorDescription} from '../services/emailService.js';
 const router=express.Router();
 router.use(protect,admin,(_req,res,next)=>{res.set('Cache-Control','no-store');next();});
 const safe=fn=>asyncHandler(async(req,res)=>{try{await fn(req,res);}catch{res.status(400).json({message:'הפעולה נכשלה. בדקו את החיבור, הגדרות המיפוי וסטטוס הטורניר.'});}});
@@ -27,9 +27,17 @@ router.post('/email-preview',safe(async(req,res)=>{
 }));
 router.post('/email-test',safe(async(req,res)=>{
  if(!validAddress(req.body.to))return res.status(400).json({message:'כתובת בדיקה אינה תקינה'});
- const template=validateTemplate(req.body.subject,req.body.html);
- const id=await sendEmail({to:req.body.to,...renderTicket(template,testValues,newTicket())});
- res.json({ok:true,messageId:id});
+ let template;
+ try{template=validateTemplate(req.body.subject,req.body.html);}catch{return res.status(400).json({message:'תבנית המייל אינה תקינה. בדקו את הנושא, משתני התבנית וקוד ה-QR. [INVALID_TEMPLATE]'});}
+ let message;
+ try{message=renderTicket(template,testValues,newTicket());}catch{return res.status(400).json({message:'יצירת כרטיס הבדיקה נכשלה. בדקו את תבנית המייל. [TICKET_RENDER_FAILED]'});}
+ try{
+   const id=await sendEmail({to:req.body.to,...message});
+   res.json({ok:true,messageId:id});
+ }catch(error){
+   const description=emailErrorDescription(error);
+   res.status(502).json({message:description||'שליחת מייל הבדיקה נכשלה עקב שגיאת שרת. [EMAIL_TEST_FAILED]'});
+ }
 }));
 router.post('/inspect',safe(async(req,res)=>{
  const {tabs,columns,rows}=await readSheet(spreadsheetId(req.body.spreadsheet),String(req.body.tab||''));
