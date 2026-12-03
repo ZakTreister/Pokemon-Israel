@@ -1,4 +1,5 @@
 import express from 'express';
+import {validSyncTime} from '../services/registrationSchedule.js';
 import asyncHandler from 'express-async-handler';
 import mongoose from 'mongoose';
 import {protect,admin} from '../middleware/authMiddleware.js';
@@ -10,7 +11,7 @@ import {getDefaultTemplate,validateTemplate,renderTicket,testValues,newTicket,se
 import {sendEmail,validAddress,emailErrorDescription} from '../services/emailService.js';
 const router=express.Router();
 router.use(protect,admin,(_req,res,next)=>{res.set('Cache-Control','no-store');next();});
-const safe=fn=>asyncHandler(async(req,res)=>{try{await fn(req,res);}catch{res.status(400).json({message:'הפעולה נכשלה. בדקו את החיבור, הגדרות המיפוי וסטטוס הטורניר.'});}});
+const safe=fn=>asyncHandler(async(req,res)=>{try{await fn(req,res);}catch(error){res.status(400).json({message:error?.code==='INVALID_SYNC_TIME'?'יש לבחור שעת סנכרון תקינה בפורמט HH:MM':'הפעולה נכשלה. בדקו את החיבור, הגדרות המיפוי וסטטוס הטורניר.'});}});
 const get=async id=>{const row=await RegistrationIntegration.findOne({_id:id,deletedAt:null});if(!row)throw new Error('integration not found');return row;};
 router.get('/',safe(async(_req,res)=>res.json(await RegistrationIntegration.find({deletedAt:null}).sort({createdAt:-1}))));
 router.get('/tournaments',safe(async(_req,res)=>res.json(await Tournament.find({type:{$in:[null,'quarterly']},status:'upcoming',engineVersion:{$ne:'swiss-v1'},phase:{$nin:['running','completed']}}).select('title date').lean())));
@@ -49,6 +50,7 @@ router.post('/inspect',safe(async(req,res)=>{
 }));
 async function config(body){
  const draft=body.draft===true;
+ if(body.syncTime!==undefined&&!validSyncTime(body.syncTime)){const error=new Error('invalid sync time');error.code='INVALID_SYNC_TIME';throw error;}
  const name=String(body.name||'').trim(),tab=String(body.tab||'').trim();
  const input=String(body.spreadsheetId||'').trim();
  const id=input?spreadsheetId(input):'';
@@ -79,7 +81,7 @@ async function config(body){
  const emailSubject=String(body.emailSubject||''),emailHtml=String(body.emailHtml||'');
  const override=emailSubject||emailHtml?validateTemplate(emailSubject,emailHtml):{subject:'',html:''};
  if(!draft&&body.emailEnabled===true&&!fields.email)throw new Error('email column required');
- return {name,spreadsheetId:id,tab,fields,filterColumns,mappings,draft,enabled:!draft&&body.enabled===true,emailEnabled:!draft&&body.emailEnabled===true,emailSubject:override.subject,emailHtml:override.html};
+ return {name,spreadsheetId:id,tab,fields,filterColumns,mappings,draft,...(body.syncTime!==undefined?{syncTime:body.syncTime}:{}),enabled:!draft&&body.enabled===true,emailEnabled:!draft&&body.emailEnabled===true,emailSubject:override.subject,emailHtml:override.html};
 }
 router.post('/',safe(async(req,res)=>res.status(201).json(await RegistrationIntegration.create(await config(req.body)))));
 router.put('/:id',safe(async(req,res)=>{
