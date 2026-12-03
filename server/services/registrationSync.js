@@ -116,6 +116,8 @@ export async function resolveRegistration(id,choice){
   return withRegistrationLock(async()=>{
     const record=await ExternalRegistration.findById(id);
     if(!record||record.state!=='review') throw new Error('רישום אינו ממתין לבדיקה');
+    const integration=await RegistrationIntegration.findOne({_id:record.integrationId,deletedAt:null,draft:{$ne:true}});
+    if(!integration)throw new Error('האינטגרציה אינה פעילה');
     if(choice!=='new'&&!record.candidates.some(c=>c.id===choice)) throw new Error('יש לבחור מועמד מוצג');
     await processRecord(record,choice,true);
   });
