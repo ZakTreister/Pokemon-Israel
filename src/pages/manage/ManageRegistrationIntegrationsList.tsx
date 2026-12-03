@@ -25,7 +25,7 @@ export default function ManageRegistrationIntegrationsList(){
  return <section className="space-y-4" dir="rtl">
  <header className="flex flex-wrap items-center justify-between gap-3">
  <h2 className="text-2xl font-bold">אינטגרציות רישום</h2>
- <Button asChild><Link to={base+'/new'}>הוסף אינטגרציה</Link></Button>
+ <div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link to={base+'/email-template'}>תבנית מייל כללית</Link></Button><Button asChild><Link to={base+'/new'}>הוסף אינטגרציה</Link></Button></div>
  </header>
  {error&&<p role="alert" className="text-destructive">{error}</p>}
  {items===null&&!error&&<p role="status">טוען אינטגרציות…</p>}
