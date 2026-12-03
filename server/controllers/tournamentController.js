@@ -4,6 +4,7 @@ import { tournamentImage } from '../services/tournamentImage.js';
 import asyncHandler from 'express-async-handler';
 import Event from '../models/eventModel.js';
 import { publicMediaUrl } from '../services/storage/mediaMetadata.js';
+import Player from '../models/playerModel.js';
 import ClubParticipantRemoval from '../models/clubParticipantRemovalModel.js';
 import Tournament from '../models/tournamentModel.js';
 import User from '../models/userModel.js';
