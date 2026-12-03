@@ -5,6 +5,7 @@ const integrationSchema=new mongoose.Schema({
  name:{type:String,required:true,trim:true},spreadsheetId:{type:String,default:''},tab:{type:String,default:''},
  fields:{fullName:{type:String,default:''},city:String,externalId:String,email:String},
  filterColumns:[String],mappings:[mappingSchema],enabled:{type:Boolean,default:false},draft:{type:Boolean,default:false},
+ deletedAt:Date,emailEnabled:{type:Boolean,default:false},emailSubject:{type:String,default:''},emailHtml:{type:String,default:''},
  lastRunAt:Date,lastSummary:{type:mongoose.Schema.Types.Mixed,default:null},
 },{timestamps:true});
 const registrationSchema=new mongoose.Schema({
@@ -13,8 +14,10 @@ const registrationSchema=new mongoose.Schema({
  fullName:{type:String,required:true},city:String,playerId:{type:mongoose.Schema.Types.ObjectId,ref:'Player'},
  state:{type:String,enum:['pending','review','registered'],default:'pending'},
  reason:String,approvedAlias:{type:Boolean,default:false},candidates:[{type:mongoose.Schema.Types.Mixed}],
- emailStatus:{type:String,enum:['pending','sent','failed'],default:'pending'},emailSentAt:Date,emailMessageId:String,
+ emailStatus:{type:String,enum:['pending','sent','failed','sending','uncertain'],default:'pending'},emailSentAt:Date,emailMessageId:String,emailError:String,ticketToken:{type:String,select:false},ticketHash:{type:String,select:false,index:true,sparse:true},
 },{timestamps:true});
 registrationSchema.index({integrationId:1,sourceKey:1},{unique:true});
+const emailTemplateSchema=new mongoose.Schema({key:{type:String,unique:true},subject:String,html:String});
+export const RegistrationEmailTemplate=mongoose.model('RegistrationEmailTemplate',emailTemplateSchema);
 export const RegistrationIntegration=mongoose.model('RegistrationIntegration',integrationSchema);
 export const ExternalRegistration=mongoose.model('ExternalRegistration',registrationSchema);
