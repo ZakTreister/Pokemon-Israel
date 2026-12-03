@@ -5,12 +5,12 @@ import {protect,admin} from '../middleware/authMiddleware.js';
 import Tournament from '../models/tournamentModel.js';
 import {RegistrationIntegration,ExternalRegistration} from '../models/registrationIntegrationModel.js';
 import {readSheet,spreadsheetId} from '../services/googleRegistrationSheets.js';
-import {syncRegistrationIntegration,resolveRegistration} from '../services/registrationSync.js';
+import {syncRegistrationIntegration,resolveRegistration,withRegistrationLock} from '../services/registrationSync.js';
 const router=express.Router();
 router.use(protect,admin,(_req,res,next)=>{res.set('Cache-Control','no-store');next();});
 const safe=fn=>asyncHandler(async(req,res)=>{try{await fn(req,res);}catch{res.status(400).json({message:'הפעולה נכשלה. בדקו את החיבור, הגדרות המיפוי וסטטוס הטורניר.'});}});
-const get=async id=>{const row=await RegistrationIntegration.findById(id);if(!row)throw new Error('integration not found');return row;};
-router.get('/',safe(async(_req,res)=>res.json(await RegistrationIntegration.find().sort({createdAt:-1}))));
+const get=async id=>{const row=await RegistrationIntegration.findOne({_id:id,deletedAt:null});if(!row)throw new Error('integration not found');return row;};
+router.get('/',safe(async(_req,res)=>res.json(await RegistrationIntegration.find({deletedAt:null}).sort({createdAt:-1}))));
 router.get('/tournaments',safe(async(_req,res)=>res.json(await Tournament.find({type:{$in:[null,'quarterly']},status:'upcoming',engineVersion:{$ne:'swiss-v1'},phase:{$nin:['running','completed']}}).select('title date').lean())));
 router.post('/inspect',safe(async(req,res)=>{
  const {tabs,columns,rows}=await readSheet(spreadsheetId(req.body.spreadsheet),String(req.body.tab||''));
@@ -56,6 +56,14 @@ router.put('/:id',safe(async(req,res)=>{
  const current=await get(req.params.id);const next=await config(req.body);
  if(await ExternalRegistration.exists({integrationId:current._id})&&(current.spreadsheetId!==next.spreadsheetId||current.tab!==next.tab||['fullName','city','externalId'].some(k=>(current.fields[k]||'')!==next.fields[k])))throw new Error('cannot replace imported source identity');
  Object.assign(current,next);res.json(await current.save());
+}));
+router.delete('/:id',safe(async(req,res)=>{
+ await withRegistrationLock(async()=>{
+   const integration=await get(req.params.id);
+   integration.deletedAt=new Date();integration.enabled=false;integration.emailEnabled=false;
+   await integration.save();
+ });
+ res.json({ok:true});
 }));
 router.get('/:id',safe(async(req,res)=>res.json(await get(req.params.id))));
 router.get('/:id/registrations',safe(async(req,res)=>res.json(await ExternalRegistration.find({integrationId:req.params.id}).select('fullName city tournamentId playerId state reason candidates emailStatus').sort({createdAt:-1}).limit(2000))));
