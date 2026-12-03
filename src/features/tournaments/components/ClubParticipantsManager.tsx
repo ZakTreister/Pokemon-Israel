@@ -7,6 +7,7 @@ import { useToast } from '../../../components/ui/ToastProvider';
 import Button from '../../../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/Card';
 import Modal from '../../../components/ui/Modal';
+import TicketScanner from './TicketScanner';
 
 export interface ClubRegistrant {
   key: string;
@@ -45,6 +46,7 @@ export default function ClubParticipantsManager({
   const [data, setData] = useState<ClubParticipantsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [showScanner,setShowScanner]=useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [search, setSearch] = useState('');
   const [rosterSearch,setRosterSearch]=useState('');
@@ -124,10 +126,18 @@ export default function ClubParticipantsManager({
     setPending(person.key);setError('');
     try{await api.put(`/api/tournaments/${tournamentId}/club-participants/${person.source}/${person.registrationId}/check-in`,{arrived});await reload();onChanged?.();}catch(e){setError(requestError(e));}finally{setPending(null);}
   };
+  const scanTicket=async(token:string)=>{
+    setShowScanner(false);setPending('ticket');setError('');
+    try{
+      const {data:result}=await api.post<{name:string;alreadyArrived:boolean}>(`/api/tournaments/${tournamentId}/club-participants/ticket-check-in`,{token});
+      await reload();onChanged?.();showToast(result.name+(result.alreadyArrived?' כבר סומן שהגיע':' סומן שהגיע'),'success');
+    }catch(e){setError(requestError(e));}finally{setPending(null);}
+  };
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         {startAction}
+        {data?.requireCheckIn&&data.canAdd&&<Button variant="outline" disabled={pending!==null} onClick={()=>setShowScanner(true)}>סרוק QR להגעה</Button>}
         {data?.canAdd && (
           <Button onClick={() => { setSearch(''); setShowPicker(true); }}>
             <UserPlus size={16} className="ml-1" /> הוסף משתתף
@@ -171,6 +181,7 @@ export default function ClubParticipantsManager({
               </div>)}
         </CardContent>
       </Card>
+      {showScanner&&<TicketScanner onClose={()=>setShowScanner(false)} onScan={token=>void scanTicket(token)}/>}
       {showPicker && data?.canAdd && (
         <Modal title="הוסף שחקן לטורניר חוגים" onClose={() => setShowPicker(false)}
           panelClassName="max-w-2xl">
