@@ -11,7 +11,7 @@ export function formatSenderAddress(address,name){
  const value=validateSenderName(name)||DEFAULT_SENDER_NAME;
  // RFC 2047 words are at most 75 characters. Split only at Unicode code point boundaries.
  if(/^[\x20-\x7e]+$/.test(value)&&!value.includes('=?')){
-   return '"'+value.replace(/["\\]/g,'\\export class EmailSendError')+'" <'+address+'>';
+   return '"'+value.replace(/["\\]/g,char=>'\\'+char)+'" <'+address+'>';
  }
  const chunks=[];let chunk='';
  for(const char of value){
