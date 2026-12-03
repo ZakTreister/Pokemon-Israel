@@ -26,12 +26,12 @@ export default function ManageCheckInPage(){
    locked.current=true;setScanner(false);setBusy(true);setError('');setReceipt(null);setTarget('');setTransferred(false);
    try{
      const {data}=await api.post<Receipt>(base+'/scan',{token:code});
-     token.current=code;setReceipt(data);
+     token.current=code;setReceipt(data);setTarget(data.tournamentId);
    }catch(e){token.current='';setError(requestError(e));}
    finally{locked.current=false;setBusy(false);}
  };
  const transfer=async()=>{
-   if(!receipt||!target||locked.current)return;
+   if(!receipt||!target||target===receipt.tournamentId||locked.current)return;
    const destination=receipt.alternatives.find(t=>t.id===target);
    if(!destination)return;
    locked.current=true;
@@ -39,7 +39,7 @@ export default function ManageCheckInPage(){
      if(!await showConfirm({title:'שינוי שיוך לטורניר',message:'להעביר את '+receipt.name+' ל'+destination.title+'? הילד יוסר מהטורניר הנוכחי ויסומן שהגיע לחדש.'+(destination.requireCheckIn?'':' בטורניר החדש תופעל קליטת הגעה ורק ילדים שהגיעו ייכללו בהגרלה.'),confirmText:'אשר העברה'}))return;
      setBusy(true);setError('');
      const {data}=await api.post<Receipt>(base+'/transfer',{token:token.current,targetTournamentId:target,expectedTournamentId:receipt.tournamentId});
-     setReceipt(data);setTarget('');setTransferred(true);
+     setReceipt(data);setTarget(data.tournamentId);setTransferred(true);
    }catch(e){setError(requestError(e));}
    finally{locked.current=false;setBusy(false);}
  };
@@ -54,11 +54,18 @@ export default function ManageCheckInPage(){
       <p className="text-2xl font-bold">{receipt.name}</p>{receipt.city&&<p>{receipt.city}</p>}
       <p className="font-semibold">{receipt.tournamentTitle}</p></div>
       <div className="grid grid-cols-2 gap-3 text-center"><div className="border rounded-lg p-3"><p>נרשמו</p><p className="text-xl font-bold">{receipt.registered}</p></div><div className="border rounded-lg p-3"><p>הגיעו</p><p className="text-xl font-bold">{receipt.arrived}</p></div></div>
-      {receipt.alternatives.length>0&&<div className="space-y-2"><label htmlFor="check-in-target" className="font-semibold block">שינוי שיוך לטורניר אחר (אופציונלי)</label>
-      <select id="check-in-target" disabled={busy} value={target} onChange={e=>setTarget(e.target.value)} className="w-full border rounded-md p-2 bg-background">
-        <option value="">ללא שינוי</option>
-        {receipt.alternatives.map(t=><option key={t.id} value={t.id}>{t.title}{t.location?' · '+t.location:''}</option>)}
-      </select>{target&&<Button disabled={busy} onClick={()=>void transfer()}>אשר העברה</Button>}</div>}
+      <fieldset className="space-y-2" disabled={busy}>
+        <legend className="font-semibold mb-2">שיוך לטורניר</legend>
+        {[{id:receipt.tournamentId,title:receipt.tournamentTitle,location:''},...receipt.alternatives.filter(t=>t.id!==receipt.tournamentId)].map(t=>{
+          const current=t.id===receipt.tournamentId;
+          const selected=target===t.id;
+          return <label key={t.id} className={`flex items-start gap-3 border rounded-lg p-3 cursor-pointer ${selected?'border-blue-500 bg-muted':'border-border'}`}>
+            <input className="mt-1 shrink-0" type="radio" name="check-in-tournament" value={t.id} checked={selected} onChange={()=>setTarget(t.id)}/>
+            <span className="min-w-0"><span className="font-medium block">{t.title}</span>{t.location&&<span className="text-sm text-muted-foreground block">{t.location}</span>}{current&&<span className="text-sm font-semibold block">שיוך נוכחי</span>}</span>
+          </label>;
+        })}
+        {target!==receipt.tournamentId&&target?<Button disabled={busy} onClick={()=>void transfer()}>אשר העברה</Button>:<p className="text-sm text-muted-foreground">השיוך הנוכחי נשמר. אין צורך באישור.</p>}
+      </fieldset>
       <Link className="text-sm underline" to={'/manage/tournaments/regular/'+receipt.tournamentId}>לניהול הטורניר</Link>
    </div>}
    <Button className="w-full" disabled={busy} onClick={next}><ScanLine size={20} className="ml-2"/>{receipt?'סרוק את המשתתף הבא':'סרוק QR להגעה'}</Button>
