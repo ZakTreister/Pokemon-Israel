@@ -242,10 +242,10 @@ async function ticketResult(tournament,person,alreadyArrived){
   const {registered}=await registeredRoster(tournament);
   // Use an Israel calendar-day comparison, not UTC midnight.
   const date=new Date(tournament.date);
-  const candidates=await Tournament.find({type:{$in:[null,'quarterly']},status:'upcoming',engineVersion:{$ne:'swiss-v1'},phase:{$nin:['running','completed']},date:{$gte:new Date(+date-86400000),$lte:new Date(+date+86400000)}}).select('title date location type status phase engineVersion').lean();
+  const candidates=await Tournament.find({type:{$in:[null,'quarterly']},status:'upcoming',engineVersion:{$ne:'swiss-v1'},phase:{$nin:['running','completed']},date:{$gte:new Date(+date-86400000),$lte:new Date(+date+86400000)}}).select('title date location type status phase engineVersion requireCheckIn').lean();
   return {ok:true,alreadyArrived,name:person.name,city:person.city,tournamentId:String(tournament._id),tournamentTitle:tournament.title,
     registered:registered.length,arrived:registered.filter(r=>r.checkedInAt).length,
-    alternatives:candidates.filter(t=>canTransferTicket(tournament,t)).map(t=>({id:String(t._id),title:t.title,location:t.location||'',date:t.date}))};
+    alternatives:candidates.filter(t=>canTransferTicket(tournament,t)).map(t=>({id:String(t._id),title:t.title,location:t.location||'',date:t.date,requireCheckIn:!!t.requireCheckIn}))};
 }
 export const checkInTicket=asyncHandler(async(req,res)=>{
   const record=await findTicket(req.body.token);
