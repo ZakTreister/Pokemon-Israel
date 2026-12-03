@@ -26,6 +26,11 @@ const registrationSchema=new mongoose.Schema({
 registrationSchema.index({integrationId:1,sourceKey:1},{unique:true});
 registrationSchema.index({playerId:1,sourceTournamentId:1});
 registrationSchema.index({playerId:1,'transfers.from':1});
+const sharingSettingsSchema=new mongoose.Schema({
+ _id:String,
+ email:{type:String,default:'',trim:true},
+},{timestamps:true});
+export const RegistrationSharingSettings=mongoose.model('RegistrationSharingSettings',sharingSettingsSchema);
 const emailTemplateSchema=new mongoose.Schema({key:{type:String,unique:true},subject:String,html:String});
 export const RegistrationEmailTemplate=mongoose.model('RegistrationEmailTemplate',emailTemplateSchema);
 export const RegistrationIntegration=mongoose.model('RegistrationIntegration',integrationSchema);
