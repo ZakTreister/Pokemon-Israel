@@ -84,7 +84,6 @@ export default function ManageDashboardPage() {
     ['', 'סקירה כללית'],
     ['teams', 'נבחרות All-Stars'],
     ['tournaments', 'טורנירים'],
-    ['check-in', 'קליטת משתתפים'],
     ...(admin ? [['events', 'אירועים'],['content-pages','עמודי תוכן'],['texts','ניהול טקסטים'],['gallery','גלריה'],['site-settings','הגדרות האתר']] : []),
     ...(admin
       ? [

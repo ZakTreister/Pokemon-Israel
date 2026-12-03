@@ -45,3 +45,6 @@ Production SES acceptance and real-device scanning require deployment verificati
 
 ## Google Sheets sharing address
 The integrations list displays the configured Google service-account email above the table, with a copy button for granting Viewer access in Google Sheets. The read-only admin endpoint returns only the validated `client_email` from `GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON`. No database setting, manual override, write endpoint, private key, access token or credential JSON is exposed. If no valid address is configured, show a missing configuration message.
+
+## Email sender display name
+The general ticket template stores a sender display name (default CardSchool). Each integration may override it independently of its subject/body override; blank inherits the general name. Preview and test send use the same resolved name as actual ticket sending. The verified mailbox remains AWS_SES_FROM_EMAIL; names are validated to reject control characters and encoded as RFC 2047 MIME words when non-ASCII. No new environment variable or SES identity is needed.

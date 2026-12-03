@@ -10,7 +10,7 @@ import RegistrationEmailTemplateFields,{type EmailTemplate} from '../../features
 type Fields={fullName:string;city:string;externalId:string;email:string};
 type Rule={column:string;values:string[]};
 type Mapping={tournamentId:string|null;rules:Rule[]};
-export type Integration={_id?:string;name:string;spreadsheetId:string;tab:string;fields:Fields;filterColumns:string[];mappings:Mapping[];enabled:boolean;syncTime?:string;lastScheduledRunAt?:string;emailEnabled?:boolean;emailSubject?:string;emailHtml?:string;draft?:boolean;lastRunAt?:string;lastSummary?:Record<string,number>};
+export type Integration={_id?:string;name:string;spreadsheetId:string;tab:string;fields:Fields;filterColumns:string[];mappings:Mapping[];enabled:boolean;syncTime?:string;lastScheduledRunAt?:string;emailEnabled?:boolean;emailSenderName?:string;emailSubject?:string;emailHtml?:string;draft?:boolean;lastRunAt?:string;lastSummary?:Record<string,number>};
 type Inspection={tabs:string[];columns:string[];values:Record<string,string[]>};
 type Tournament={_id:string;title:string;date:string};
 type TicketCursor={through:string;after:string};
@@ -18,7 +18,7 @@ type TicketResult={sent:number;failed:number;uncertain:number;skipped:number;rem
 type TicketCounts={pending:number;sent:number;failed:number;uncertain:number;retryable:number};
 type Registration={_id:string;fullName:string;city:string;state:string;reason:string;emailStatus:string;emailSentAt?:string;emailError?:string;candidates:{id:string;name:string;city:string}[]};
 const base='/api/registration-integrations';
-const empty=():Integration=>({name:'',spreadsheetId:'',tab:'',fields:{fullName:'',city:'',externalId:'',email:''},filterColumns:[],mappings:[],enabled:false,syncTime:'03:00',emailEnabled:false,emailSubject:'',emailHtml:'',draft:true});
+const empty=():Integration=>({name:'',spreadsheetId:'',tab:'',fields:{fullName:'',city:'',externalId:'',email:''},filterColumns:[],mappings:[],enabled:false,syncTime:'03:00',emailEnabled:false,emailSenderName:'',emailSubject:'',emailHtml:'',draft:true});
 const inputClass='w-full border rounded-md p-2 bg-background';
 const labels:Record<string,string>={read:'שורות שנקראו',registered:'רישומים חדשים',existing:'כבר רשומים',review:'דורשים בדיקה',unmapped:'ללא מיפוי',failed:'נכשלו',removed:'הוסרו ידנית',emailsSent:'מיילים שנשלחו',emailsFailed:'מיילים שלא נשלחו',emailsPending:'מיילים ממתינים',citiesFilled:'ערים שהושלמו'};
 const listPath='/manage/integrations';
@@ -106,7 +106,7 @@ function IntegrationEditor({id}:{id:string}){
  };
  const mailActionsDisabled=!!form.draft||dirty||emailBusy||busy||!form.fields.email;
  const override=!!(form.emailSubject||form.emailHtml);
- const emailTemplate=override?{subject:form.emailSubject||'',html:form.emailHtml||''}:defaultTemplate;
+ const emailTemplate=override?{subject:form.emailSubject||'',html:form.emailHtml||'',senderName:form.emailSenderName||''}:defaultTemplate?{...defaultTemplate,senderName:form.emailSenderName||''}:null;
  const saveActions=()=> <div className="flex flex-wrap gap-2">
    <Button disabled={busy||emailBusy||!form.name.trim()} onClick={()=>void run(()=>save())}>שמור</Button>
    <Button variant="outline" disabled={busy||emailBusy||!form.name.trim()} onClick={()=>void run(()=>save(true))}>שמור וסגור</Button>
@@ -157,7 +157,7 @@ function IntegrationEditor({id}:{id:string}){
  <label className="flex gap-2 items-center"><input type="checkbox" checked={!!form.emailEnabled} disabled={!ready||!form.fields.email} onChange={e=>patch({emailEnabled:e.target.checked})}/>שליחה אוטומטית לנרשמים חדשים בסנכרון היומי</label>
  <p className="text-sm text-muted-foreground">הפעלת האפשרות לא תשלח כרטיסים לנרשמים קיימים. לשם כך השתמש בשליחה המרוכזת.</p>
  <label className="flex gap-2 items-center"><input type="checkbox" checked={override} disabled={!defaultTemplate} onChange={e=>patch(e.target.checked?{emailSubject:defaultTemplate?.subject||'',emailHtml:defaultTemplate?.html||''}:{emailSubject:'',emailHtml:''})}/>השתמש בתבנית מותאמת לאינטגרציה</label>
- {emailTemplate&&<RegistrationEmailTemplateFields template={emailTemplate} readOnly={!override} onChange={template=>patch({emailSubject:template.subject,emailHtml:template.html})} onBusyChange={setEmailBusy}/>}
+ {emailTemplate&&<RegistrationEmailTemplateFields template={emailTemplate} readOnly={!override} inheritedSenderName={defaultTemplate?.senderName||'CardSchool'} onChange={template=>patch(override?{emailSubject:template.subject,emailHtml:template.html,emailSenderName:template.senderName||''}:{emailSenderName:template.senderName||''})} onBusyChange={setEmailBusy}/>}
  </Card>
  {form._id&&<Card className="p-4 space-y-3"><h3 className="font-bold">סנכרון וסטטוס</h3>
  <div className="flex flex-wrap gap-2"><Button disabled={!!form.draft||dirty} variant="outline" onClick={()=>void run(()=>sync(true))}>בדיקה ללא שמירה</Button><Button disabled={!!form.draft||dirty} onClick={()=>void run(()=>sync(false))}>סנכרן ללא מיילים</Button><Button disabled={!!form.draft||dirty||emailBusy||busy||!form.fields.email} onClick={()=>void run(()=>sync(false,true))}>סנכרן ושלח לחדשים</Button></div>
