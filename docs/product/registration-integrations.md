@@ -2,7 +2,7 @@
 
 ## Management UX
 - `/manage/integrations` lists integrations in a table, with add/edit navigation to `/manage/integrations/new` or `/manage/integrations/:id`.
-- Two save actions (save in place or save and close) appear at the top and bottom of the editor. A complete configuration can explicitly remain a draft using the draft checkbox; incomplete configurations automatically save as drafts. An incomplete named integration may be stored as a draft, with both manual and daily automatic sync blocked until a complete configuration is saved. Existing complete integrations remain compatible. A mapping must contain at least one real filter to be ready.
+- Two save actions (save in place or save and close) appear at the top and bottom of the editor. Draft status is automatic, not a user-controlled checkbox: incomplete named integrations save as drafts, and saving a complete configuration clears draft status. Manual and daily automatic sync are blocked for drafts; for complete integrations automatic sync remains independently optional. Existing complete integrations remain compatible. A mapping must contain at least one real filter to be ready.
 - The native multi-select includes **כל הערכים – ללא סינון** and an explicit clear action. Clearing a rule removes the condition instead of storing a wildcard or copying all current values; future values and blank source cells are included for that column. Other filters remain unchanged. Manual loading of filter values is retained.
 
 ## Approved flow
