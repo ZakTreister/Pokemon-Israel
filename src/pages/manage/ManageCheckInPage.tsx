@@ -7,7 +7,7 @@ import TicketScanner from '../../features/tournaments/components/TicketScanner';
 import api from '../../services/api';
 import {requestError} from '../../utils/requestError';
 
-type Alternative={id:string;title:string;location:string;date:string};
+type Alternative={id:string;title:string;location:string;date:string;requireCheckIn:boolean};
 type Receipt={name:string;city:string;tournamentId:string;tournamentTitle:string;alreadyArrived:boolean;registered:number;arrived:number;alternatives:Alternative[]};
 const base='/api/tournaments/check-in';
 export default function ManageCheckInPage(){
@@ -36,7 +36,7 @@ export default function ManageCheckInPage(){
    if(!destination)return;
    locked.current=true;
    try{
-     if(!await showConfirm({title:'שינוי שיוך לטורניר',message:'להעביר את '+receipt.name+' ל'+destination.title+'? הילד יוסר מהטורניר הנוכחי ויסומן שהגיע לחדש. אם בטורניר החדש טרם הופעלה קליטת הגעה, היא תופעל ורק ילדים שהגיעו ייכללו בהגרלה.',confirmText:'אשר העברה'}))return;
+     if(!await showConfirm({title:'שינוי שיוך לטורניר',message:'להעביר את '+receipt.name+' ל'+destination.title+'? הילד יוסר מהטורניר הנוכחי ויסומן שהגיע לחדש.'+(destination.requireCheckIn?'':' בטורניר החדש תופעל קליטת הגעה ורק ילדים שהגיעו ייכללו בהגרלה.'),confirmText:'אשר העברה'}))return;
      setBusy(true);setError('');
      const {data}=await api.post<Receipt>(base+'/transfer',{token:token.current,targetTournamentId:target,expectedTournamentId:receipt.tournamentId});
      setReceipt(data);setTarget('');setTransferred(true);
