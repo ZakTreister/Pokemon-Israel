@@ -1,0 +1,18 @@
+export const DEFAULT_SYNC_TIME='03:00';
+export const validSyncTime=value=>typeof value==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+export function israelScheduleClock(now){
+ const parts=Object.fromEntries(clock.formatToParts(now).map(({type,value})=>[type,value]));
+ return {day:parts.year+'-'+parts.month+'-'+parts.day,time:parts.hour+':'+parts.minute};
+}
+export function scheduledSyncDue(integration,now=new Date()){
+ if(!integration.enabled||integration.draft||integration.deletedAt)return false;
+ const {day,time}=israelScheduleClock(now);
+ const scheduled=integration.syncTime??DEFAULT_SYNC_TIME;
+ if(!validSyncTime(scheduled)||time<scheduled||integration.lastScheduledDay===day)return false;
+ // Persist a short cooldown so failing integrations do not continuously retry,
+ // even when the process restarts or several server instances are running.
+ const attempt=integration.lastScheduledAttemptAt;
+ if(attempt&&israelScheduleClock(new Date(attempt)).day===day&&+now-+new Date(attempt)<300000)return false;
+ return true;
+}
