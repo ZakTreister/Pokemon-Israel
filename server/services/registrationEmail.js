@@ -9,7 +9,7 @@ import {sanitizeRichHtml} from '../../shared/richHtml.js';
 import {readSheet} from './googleRegistrationSheets.js';
 import {registrationKey,matchingMappings,withRegistrationLock} from './registrationSync.js';
 import {normalizeName} from './registrationMatching.js';
-import {sendEmail,validAddress} from './emailService.js';
+import {sendEmail,validAddress,emailErrorDescription} from './emailService.js';
 import {ticketPng} from './ticketQr.js';
 
 export const defaultTemplate={
@@ -108,7 +108,7 @@ export async function sendTicketsLocked(integration,{ids=null,mode='pending',row
    try{messageId=await sendEmail({to:address,...rendered});}
    catch(e){
      const uncertain=e.message==='SES_UNCERTAIN';
-     await ExternalRegistration.updateOne({_id:record._id},{$set:{emailStatus:uncertain?'uncertain':'failed',emailError:uncertain?'לא ידוע אם המייל התקבל ב-SES; יש לבדוק לפני שליחה חוזרת':'שליחת SES נכשלה'}});
+     await ExternalRegistration.updateOne({_id:record._id},{$set:{emailStatus:uncertain?'uncertain':'failed',emailError:emailErrorDescription(e)||'שליחת SES נכשלה'}});
      stats[uncertain?'uncertain':'failed']++;continue;
    }
    await ExternalRegistration.updateOne({_id:record._id},{$set:{emailStatus:'sent',emailSentAt:new Date(),emailMessageId:messageId,emailError:''}});
