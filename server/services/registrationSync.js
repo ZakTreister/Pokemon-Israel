@@ -46,7 +46,7 @@ async function enroll(record, player, session){
   if(await ClubParticipantRemoval.exists({tournamentId:tournament._id,restoredAt:null,$or:[{playerId:player._id},{source:'user',registrationId:{$in:users.map(u=>u._id)}}]}).session(session))
     throw registrationError('השחקן הוסר ידנית; יש לשחזר אותו בניהול הטורניר [PLAYER_REMOVED]');
   // A new source row must not undo a staff transfer of this identity.
-  if(await ExternalRegistration.exists({sourceTournamentId:tournament._id,tournamentId:{$ne:tournament._id},playerId:player._id,state:{$in:['registered','removed']}}).session(session))
+  if(await ExternalRegistration.exists({tournamentId:{$ne:tournament._id},$or:[{sourceTournamentId:tournament._id},{'transfers.from':tournament._id}],playerId:player._id,state:{$in:['registered','removed']}}).session(session))
     throw registrationError('השחקן הועבר ידנית לטורניר אחר; אין לרשום מחדש [PLAYER_TRANSFERRED]');
   const existing=tournament.clubRegistrations.some(r=>String(r.player)===String(player._id))||
     tournament.participants.some(r=>users.some(u=>String(u._id)===String(r.user)));
