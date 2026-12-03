@@ -33,6 +33,7 @@ function IntegrationEditor({id}:{id:string}){
  const {showConfirm}=useConfirm();
  const [defaultTemplate,setDefaultTemplate]=useState<EmailTemplate|null>(null),[emailBusy,setEmailBusy]=useState(false);
  const [tournaments,setTournaments]=useState<Tournament[]>([]),[form,setForm]=useState<Integration>(empty),[inspection,setInspection]=useState<Inspection>({tabs:[],columns:[],values:{}}),[registrations,setRegistrations]=useState<Registration[]>([]),[summary,setSummary]=useState<Record<string,number>|null>(null),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[loaded,setLoaded]=useState(creating),[dirty,setDirty]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
+ const [keepDraft,setKeepDraft]=useState(false);
  const [ticketCounts,setTicketCounts]=useState<TicketCounts|null>(null);
  const [ticketProgress,setTicketProgress]=useState<{processed:number;total:number}|null>(null);
  const requestInspection=async(f:Integration)=>(await api.post<Inspection>(base+'/inspect',{spreadsheet:f.spreadsheetId,tab:f.tab,filterColumns:f.filterColumns,privateColumns:[f.fields.fullName,f.fields.email,f.fields.externalId]},{timeout:60000})).data;
@@ -48,7 +49,7 @@ function IntegrationEditor({id}:{id:string}){
        if(!creating){
          const {data:f}=await api.get<Integration>(base+'/'+id);
          if(!active)return;
-         setForm(f);setSummary(f.lastSummary||null);setLoaded(true);
+         setForm(f);setKeepDraft(!!f.draft&&hasCompleteConfig(f));setSummary(f.lastSummary||null);setLoaded(true);
          try{const [records,counts]=await Promise.all([api.get<Registration[]>(base+'/'+id+'/registrations'),api.get<TicketCounts>(base+'/'+id+'/ticket-counts')]);if(active){setRegistrations(records.data);setTicketCounts(counts.data);}}catch(e){if(active)setError(requestError(e));}
          if(f.spreadsheetId)try{const data=await requestInspection(f);if(active)setInspection(data);}catch(e){if(active)setError(requestError(e));}
        }
@@ -65,9 +66,9 @@ function IntegrationEditor({id}:{id:string}){
  const mapping=(i:number,p:Partial<Mapping>)=>{setDirty(true);setMessage('');setForm(v=>({...v,mappings:v.mappings.map((m,j)=>i===j?{...m,...p}:m)}));};
  const setRule=(i:number,column:string,values:string[])=>mapping(i,{rules:[...form.mappings[i].rules.filter(r=>r.column!==column),...(values.length?[{column,values}]:[])]});
  const ready=hasCompleteConfig(form);
- const save=async(close=false,forceDraft=false)=>{
+ const save=async(close=false)=>{
    if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(form.syncTime??'03:00'))throw new Error('יש לבחור שעת סנכרון תקינה');
-   const draft=forceDraft||!ready;
+   const draft=keepDraft||!ready;
    const payload={...form,draft,enabled:!draft&&form.enabled};
    const response=form._id?await api.put<Integration>(base+'/'+form._id,payload,{timeout:60000}):await api.post<Integration>(base,payload,{timeout:60000});
    setForm(response.data);setDirty(false);setMessage(draft?'הטיוטה נשמרה; הסנכרון מושבת':'האינטגרציה נשמרה');
@@ -109,9 +110,8 @@ function IntegrationEditor({id}:{id:string}){
  const override=!!(form.emailSubject||form.emailHtml);
  const emailTemplate=override?{subject:form.emailSubject||'',html:form.emailHtml||''}:defaultTemplate;
  const saveActions=()=> <div className="flex flex-wrap gap-2">
-   <Button disabled={busy||emailBusy||!form.name.trim()} onClick={()=>void run(()=>save())}>{ready?'שמור':'שמור טיוטה'}</Button>
+   <Button disabled={busy||emailBusy||!form.name.trim()} onClick={()=>void run(()=>save())}>{ready&&!keepDraft?'שמור':'שמור טיוטה'}</Button>
    <Button variant="outline" disabled={busy||emailBusy||!form.name.trim()} onClick={()=>void run(()=>save(true))}>שמור וסגור</Button>
-   {ready&&<Button variant="outline" disabled={busy||emailBusy||!form.name.trim()} onClick={()=>void run(()=>save(false,true))}>שמור כטיוטה</Button>}
  </div>;
  return <div className="space-y-4" dir="rtl">
  <h2 className="text-2xl font-bold">{creating?'אינטגרציה חדשה':'עריכת אינטגרציה'}</h2>
@@ -123,6 +123,7 @@ function IntegrationEditor({id}:{id:string}){
  {!ready&&<p className="text-sm text-muted-foreground">ניתן לשמור טיוטה לאחר הזנת שם. עד להשלמת ההגדרות ושמירה רגילה לא יופעל סנכרון.</p>}
  <fieldset disabled={busy} className="space-y-4">
  <Card className="p-4 space-y-3">
+ {ready&&<label className="flex items-center gap-2"><input type="checkbox" checked={keepDraft} onChange={e=>{setKeepDraft(e.target.checked);setDirty(true);setMessage('');}}/>שמור כטיוטה (ללא סנכרון ידני או אוטומטי)</label>}
  <label className="block">שם האינטגרציה<input className={inputClass} value={form.name} onChange={e=>patch({name:e.target.value})}/></label>
  <label className="block">כתובת או מזהה Google Sheets<input dir="ltr" className={inputClass} value={form.spreadsheetId} onChange={e=>{patch({spreadsheetId:e.target.value,tab:'',fields:empty().fields,filterColumns:[],mappings:[]});setInspection({tabs:[],columns:[],values:{}});}}/></label>
  <Button variant="outline" onClick={()=>void run(()=>inspect(form))}>בדוק חיבור וטען לשוניות</Button>
@@ -150,13 +151,13 @@ function IntegrationEditor({id}:{id:string}){
  <Button variant="outline" onClick={()=>patch({mappings:form.mappings.filter((_,j)=>i!==j)})}>הסר מיפוי</Button>
  </div>)}
  <Button variant="outline" onClick={()=>patch({mappings:[...form.mappings,{tournamentId:'',rules:[]}]})}>הוסף מיפוי לטורניר</Button>
- <label className="flex items-center gap-2"><input type="checkbox" checked={ready&&form.enabled} disabled={!ready} onChange={e=>patch({enabled:e.target.checked})}/>סנכרון יומי אוטומטי</label>
+ <label className="flex items-center gap-2"><input type="checkbox" checked={ready&&!keepDraft&&form.enabled} disabled={!ready||keepDraft} onChange={e=>patch({enabled:e.target.checked})}/>סנכרון יומי אוטומטי</label>
  <label className="block space-y-1"><span className="font-medium">שעת הסנכרון היומית (שעון ישראל)</span><input aria-label="שעת הסנכרון היומית" type="time" step={60} required dir="ltr" value={form.syncTime??'03:00'} onChange={e=>patch({syncTime:e.target.value})} className="block border rounded-md p-2 bg-background"/></label>
- <p className="text-sm text-muted-foreground">השעה נשמרת לכל אינטגרציה בנפרד, לפי שעון ישראל כולל שעון קיץ. הסנכרון מתבצע פעם ביום כשהאפשרות פעילה.</p>
+ <p className="text-sm text-muted-foreground">השעה נשמרת לכל אינטגרציה בנפרד, לפי שעון ישראל כולל שעון קיץ. שינוי שעה ושמירה מאפשרים סנכרון נוסף היום; אם השעה החדשה כבר חלפה, הסנכרון יתבצע בבדיקה הקרובה. שמירה ללא שינוי שעה אינה מפעילה סנכרון נוסף.</p>
  </Card>
  <Card className="p-4 space-y-3">
  <h3 className="font-bold">הגדרות מייל וכרטיס כניסה</h3>
- <label className="flex gap-2 items-center"><input type="checkbox" checked={!!form.emailEnabled} disabled={!ready||!form.fields.email} onChange={e=>patch({emailEnabled:e.target.checked})}/>שליחה אוטומטית לנרשמים חדשים בסנכרון היומי</label>
+ <label className="flex gap-2 items-center"><input type="checkbox" checked={!keepDraft&&!!form.emailEnabled} disabled={!ready||keepDraft||!form.fields.email} onChange={e=>patch({emailEnabled:e.target.checked})}/>שליחה אוטומטית לנרשמים חדשים בסנכרון היומי</label>
  <p className="text-sm text-muted-foreground">הפעלת האפשרות לא תשלח כרטיסים לנרשמים קיימים. לשם כך השתמש בשליחה המרוכזת.</p>
  <label className="flex gap-2 items-center"><input type="checkbox" checked={override} disabled={!defaultTemplate} onChange={e=>patch(e.target.checked?{emailSubject:defaultTemplate?.subject||'',emailHtml:defaultTemplate?.html||''}:{emailSubject:'',emailHtml:''})}/>השתמש בתבנית מותאמת לאינטגרציה</label>
  {emailTemplate&&<RegistrationEmailTemplateFields template={emailTemplate} readOnly={!override} onChange={template=>patch({emailSubject:template.subject,emailHtml:template.html})} onBusyChange={setEmailBusy}/>}
