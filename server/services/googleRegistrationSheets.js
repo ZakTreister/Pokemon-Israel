@@ -5,6 +5,19 @@ async function request(url, options) {
   if(!response.ok) throw new Error('Google Sheets connection failed ('+response.status+')');
   return response.json();
 }
+// Sharing metadata is deliberately separate from OAuth credentials.
+export function validSharingEmail(value){
+ return typeof value==='string'&&value.length<=254&&/^[a-z0-9._%+-]+@[a-z0-9.-]+\.gserviceaccount\.com$/i.test(value);
+}
+export function configuredSharingEmail(raw=process.env.GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON){
+ try{
+   const email=JSON.parse(raw||'').client_email;
+   return validSharingEmail(email)?email:'';
+ }catch{return '';}
+}
+export function sharingAccountInfo(savedEmail='',raw=process.env.GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON){
+ return {savedEmail:validSharingEmail(savedEmail)?savedEmail:'',configuredEmail:configuredSharingEmail(raw)};
+}
 async function accessToken(){
   let credentials;
   try { credentials=JSON.parse(process.env.GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON||''); }
