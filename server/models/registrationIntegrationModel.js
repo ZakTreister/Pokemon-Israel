@@ -21,6 +21,8 @@ const registrationSchema=new mongoose.Schema({
  emailStatus:{type:String,enum:['pending','sent','failed','sending','uncertain'],default:'pending'},emailSentAt:Date,emailAttemptAt:Date,emailMessageId:String,emailError:String,ticketToken:{type:String,select:false},ticketHash:{type:String,select:false,index:true,sparse:true},
 },{timestamps:true});
 registrationSchema.index({integrationId:1,sourceKey:1},{unique:true});
+registrationSchema.index({playerId:1,sourceTournamentId:1});
+registrationSchema.index({playerId:1,'transfers.from':1});
 const emailTemplateSchema=new mongoose.Schema({key:{type:String,unique:true},subject:String,html:String});
 export const RegistrationEmailTemplate=mongoose.model('RegistrationEmailTemplate',emailTemplateSchema);
 export const RegistrationIntegration=mongoose.model('RegistrationIntegration',integrationSchema);
