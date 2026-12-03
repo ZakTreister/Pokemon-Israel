@@ -61,7 +61,7 @@ async function processRecord(record, choice, approved=false){
     await enroll(current,player,session);
   });
 }
-export async function syncRegistrationIntegration(integration, dryRun=false){
+export async function syncRegistrationIntegration(integration, dryRun=false, autoEmail=false){
   if(integration.draft||integration.deletedAt)throw new Error('יש להשלים את הגדרות האינטגרציה לפני סנכרון');
   return withRegistrationLock(async()=>{
     integration=await RegistrationIntegration.findById(integration._id);
@@ -73,6 +73,7 @@ export async function syncRegistrationIntegration(integration, dryRun=false){
     let players=await Player.find({}).select('firstName lastName city isActive').lean();
     const approved=await ExternalRegistration.find({state:'registered',approvedAlias:true,playerId:{$ne:null}}).select('fullName city playerId').lean();
     const stats={read:rows.length,registered:0,existing:0,review:0,unmapped:0,failed:0};
+    const newlyRegistered=[];
     const keys=new Map();
     for(const row of rows){if(!row[fields.fullName]) continue;const maps=matchingMappings(row,integration.mappings);if(maps.length!==1)continue;const key=registrationKey(row,fields,maps[0].tournamentId);keys.set(key,(keys.get(key)||0)+1);}
     for(const row of rows){
@@ -96,9 +97,16 @@ export async function syncRegistrationIntegration(integration, dryRun=false){
         if(!record) record=await ExternalRegistration.create({integrationId:integration._id,sourceKey:key,tournamentId:mappings[0].tournamentId,fullName,city});
         if(String(record.tournamentId)!==String(mappings[0].tournamentId)) {stats.review++;continue;}
         if(!auto){record.state='review';record.reason=reason;record.candidates=result.candidates;await record.save();stats.review++;continue;}
-        await processRecord(record,auto);stats.registered++;
+        await processRecord(record,auto);stats.registered++;newlyRegistered.push(record._id);
         if(auto==='new')players=await Player.find({}).select('firstName lastName city isActive').lean();
       }catch{stats.failed++;if(record){await ExternalRegistration.updateOne({_id:record._id,state:{$ne:'registered'}},{$set:{state:'review',reason:'הרישום נכשל; יש לבדוק ולנסות שוב',candidates:result.candidates}});}}
+    }
+    if(!dryRun&&autoEmail&&integration.emailEnabled&&newlyRegistered.length){
+      try{
+        const {sendTicketsLocked}=await import('./registrationEmail.js');
+        const result=await sendTicketsLocked(integration,{ids:newlyRegistered,mode:'auto',rows});
+        stats.emailsSent=result.sent;stats.emailsFailed=result.failed+result.uncertain+result.skipped;stats.emailsPending=result.remaining;
+      }catch{stats.emailsFailed=newlyRegistered.length;}
     }
     if(!dryRun) await RegistrationIntegration.updateOne({_id:integration._id},{$set:{lastRunAt:new Date(),lastSummary:stats}});
     return stats;
@@ -123,7 +131,7 @@ export function startRegistrationScheduler(){
     try{
       for(const integration of await RegistrationIntegration.find({enabled:true,draft:{$ne:true},deletedAt:null})){
         if(integration.lastRunAt&&new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit'}).format(integration.lastRunAt)===day)continue;
-        try{await syncRegistrationIntegration(integration);}catch{console.warn('Registration integration sync failed');}
+        try{await syncRegistrationIntegration(integration,false,true);}catch{console.warn('Registration integration sync failed');}
       }
     }catch{console.warn('Registration scheduler failed');}
   };
