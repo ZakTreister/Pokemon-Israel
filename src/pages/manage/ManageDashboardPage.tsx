@@ -1,3 +1,4 @@
+import ManageCheckInPage from './ManageCheckInPage';
 import ManageRegistrationEmailTemplate from './ManageRegistrationEmailTemplate';
 import ManageRegistrationIntegrationsList from './ManageRegistrationIntegrationsList';
 import ManageRegistrationIntegrations from './ManageRegistrationIntegrations';
@@ -83,6 +84,7 @@ export default function ManageDashboardPage() {
     ['', 'סקירה כללית'],
     ['teams', 'נבחרות All-Stars'],
     ['tournaments', 'טורנירים'],
+    ['check-in', 'קליטת משתתפים'],
     ...(admin ? [['events', 'אירועים'],['content-pages','עמודי תוכן'],['texts','ניהול טקסטים'],['gallery','גלריה'],['site-settings','הגדרות האתר']] : []),
     ...(admin
       ? [
@@ -209,6 +211,7 @@ export default function ManageDashboardPage() {
                 index
                 element={
                   <>
+                    <Button asChild className="mb-4"><Link to="/manage/check-in">קליטת משתתפים</Link></Button>
                     <ActiveInterTeamMeetings />
                     <LiveClubTournaments />
                     {admin && <AdminOverview />}
@@ -216,6 +219,7 @@ export default function ManageDashboardPage() {
                   </>
                 }
               />
+              <Route path="check-in" element={<ManageCheckInPage />} />
               <Route path="teams" element={<ManageTeams />} />
               <Route path="inter-team/:id" element={<InterTeamManagePage />} />
               <Route path="teams/:id" element={<TeamPage />} />

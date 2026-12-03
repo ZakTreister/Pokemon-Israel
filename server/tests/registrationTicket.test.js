@@ -99,3 +99,54 @@ test('bulk retries select failed active records with no prior accepted send only
  assert.equal(definiteFailureStatus({emailStatus:'failed',emailSentAt:new Date()}),'sent');
  assert.equal(definiteFailureStatus({emailStatus:'pending'}),'failed');
 });
+
+import {ticketBulkRange,ticketNextCursor} from '../services/registrationEmail.js';
+import {registrationFailureReason} from '../services/registrationSync.js';
+test('bulk cursor advances beyond attempted records even when attempts fail',()=>{
+ const through='000000000000000000000099';
+ const first=[{_id:'000000000000000000000001'},{_id:'000000000000000000000050'}];
+ const cursor=ticketNextCursor(through,first,49);
+ assert.deepEqual(cursor,{through,after:first[1]._id});
+ assert.deepEqual(ticketBulkRange(cursor.through,cursor.after),{$lte:through,$gt:first[1]._id});
+ assert.deepEqual(ticketBulkRange(through),{$lte:through});
+ assert.equal(ticketNextCursor(through,[{_id:through}],0),null);
+ assert.equal(ticketNextCursor(through,[],1),null);
+});
+test('recipient email is taken from the current source row, not registration snapshot',()=>{
+ assert.equal(findRecipient([{...source,email:'corrected@example.test'}]).address,'corrected@example.test');
+});
+test('registration failures expose safe codes and known validation fields only',()=>{
+ assert.match(registrationFailureReason({name:'ValidationError',errors:{city:{value:'private'},privateField:{value:'secret'}}}),/city.*PLAYER_VALIDATION/);
+ assert.doesNotMatch(registrationFailureReason({name:'ValidationError',errors:{city:{value:'private'},privateField:{value:'secret'}}}),/private|secret/);
+ assert.match(registrationFailureReason({code:11000,message:'private'}),/DUPLICATE_REGISTRATION/);
+ assert.doesNotMatch(registrationFailureReason(new Error('private@example.test')),/private/);
+});
+
+import {canTransferTicket} from '../controllers/clubParticipantsController.js';
+import {ExternalRegistration} from '../models/registrationIntegrationModel.js';
+test('ticket transfer compares calendar days in Israel and excludes started or non-club tournaments',()=>{
+ const now=new Date('2026-12-10T08:00:00Z');
+ const a={_id:'a',type:'quarterly',status:'upcoming',date:'2026-12-09T22:00:00Z'};
+ const b={...a,_id:'b',date:'2026-12-10T20:00:00Z'};
+ assert.equal(canTransferTicket(a,b,now),true);
+ assert.equal(canTransferTicket(a,{...b,date:'2026-12-10T22:00:00Z'},now),false);
+ assert.equal(canTransferTicket(a,a,now),false);
+ assert.equal(canTransferTicket(a,{...b,phase:'running'},now),false);
+ assert.equal(canTransferTicket(a,{...b,type:'team_internal'},now),false);
+ assert.equal(canTransferTicket(a,{...b,engineVersion:'swiss-v1'},now),false);
+});
+test('moved ticket still finds its original sheet row with or without external ID',()=>{
+ assert.equal(findRecipient([source],integration,{...record,sourceTournamentId:'north',tournamentId:'south'}).address,source.email);
+ const config={...integration,fields:{...integration.fields,externalId:''}};
+ const row={...source,id:''};
+ const moved={...record,sourceKey:registrationKey(row,config.fields,'north'),sourceTournamentId:'north',tournamentId:'south'};
+ assert.equal(findRecipient([row],config,moved).address,source.email);
+ assert.match(findRecipient([{...row,event:'S'}],config,moved).error,/SOURCE_TOURNAMENT_CHANGED/);
+});
+test('transfer history retains original mapping and delivery state',async()=>{
+ const id='507f1f77bcf86cd799439011',from='507f1f77bcf86cd799439012',to='507f1f77bcf86cd799439013';
+ const entry=new ExternalRegistration({integrationId:id,sourceKey:'key',tournamentId:to,sourceTournamentId:from,fullName:'Example Child',state:'registered',emailStatus:'sent',transfers:[{from,to,at:new Date(),by:id}]});
+ await entry.validate();
+ assert.equal(String(entry.sourceTournamentId),from);assert.equal(String(entry.tournamentId),to);
+ assert.equal(entry.transfers.length,1);assert.equal(entry.emailStatus,'sent');
+});

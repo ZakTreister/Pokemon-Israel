@@ -115,6 +115,7 @@ router.get('/:id/ticket-counts',safe(async(req,res)=>{
 router.post('/:id/sync',safe(async(req,res)=>{
  const integration=await get(req.params.id);
  if(integration.draft)return res.status(409).json({message:'יש להשלים ולשמור את האינטגרציה לפני סנכרון'});
+ if(req.body.sendNewEmails===true&&!integration.fields.email)return res.status(400).json({message:'יש להגדיר עמודת מייל לפני סנכרון עם שליחה'});
  res.json(await syncRegistrationIntegration(integration,req.body.dryRun===true,req.body.sendNewEmails===true));
 }));
 router.post('/:id/send-tickets',safe(async(req,res)=>{
@@ -122,7 +123,10 @@ router.post('/:id/send-tickets',safe(async(req,res)=>{
  await get(req.params.id);
  const mode=req.body.mode??'pending';
  if(!['pending','failed'].includes(mode))return res.status(400).json({message:'סוג שליחה אינו תקין'});
- res.json(await sendRegistrationTickets(req.params.id,{mode}));
+ const bulk=req.body.bulk===true;
+ const cursor=req.body.cursor??null;
+ if(cursor&&(!bulk||!mongoose.isValidObjectId(cursor.after)||!mongoose.isValidObjectId(cursor.through)||String(cursor.after)>=String(cursor.through)))return res.status(400).json({message:'סמן המשך שליחה אינו תקין'});
+ res.json(await sendRegistrationTickets(req.params.id,{mode,bulk,cursor}));
 }));
 router.post('/:id/send-ticket/:registrationId',safe(async(req,res)=>{
  await get(req.params.id);

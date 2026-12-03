@@ -11,6 +11,9 @@ const integrationSchema=new mongoose.Schema({
 const registrationSchema=new mongoose.Schema({
  integrationId:{type:mongoose.Schema.Types.ObjectId,required:true,index:true},
  sourceKey:{type:String,required:true},tournamentId:{type:mongoose.Schema.Types.ObjectId,ref:'Tournament',required:true},
+ // The source mapping is immutable after a staff transfer; tournamentId is the current roster.
+ sourceTournamentId:{type:mongoose.Schema.Types.ObjectId,ref:'Tournament'},
+ transfers:[{_id:false,from:{type:mongoose.Schema.Types.ObjectId,ref:'Tournament'},to:{type:mongoose.Schema.Types.ObjectId,ref:'Tournament'},at:Date,by:{type:mongoose.Schema.Types.ObjectId,ref:'User'}}],
  fullName:{type:String,required:true},city:String,playerId:{type:mongoose.Schema.Types.ObjectId,ref:'Player'},
  state:{type:String,enum:['pending','review','registered','removed'],default:'pending'},
  removedAt:Date,removedBy:{type:mongoose.Schema.Types.ObjectId,ref:'User'},restoredAt:Date,restoredBy:{type:mongoose.Schema.Types.ObjectId,ref:'User'},
@@ -18,6 +21,8 @@ const registrationSchema=new mongoose.Schema({
  emailStatus:{type:String,enum:['pending','sent','failed','sending','uncertain'],default:'pending'},emailSentAt:Date,emailAttemptAt:Date,emailMessageId:String,emailError:String,ticketToken:{type:String,select:false},ticketHash:{type:String,select:false,index:true,sparse:true},
 },{timestamps:true});
 registrationSchema.index({integrationId:1,sourceKey:1},{unique:true});
+registrationSchema.index({playerId:1,sourceTournamentId:1});
+registrationSchema.index({playerId:1,'transfers.from':1});
 const emailTemplateSchema=new mongoose.Schema({key:{type:String,unique:true},subject:String,html:String});
 export const RegistrationEmailTemplate=mongoose.model('RegistrationEmailTemplate',emailTemplateSchema);
 export const RegistrationIntegration=mongoose.model('RegistrationIntegration',integrationSchema);

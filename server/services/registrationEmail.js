@@ -86,6 +86,7 @@ export function indexTicketSource(rows,integration){
 }
 export function ticketRecipient(record,integration,index,columns=null){
  const fields=integration.fields;
+ const sourceTournamentId=record.sourceTournamentId||record.tournamentId;
  const error=(code,message)=>({error:message+' ['+code+']'});
  if(!fields.email)return error('EMAIL_COLUMN_UNSET','לא הוגדרה עמודת מייל באינטגרציה');
  if(columns&&!columns.includes(fields.email))return error('EMAIL_COLUMN_MISSING','עמודת המייל שהוגדרה אינה קיימת בגיליון');
@@ -94,8 +95,8 @@ export function ticketRecipient(record,integration,index,columns=null){
  if(matches.length>1)return error('SOURCE_DUPLICATE','נמצאו מספר שורות עם אותו מזהה רישום בגיליון');
  if(!matches.length){
    const identityKey=registrationKey({[fields.fullName]:record.fullName,...(fields.city?{[fields.city]:record.city}: {})},{...fields,externalId:''},'');
-   const candidates=(index.identity.get(identityKey)||[]).filter(e=>registrationKey(e.row,fields,record.tournamentId)===record.sourceKey);
-   const targeted=candidates.filter(e=>e.maps.some(m=>String(m.tournamentId)===String(record.tournamentId)));
+   const candidates=(index.identity.get(identityKey)||[]).filter(e=>registrationKey(e.row,fields,sourceTournamentId)===record.sourceKey);
+   const targeted=candidates.filter(e=>e.maps.some(m=>String(m.tournamentId)===String(sourceTournamentId)));
    // A child may register in separate tournaments when no external ID is configured.
    matches=targeted.length?targeted:candidates;
    if(matches.length>1)return error('SOURCE_DUPLICATE','נמצאו מספר שורות המתאימות לרישום; לא ניתן לבחור נמען בבטחה');
@@ -104,7 +105,7 @@ export function ticketRecipient(record,integration,index,columns=null){
  const {row,maps}=matches[0];
  if(maps.length>1)return error('SOURCE_MAPPING_AMBIGUOUS','שורת הרישום מתאימה למספר מיפויי טורנירים');
  if(!maps.length)return error('SOURCE_UNMAPPED','שורת הרישום אינה מתאימה עוד למיפוי באינטגרציה');
- if(String(maps[0].tournamentId)!==String(record.tournamentId))return error('SOURCE_TOURNAMENT_CHANGED','שורת הרישום ממופה לטורניר אחר');
+ if(String(maps[0].tournamentId)!==String(sourceTournamentId))return error('SOURCE_TOURNAMENT_CHANGED','שורת הרישום ממופה לטורניר אחר');
  if(normalizeName(row[fields.fullName])!==normalizeName(record.fullName))return error('SOURCE_NAME_CHANGED','שם השחקן בגיליון שונה מהשם שנקלט במקור');
  if(normalizeName(row[fields.city])!==normalizeName(record.city))return error('SOURCE_CITY_CHANGED','עיר השחקן בגיליון שונה מהעיר שנקלטה במקור');
  const address=String(row[fields.email]||'').trim();
@@ -127,16 +128,35 @@ export function definiteFailureStatus(record){
  if(record.emailStatus==='sent'||record.emailSentAt||record.emailMessageId)return 'sent';
  return 'failed';
 }
+export function ticketBulkRange(through,after=null){
+ return {$lte:through,...(after?{$gt:after}:{})};
+}
+export function ticketNextCursor(through,records,remaining){
+ return remaining>0&&records.length?{through,after:String(records.at(-1)._id)}:null;
+}
 // Caller holds global registration lock. No parent addresses are persisted.
-export async function sendTicketsLocked(integration,{ids=null,mode='pending',rows=null}={}){
+export async function sendTicketsLocked(integration,{ids=null,mode='pending',rows=null,bulk=false,cursor=null}={}){
  if(integration.draft||integration.deletedAt||!integration.fields.email)throw new Error('יש להגדיר עמודת מייל ולשמור את האינטגרציה');
  const template=await effectiveTemplate(integration);
  validateTemplate(template.subject,template.html);
  const sheet=rows?{rows,columns:null}:await readSheet(integration.spreadsheetId,integration.tab);
  const index=indexTicketSource(sheet.rows,integration);
  const query=ticketSendQuery(integration._id,{ids,mode});
- const records=await ExternalRegistration.find(query).select('+ticketToken +ticketHash').sort({emailAttemptAt:1,createdAt:1,_id:1}).limit(50);
- const stats={sent:0,failed:0,uncertain:0,skipped:0,remaining:Math.max(0,await ExternalRegistration.countDocuments(query)-records.length)};
+ // Explicit bulk operations walk a bounded ID range once. Failed sends remain
+ // eligible for a future click but cannot be retried in the same operation.
+ let through=cursor?.through;
+ if(bulk){
+   if(!through){
+     const last=await ExternalRegistration.findOne(query).sort({_id:-1}).select('_id').lean();
+     through=last?String(last._id):null;
+   }
+   if(!through)return {sent:0,failed:0,uncertain:0,skipped:0,remaining:0,nextCursor:null};
+   query._id=ticketBulkRange(through,cursor?.after);
+ }
+ const records=await ExternalRegistration.find(query).select('+ticketToken +ticketHash').sort(bulk?{_id:1}:{emailAttemptAt:1,createdAt:1,_id:1}).limit(50);
+ const remaining=Math.max(0,await ExternalRegistration.countDocuments(query)-records.length);
+ const stats={sent:0,failed:0,uncertain:0,skipped:0,remaining};
+ if(bulk)stats.nextCursor=ticketNextCursor(through,records,remaining);
  for(const record of records){
    const attemptAt=new Date();
    const fail=async(message,status=definiteFailureStatus(record))=>{

@@ -7,7 +7,7 @@ import {withRegistrationLock} from '../services/registrationSync.js';
 import Tournament from '../models/tournamentModel.js';
 import Player from '../models/playerModel.js';
 import User from '../models/userModel.js';
-import { clubRegistrationOpen, isClubTournament } from '../../shared/tournamentDomain.js';
+import { clubRegistrationOpen, isClubTournament, clubDateKey } from '../../shared/tournamentDomain.js';
 import { notifyTournament } from '../services/tournamentLive.js';
 
 function fail(statusCode, message, code) {
@@ -219,24 +219,90 @@ export const setClubCheckIn = asyncHandler(async (req,res)=>{
   notifyTournament(req,updated);res.json({ok:true});
 });
 
-export const checkInTicket=asyncHandler(async(req,res)=>{
-  const token=typeof req.body.token==='string'?req.body.token.trim().toUpperCase():'';
-  if(!/^CS:[A-F0-9]{32}$/.test(token))fail(400,'כרטיס כניסה אינו תקין');
-  const tournament=await getClub(req.params.id);
-  if(!tournament.requireCheckIn||!clubRegistrationOpen(tournament))fail(409,'אין אפשרות לסמן הגעה לטורניר זה כעת');
-  const record=await ExternalRegistration.findOne({ticketHash:createHash('sha256').update(token).digest('hex'),state:'registered'});
-  if(!record||String(record.tournamentId)!==String(tournament._id))fail(404,'כרטיס אינו שייך לטורניר זה');
-  const {registered:roster}=await registeredRoster(tournament);
-  const matches=roster.filter(r=>r.playerId&&String(r.playerId)===String(record.playerId));
+// The token identifies the current registration independently of any originating page.
+async function findTicket(token,session=null){
+  const code=typeof token==='string'?token.trim().toUpperCase():'';
+  if(!/^CS:[A-F0-9]{32}$/.test(code))fail(400,'כרטיס כניסה אינו תקין');
+  const records=await ExternalRegistration.find({ticketHash:createHash('sha256').update(code).digest('hex'),state:'registered'}).limit(2).session(session);
+  if(records.length!==1)fail(404,'כרטיס כניסה לא נמצא או שאינו פעיל');
+  return records[0];
+}
+const rosterPath=person=>person.source==='user'?['participants','user']:['clubRegistrations','player'];
+const openRevision=t=>({_id:t._id,revision:t.revision,status:'upcoming',engineVersion:{$ne:'swiss-v1'},phase:{$nin:['running','completed']}});
+export function canTransferTicket(from,to,now=new Date()){
+  return String(from._id)!==String(to._id)&&clubRegistrationOpen(from,now)&&clubRegistrationOpen(to,now)&&clubDateKey(from.date)===clubDateKey(to.date);
+}
+async function ticketPerson(record,tournament,session=null){
+  const {registered}=await registeredRoster(tournament,session);
+  const matches=registered.filter(r=>r.playerId&&String(r.playerId)===String(record.playerId));
   if(matches.length!==1)fail(409,'המשתתף אינו רשום באופן חד-משמעי לטורניר');
-  const person=matches[0];
-  if(person.checkedInAt)return res.json({ok:true,alreadyArrived:true,name:person.name});
-  const path=person.source==='user'?'participants':'clubRegistrations';
-  const identity=person.source==='user'?'user':'player';
-  const updated=await Tournament.findOneAndUpdate({_id:tournament._id,revision:tournament.revision,status:'upcoming',engineVersion:{$ne:'swiss-v1'},phase:{$nin:['running','completed']},[path+'.'+identity]:person.registrationId},{
-    $set:{[path+'.$.checkedInAt']:new Date(),[path+'.$.checkedInBy']:req.user._id},
-    $inc:{revision:1,__v:1},
-  },{new:true,runValidators:true});
-  if(!updated)fail(409,'הרשימה השתנתה. יש לסרוק שוב');
-  notifyTournament(req,updated);res.json({ok:true,alreadyArrived:false,name:person.name});
+  return matches[0];
+}
+async function ticketResult(tournament,person,alreadyArrived){
+  const {registered}=await registeredRoster(tournament);
+  // Use an Israel calendar-day comparison, not UTC midnight.
+  const date=new Date(tournament.date);
+  const candidates=await Tournament.find({type:{$in:[null,'quarterly']},status:'upcoming',engineVersion:{$ne:'swiss-v1'},phase:{$nin:['running','completed']},date:{$gte:new Date(+date-86400000),$lte:new Date(+date+86400000)}}).select('title date location type status phase engineVersion requireCheckIn').lean();
+  return {ok:true,alreadyArrived,name:person.name,city:person.city,tournamentId:String(tournament._id),tournamentTitle:tournament.title,
+    registered:registered.length,arrived:registered.filter(r=>r.checkedInAt).length,
+    alternatives:candidates.filter(t=>canTransferTicket(tournament,t)).map(t=>({id:String(t._id),title:t.title,location:t.location||'',date:t.date,requireCheckIn:!!t.requireCheckIn}))};
+}
+export const checkInTicket=asyncHandler(async(req,res)=>{
+  const record=await findTicket(req.body.token);
+  const tournament=await getClub(String(record.tournamentId));
+  if(!tournament.requireCheckIn||!clubRegistrationOpen(tournament))fail(409,'אין אפשרות לסמן הגעה לטורניר זה כעת');
+  const person=await ticketPerson(record,tournament);
+  const alreadyArrived=!!person.checkedInAt;
+  let updated=tournament;
+  if(!alreadyArrived){
+    const [path,identity]=rosterPath(person);
+    updated=await Tournament.findOneAndUpdate({...openRevision(tournament),[path+'.'+identity]:person.registrationId},{
+      $set:{[path+'.$.checkedInAt']:new Date(),[path+'.$.checkedInBy']:req.user._id},$inc:{revision:1,__v:1},
+    },{new:true,runValidators:true});
+    if(!updated)fail(409,'הרשימה השתנתה. יש לסרוק שוב');
+    notifyTournament(req,updated);
+  }
+  res.set('Cache-Control','no-store');
+  res.json(await ticketResult(updated,person,alreadyArrived));
+});
+export const transferTicket=asyncHandler(async(req,res)=>{
+  const {token,targetTournamentId,expectedTournamentId}=req.body;
+  if(!isId(targetTournamentId)||!isId(expectedTournamentId))fail(400,'מזהה טורניר אינו תקין');
+  const result=await withRegistrationLock(()=>mongoose.connection.transaction(async session=>{
+    const record=await findTicket(token,session);
+    if(String(record.tournamentId)!==expectedTournamentId)fail(409,'שיוך הכרטיס השתנה. יש לסרוק שוב');
+    const from=await getClub(String(record.tournamentId),session);
+    const to=await getClub(targetTournamentId,session);
+    if(!canTransferTicket(from,to))fail(409,'ניתן להעביר רק בין טורנירי חוגים פתוחים באותו יום');
+    const person=await ticketPerson(record,from,session);
+    if(!person.checkedInAt)fail(409,'יש לסמן הגעה לפני העברה');
+    const player=await Player.findById(record.playerId).session(session);
+    if(!player?.isActive)fail(409,'ניתן להעביר רק שחקן פעיל');
+    const linked=await User.find({$or:[{player:player._id},...(player.user?[{_id:player.user}]:[])]}).select('_id role').session(session);
+    if(linked.some(u=>['admin','judge'].includes(u.role)))fail(409,'לא ניתן לרשום אנשי צוות כשחקנים');
+    if(await ClubParticipantRemoval.exists({tournamentId:to._id,restoredAt:null,$or:[{playerId:player._id},{source:'user',registrationId:{$in:linked.map(u=>u._id)}}]}).session(session))fail(409,'השחקן הוסר ידנית מהטורניר המבוקש; יש לשחזר אותו תחילה');
+    const {registered:targetRoster}=await registeredRoster(to,session);
+    if(targetRoster.some(r=>String(r.playerId)===String(player._id)))fail(409,'השחקן כבר רשום לטורניר המבוקש; אין לבצע רישום כפול');
+    const [path,identity]=rosterPath(person);
+    const now=new Date();
+    const source=await Tournament.findOneAndUpdate({...openRevision(from),[path+'.'+identity]:person.registrationId},
+      {$pull:{[path]:{[identity]:person.registrationId}},$inc:{currentParticipants:-1,revision:1,__v:1}},{new:true,runValidators:true,session});
+    if(!source)fail(409,'רשימת המשתתפים השתנתה. יש לסרוק שוב');
+    const entry=person.source==='user'?{user:person.registrationId}:{player:player._id,nameSnapshot:person.name,citySnapshot:person.city};
+    const destination=await Tournament.findOneAndUpdate({...openRevision(to),'clubRegistrations.player':{$ne:player._id},'participants.user':{$nin:linked.map(u=>u._id)}},
+      {$set:{requireCheckIn:true},$push:{[path]:{...entry,registeredAt:person.registeredAt||now,checkedInAt:now,checkedInBy:req.user._id}},$inc:{currentParticipants:1,revision:1,__v:1}},{new:true,runValidators:true,session});
+    if(!destination)fail(409,'רשימת המשתתפים השתנתה. יש לסרוק שוב');
+    // All issued tickets for this roster identity continue to point at the new roster.
+    const records=await ExternalRegistration.find({tournamentId:from._id,playerId:player._id,state:'registered'}).session(session);
+    for(const item of records){
+      item.sourceTournamentId=item.sourceTournamentId||from._id;
+      item.tournamentId=to._id;
+      item.transfers.push({from:from._id,to:to._id,at:now,by:req.user._id});
+      await item.save({session});
+    }
+    return {source,destination,person};
+  }));
+  notifyTournament(req,result.source);notifyTournament(req,result.destination);
+  res.set('Cache-Control','no-store');
+  res.json(await ticketResult(result.destination,result.person,false));
 });
