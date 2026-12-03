@@ -1,7 +1,7 @@
 import express from 'express';
 import { startClubTournament } from '../controllers/clubTournamentRoundsController.js';
 import { getRoundTimer, updateRoundTimer } from '../controllers/roundTimerController.js';
-import { getClubParticipants, addClubParticipant, removeClubParticipant, setClubCheckIn, checkInTicket } from '../controllers/clubParticipantsController.js';
+import { getClubParticipants, addClubParticipant, removeClubParticipant, restoreClubParticipant, setClubCheckIn, checkInTicket } from '../controllers/clubParticipantsController.js';
 import {
   getInternalTournament, changeInternalParticipants, pairRound,
   cancelLatestRound, editRoundPairings, enterMatchResult, closeInternalTournament,
@@ -54,6 +54,7 @@ router.get('/:id/club-participants', ...staff, getClubParticipants);
 router.post('/:id/club-participants', ...staff, addClubParticipant);
 router.delete('/:id/club-participants/:source/:registrationId', ...staff, removeClubParticipant);
 router.put('/:id/club-participants/:source/:registrationId/check-in', ...staff, setClubCheckIn);
+router.post('/:id/club-participants/removed/:removalId/restore', ...staff, restoreClubParticipant);
 router.post('/:id/club-participants/ticket-check-in', ...staff, checkInTicket);
 router.post('/:id/start', ...staff, startClubTournament);
 const clubTimerScope = (req, res, next) => { req.timerType = 'quarterly'; next(); };

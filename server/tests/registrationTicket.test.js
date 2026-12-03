@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {ticketMatrix,ticketPng} from '../services/ticketQr.js';
-import {signedSesRequest,validAddress} from '../services/emailService.js';
-import {defaultTemplate,validateTemplate,renderTicket,testValues,newTicket,ticketHash} from '../services/registrationEmail.js';
+import {signedSesRequest,validAddress,classifySesFailure,emailErrorDescription} from '../services/emailService.js';
+import {defaultTemplate,validateTemplate,renderTicket,testValues,newTicket,ticketHash,indexTicketSource,ticketRecipient,ticketSendQuery,definiteFailureStatus} from '../services/registrationEmail.js';
 const token='CS:0123456789ABCDEF0123456789ABCDEF';
 test('version 2-L ticket QR matches an independent reference matrix',()=>{
  const actual=createHash('sha256').update(ticketMatrix(token).flat().join('')).digest('hex');
@@ -28,4 +28,74 @@ test('email rendering escapes data and includes the offline ticket with manual c
  assert.throws(()=>validateTemplate('subject','<p>missing QR</p>'));
  assert.throws(()=>validateTemplate('subject','<script>x</script><p>{{qrCode}}</p>'));
  assert.notEqual(newTicket(),newTicket());assert.equal(ticketHash(token).length,64);
+});
+
+test('SES configuration errors identify missing variables without exposing values',()=>{
+ let error;
+ try{signedSesRequest({}, {AWS_SES_REGION:'eu-west-1',AWS_SECRET_ACCESS_KEY:'secret-example'});}catch(e){error=e;}
+ const message=emailErrorDescription(error);
+ assert.match(message,/AWS_SES_FROM_EMAIL/);assert.match(message,/AWS_ACCESS_KEY_ID/);
+ assert.doesNotMatch(message,/secret-example/);
+});
+test('SES error classification preserves actionable causes without returning AWS PII',()=>{
+ for(const [status,type,message,code] of [
+  [403,'AccessDeniedException','not authorized for private@example.com','SES_ACCESS_DENIED'],
+  [403,'SignatureDoesNotMatch','signature invalid','SES_SIGNATURE'],
+  [403,'UnrecognizedClientException','token invalid','SES_INVALID_CREDENTIALS'],
+  [400,'MessageRejected','Email address is not verified: private@example.com','SES_IDENTITY'],
+  [400,'BadRequestException','invalid attachment','SES_CONTENT'],
+  [429,'TooManyRequestsException','','SES_THROTTLED'],
+  [503,'ServiceUnavailable','','SES_UNCERTAIN'],
+ ]){
+   const error=classifySesFailure(status,type,message);
+   assert.equal(error.code,code);
+   assert.doesNotMatch(emailErrorDescription(error),/private@example.com/);
+ }
+});
+
+import {registrationKey} from '../services/registrationSync.js';
+
+const integration={fields:{fullName:'name',city:'city',externalId:'id',email:'email'},mappings:[{tournamentId:'north',rules:[{column:'event',values:['N']}]},{tournamentId:'south',rules:[{column:'event',values:['S']}]}]};
+const source={name:'Example Child',city:'Example City',id:'unique-id',email:'parent@example.test',event:'N'};
+const record={sourceKey:registrationKey(source,integration.fields,'north'),tournamentId:'north',fullName:source.name,city:source.city};
+const findRecipient=(rows,config=integration,entry=record,columns=null)=>ticketRecipient(entry,config,indexTicketSource(rows,config),columns);
+
+test('source diagnostics identify each failure without returning any parent address in errors',()=>{
+ for(const [rows,code] of [
+  [[], 'SOURCE_NOT_FOUND'],
+  [[source,{...source,event:'unmapped'}], 'SOURCE_DUPLICATE'],
+  [[{...source,event:'unmapped'}], 'SOURCE_UNMAPPED'],
+  [[{...source,event:'S'}], 'SOURCE_TOURNAMENT_CHANGED'],
+  [[{...source,name:'Changed name'}], 'SOURCE_NAME_CHANGED'],
+  [[{...source,city:'Changed city'}], 'SOURCE_CITY_CHANGED'],
+  [[{...source,email:''}], 'EMAIL_MISSING'],
+  [[{...source,email:'invalid-address'}], 'EMAIL_INVALID'],
+ ]){
+   const result=findRecipient(rows);
+   assert.ok(result.error.includes(code));
+   assert.doesNotMatch(result.error,/parent@example\.test|invalid-address/);
+   assert.equal(result.address,undefined);
+ }
+ assert.equal(findRecipient([source]).address,source.email);
+ assert.match(findRecipient([source],integration,record,['name','city','event','id']).error,/EMAIL_COLUMN_MISSING/);
+ assert.match(findRecipient([source],{...integration,mappings:[integration.mappings[0],{...integration.mappings[0],tournamentId:'south'}]}).error,/SOURCE_MAPPING_AMBIGUOUS/);
+});
+test('fallback identity distinguishes tournaments without guessing a changed source key',()=>{
+ const config={...integration,fields:{...integration.fields,externalId:''}};
+ const row={...source,id:''};
+ const entry={...record,sourceKey:registrationKey(row,config.fields,'north')};
+ assert.equal(findRecipient([row,{...row,event:'S',email:'other@example.test'}],config,entry).address,row.email);
+ assert.match(findRecipient([{...row,event:'S'}],config,entry).error,/SOURCE_TOURNAMENT_CHANGED/);
+ assert.match(findRecipient([row,{...row}],config,entry).error,/SOURCE_DUPLICATE/);
+ assert.match(findRecipient([{...row,name:'Other name'}],config,entry).error,/SOURCE_NOT_FOUND/);
+});
+test('bulk retries select failed active records with no prior accepted send only',()=>{
+ assert.deepEqual(ticketSendQuery('integration',{mode:'failed'}),{integrationId:'integration',state:'registered',emailStatus:'failed',emailSentAt:null,emailMessageId:null});
+ assert.equal(ticketSendQuery('integration').emailStatus,'pending');
+ assert.throws(()=>ticketSendQuery('integration',{mode:'resend'}));
+ assert.equal(definiteFailureStatus({emailStatus:'uncertain'}),'uncertain');
+ assert.equal(definiteFailureStatus({emailStatus:'sending'}),'uncertain');
+ assert.equal(definiteFailureStatus({emailStatus:'sent'}),'sent');
+ assert.equal(definiteFailureStatus({emailStatus:'failed',emailSentAt:new Date()}),'sent');
+ assert.equal(definiteFailureStatus({emailStatus:'pending'}),'failed');
 });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Search, UserMinus, UserPlus } from 'lucide-react';
+import { Search, UserMinus, UserPlus, Undo2 } from 'lucide-react';
 import api from '../../../services/api';
 import { requestError } from '../../../utils/requestError';
 import { useConfirm } from '../../../components/ui/ConfirmProvider';
@@ -25,7 +25,11 @@ export interface AvailableClubPlayer {
   name: string;
   city: string;
 }
+export interface RemovedClubParticipant {
+  id:string;name:string;city:string;removedAt:string;
+}
 export interface ClubParticipantsResponse {
+  removed?:RemovedClubParticipant[];
   registered: ClubRegistrant[];
   available: AvailableClubPlayer[];
   canAdd: boolean;
@@ -122,6 +126,14 @@ export default function ClubParticipantsManager({
     }
   };
 
+  const restore=async(person:RemovedClubParticipant)=>{
+    if(!(await showConfirm({title:'שחזור משתתף',message:'לשחזר את '+person.name+' לטורניר? ההגעה לא תסומן אוטומטית.',confirmText:'שחזר'})))return;
+    setPending(person.id);setError('');
+    try{
+      await api.post(`/api/tournaments/${tournamentId}/club-participants/removed/${person.id}/restore`);
+      await reload();onChanged?.();showToast(person.name+' שוחזר לטורניר','success');
+    }catch(e){setError(requestError(e));}finally{setPending(null);}
+  };
   const checkIn=async(person:ClubRegistrant,arrived:boolean)=>{
     setPending(person.key);setError('');
     try{await api.put(`/api/tournaments/${tournamentId}/club-participants/${person.source}/${person.registrationId}/check-in`,{arrived});await reload();onChanged?.();}catch(e){setError(requestError(e));}finally{setPending(null);}
@@ -181,6 +193,17 @@ export default function ClubParticipantsManager({
               </div>)}
         </CardContent>
       </Card>
+      {!!data?.removed?.length&&<Card>
+        <CardContent className="pt-4">
+          <details className="space-y-3">
+            <summary className="cursor-pointer font-semibold">משתתפים שהוסרו ({data.removed.length})</summary>
+            <div className="space-y-2">{data.removed.map(person=><div key={person.id} className="border rounded-md p-3 flex flex-wrap items-center justify-between gap-3">
+              <div><p className="font-medium">{person.name}{person.city?' · '+person.city:''}</p><p className="text-sm text-muted-foreground">הוסר ידנית · {new Date(person.removedAt).toLocaleString('he-IL',{timeZone:'Asia/Jerusalem'})}</p></div>
+              {data.canAdd&&<Button variant="outline" size="sm" disabled={pending!==null} onClick={()=>void restore(person)}><Undo2 size={16} className="ml-1"/>{pending===person.id?'משחזר…':'שחזר'}</Button>}
+            </div>)}</div>
+          </details>
+        </CardContent>
+      </Card>}
       {showScanner&&<TicketScanner onClose={()=>setShowScanner(false)} onScan={token=>void scanTicket(token)}/>}
       {showPicker && data?.canAdd && (
         <Modal title="הוסף שחקן לטורניר חוגים" onClose={() => setShowPicker(false)}

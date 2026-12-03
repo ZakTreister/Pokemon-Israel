@@ -2,6 +2,8 @@ import asyncHandler from 'express-async-handler';
 import mongoose from 'mongoose';
 import {createHash} from 'node:crypto';
 import {ExternalRegistration} from '../models/registrationIntegrationModel.js';
+import ClubParticipantRemoval from '../models/clubParticipantRemovalModel.js';
+import {withRegistrationLock} from '../services/registrationSync.js';
 import Tournament from '../models/tournamentModel.js';
 import Player from '../models/playerModel.js';
 import User from '../models/userModel.js';
@@ -17,9 +19,9 @@ function fail(statusCode, message, code) {
 const isId = value => typeof value === 'string' &&
   /^[a-f0-9]{24}$/i.test(value) && mongoose.isValidObjectId(value);
 
-async function getClub(id) {
+async function getClub(id,session=null) {
   if (!isId(id)) fail(404, 'טורניר לא נמצא');
-  const tournament = await Tournament.findById(id);
+  const tournament = await Tournament.findById(id).session(session);
   if (!tournament) fail(404, 'טורניר לא נמצא');
   if (!isClubTournament(tournament)) fail(409, 'ניהול משתתפי חוגים בלבד');
   return tournament;
@@ -27,20 +29,20 @@ async function getClub(id) {
 
 // Legacy User signups and Player signups are one logical list in the UI.
 // Neither route nor source is part of a child's displayed identity.
-async function registeredRoster(tournament) {
+async function registeredRoster(tournament,session=null) {
   const userIds = tournament.participants.map(entry => String(entry.user));
   const users = await User.find({ _id: { $in: userIds } })
-    .select('name username player role');
+    .select('name username player role').session(session);
   const userById = new Map(users.map(user => [String(user._id), user]));
   const reverseLinks = await Player.find({ user: { $in: userIds } })
-    .select('firstName lastName city user playerType');
+    .select('firstName lastName city user playerType').session(session);
   const reverseByUser = new Map(reverseLinks.map(p => [String(p.user), p]));
   const playerIds = [
     ...tournament.clubRegistrations.map(entry => entry.player),
     ...users.map(user => user.player).filter(Boolean),
   ];
   const players = await Player.find({ _id: { $in: playerIds } })
-    .select('firstName lastName city playerType user');
+    .select('firstName lastName city playerType user').session(session);
   const byPlayerId = new Map([...players, ...reverseLinks].map(p => [String(p._id), p]));
   const registered = tournament.participants.map(entry => {
     const user = userById.get(String(entry.user));
@@ -77,17 +79,19 @@ async function registeredRoster(tournament) {
 export const getClubParticipants = asyncHandler(async (req, res) => {
   const tournament = await getClub(req.params.id);
   const { registered, registeredPlayerIds } = await registeredRoster(tournament);
+  const removed=await ClubParticipantRemoval.find({tournamentId:tournament._id,restoredAt:null}).select('source registrationId playerId name city registeredAt removedAt').sort({removedAt:-1}).lean();
   const staffUsers = await User.find({ role: { $in: ['admin', 'judge'] } })
     .select('_id player');
   const excludedUsers = new Set(staffUsers.map(user => String(user._id)));
   const excludedPlayerIds = new Set(staffUsers.map(user => user.player ? String(user.player) : null).filter(Boolean));
   const availablePlayers = await Player.find({
     playerType: { $in: ['quarterly', 'team'] }, isActive: true,
-    _id: { $nin: [...registeredPlayerIds, ...excludedPlayerIds] },
+    _id: { $nin: [...registeredPlayerIds, ...excludedPlayerIds, ...removed.map(row=>row.playerId).filter(Boolean)] },
   }).select('firstName lastName city user').sort({ firstName: 1, lastName: 1, _id: 1 });
   res.set('Cache-Control', 'no-store');
   res.json({
     registered,
+    removed:removed.map(row=>({id:String(row._id),source:row.source,registrationId:String(row.registrationId),playerId:row.playerId?String(row.playerId):null,name:row.name,city:row.city,removedAt:row.removedAt})),
     requireCheckIn: !!tournament.requireCheckIn,
     available: clubRegistrationOpen(tournament) ? availablePlayers
       .filter(player => !player.user || !excludedUsers.has(String(player.user)))
@@ -113,6 +117,8 @@ export const addClubParticipant = asyncHandler(async (req, res) => {
   }).select('_id role');
   if (linkedUsers.some(user => ['admin', 'judge'].includes(user.role)))
     fail(409, 'לא ניתן לרשום אנשי צוות כשחקנים');
+  if(await ClubParticipantRemoval.exists({tournamentId:tournament._id,restoredAt:null,$or:[{playerId:player._id},{source:'user',registrationId:{$in:linkedUsers.map(user=>user._id)}}]}))
+    fail(409,'השחקן הוסר ידנית. יש לשחזר אותו מרשימת המשתתפים שהוסרו','MANUALLY_REMOVED');
   if (tournament.clubRegistrations.some(entry => String(entry.player) === playerId) ||
       tournament.participants.some(entry => linkedUsers.some(user => String(user._id) === String(entry.user))))
     fail(409, 'השחקן כבר רשום לטורניר', 'ALREADY_REGISTERED');
@@ -136,32 +142,66 @@ export const addClubParticipant = asyncHandler(async (req, res) => {
   res.status(201).json({ message: 'השחקן צורף לטורניר' });
 });
 
-export const removeClubParticipant = asyncHandler(async (req, res) => {
-  const tournament = await getClub(req.params.id);
-  if (!clubRegistrationOpen(tournament))
-    fail(409, 'לא ניתן להסיר משתתפים לאחר שהטורניר התחיל');
-  const { source, registrationId } = req.params;
-  if (!isId(registrationId) || !['user', 'player'].includes(source))
-    fail(400, 'מזהה רישום לא תקין');
-  const entry = source === 'user'
-    ? tournament.participants.find(row => String(row.user) === registrationId)
-    : tournament.clubRegistrations.find(row => String(row.player) === registrationId);
-  if (!entry) fail(404, 'משתתף לא נמצא בטורניר');
-  const path = source === 'user' ? 'participants' : 'clubRegistrations';
-  const identity = source === 'user' ? 'user' : 'player';
-  const updated = await Tournament.findOneAndUpdate({
-    _id: tournament._id, revision: tournament.revision,
-    type: { $in: [null, 'quarterly'] },
-    engineVersion: { $ne: 'swiss-v1' },
-    phase: { $nin: ['running', 'completed'] }, status: 'upcoming',
-    [path + '.' + identity]: new mongoose.Types.ObjectId(registrationId),
-  }, {
-    $pull: { [path]: { [identity]: new mongoose.Types.ObjectId(registrationId) } },
-    $inc: { currentParticipants: -1, revision: 1, __v: 1 },
-  }, { new: true, runValidators: true });
-  if (!updated) fail(409, 'רשימת המשתתפים השתנתה. רעננו ונסו שוב', 'STALE_REVISION');
-  notifyTournament(req, updated);
-  res.json({ message: 'המשתתף הוסר מהטורניר' });
+// Serialize staff membership changes with import and email jobs, and commit roster,
+// audit history and external ledger together. No mail is sent by either action.
+export const removeClubParticipant = asyncHandler(async (req,res)=>{
+  const {source,registrationId}=req.params;
+  if(!isId(registrationId)||!['user','player'].includes(source))fail(400,'מזהה רישום לא תקין');
+  const updated=await withRegistrationLock(()=>mongoose.connection.transaction(async session=>{
+    const tournament=await getClub(req.params.id,session);
+    if(!clubRegistrationOpen(tournament))fail(409,'לא ניתן להסיר משתתפים לאחר תחילת הטורניר');
+    const {registered}=await registeredRoster(tournament,session);
+    const person=registered.find(row=>row.source===source&&row.registrationId===registrationId);
+    if(!person)fail(404,'משתתף לא נמצא בטורניר');
+    const path=source==='user'?'participants':'clubRegistrations',identity=source==='user'?'user':'player';
+    const now=new Date();
+    const result=await Tournament.findOneAndUpdate({
+      _id:tournament._id,revision:tournament.revision,status:'upcoming',engineVersion:{$ne:'swiss-v1'},phase:{$nin:['running','completed']},
+      [path+'.'+identity]:registrationId,
+    },{$pull:{[path]:{[identity]:registrationId}},$inc:{currentParticipants:-1,revision:1,__v:1}},
+    {new:true,runValidators:true,session});
+    if(!result)fail(409,'רשימת המשתתפים השתנתה. יש לנסות שוב','STALE_REVISION');
+    await ClubParticipantRemoval.create([{tournamentId:tournament._id,source,registrationId,playerId:person.playerId,name:person.name||'משתתף ללא שם',city:person.city,registeredAt:person.registeredAt,removedAt:now,removedBy:req.user._id}],{session});
+    if(person.playerId)await ExternalRegistration.updateMany({tournamentId:tournament._id,playerId:person.playerId,state:'registered'},{$set:{state:'removed',removedAt:now,removedBy:req.user._id},$unset:{restoredAt:1,restoredBy:1}},{session});
+    return result;
+  }));
+  notifyTournament(req,updated);res.json({message:'המשתתף הוסר מהטורניר'});
+});
+
+export const restoreClubParticipant=asyncHandler(async(req,res)=>{
+  if(!isId(req.params.removalId))fail(400,'מזהה הסרה לא תקין');
+  const updated=await withRegistrationLock(()=>mongoose.connection.transaction(async session=>{
+    const tournament=await getClub(req.params.id,session);
+    if(!clubRegistrationOpen(tournament))fail(409,'לא ניתן לשחזר משתתפים לאחר תחילת הטורניר');
+    const removal=await ClubParticipantRemoval.findOne({_id:req.params.removalId,tournamentId:tournament._id,restoredAt:null}).session(session);
+    if(!removal)fail(404,'רישום שהוסר לא נמצא או שכבר שוחזר');
+    let playerId=removal.playerId;
+    if(removal.source==='user'){
+      const user=await User.findById(removal.registrationId).select('role player').session(session);
+      if(!user||['admin','judge'].includes(user.role))fail(409,'המשתתף אינו כשיר לרישום');
+      if(!playerId)playerId=user.player||(await Player.findOne({user:user._id}).select('_id').session(session))?._id;
+    }
+    if(playerId){
+      const player=await Player.findById(playerId).session(session);
+      if(!player||!player.isActive||!['quarterly','team'].includes(player.playerType))fail(409,'ניתן לשחזר רק שחקן פעיל');
+      const linked=await User.find({$or:[{player:player._id},...(player.user?[{_id:player.user}]:[])]}).select('role').session(session);
+      if(linked.some(u=>['admin','judge'].includes(u.role)))fail(409,'לא ניתן לרשום אנשי צוות כשחקנים');
+    }
+    const {registered}=await registeredRoster(tournament,session);
+    if(registered.some(row=>(playerId&&String(row.playerId)===String(playerId))||(row.source===removal.source&&row.registrationId===String(removal.registrationId))))
+      fail(409,'השחקן כבר רשום לטורניר','ALREADY_REGISTERED');
+    const path=removal.source==='user'?'participants':'clubRegistrations';
+    const entry=removal.source==='user'?{user:removal.registrationId}:{player:removal.registrationId,nameSnapshot:removal.name,citySnapshot:removal.city};
+    const result=await Tournament.findOneAndUpdate({_id:tournament._id,revision:tournament.revision,status:'upcoming',engineVersion:{$ne:'swiss-v1'},phase:{$nin:['running','completed']}},{
+      $push:{[path]:{...entry,registeredAt:removal.registeredAt||new Date(),checkedInAt:null,checkedInBy:null}},$inc:{currentParticipants:1,revision:1,__v:1}
+    },{new:true,runValidators:true,session});
+    if(!result)fail(409,'רשימת המשתתפים השתנתה. יש לנסות שוב','STALE_REVISION');
+    const now=new Date();
+    removal.restoredAt=now;removal.restoredBy=req.user._id;await removal.save({session});
+    if(playerId)await ExternalRegistration.updateMany({tournamentId:tournament._id,playerId,state:'removed'},{$set:{state:'registered',restoredAt:now,restoredBy:req.user._id}},{session});
+    return result;
+  }));
+  notifyTournament(req,updated);res.json({message:'המשתתף שוחזר לטורניר'});
 });
 
 export const setClubCheckIn = asyncHandler(async (req,res)=>{
@@ -186,7 +226,7 @@ export const checkInTicket=asyncHandler(async(req,res)=>{
   if(!tournament.requireCheckIn||!clubRegistrationOpen(tournament))fail(409,'אין אפשרות לסמן הגעה לטורניר זה כעת');
   const record=await ExternalRegistration.findOne({ticketHash:createHash('sha256').update(token).digest('hex'),state:'registered'});
   if(!record||String(record.tournamentId)!==String(tournament._id))fail(404,'כרטיס אינו שייך לטורניר זה');
-  const roster=await registeredRoster(tournament);
+  const {registered:roster}=await registeredRoster(tournament);
   const matches=roster.filter(r=>r.playerId&&String(r.playerId)===String(record.playerId));
   if(matches.length!==1)fail(409,'המשתתף אינו רשום באופן חד-משמעי לטורניר');
   const person=matches[0];

@@ -9,7 +9,7 @@ import {sanitizeRichHtml} from '../../shared/richHtml.js';
 import {readSheet} from './googleRegistrationSheets.js';
 import {registrationKey,matchingMappings,withRegistrationLock} from './registrationSync.js';
 import {normalizeName} from './registrationMatching.js';
-import {sendEmail,validAddress} from './emailService.js';
+import {sendEmail,validAddress,emailErrorDescription} from './emailService.js';
 import {ticketPng} from './ticketQr.js';
 
 export const defaultTemplate={
@@ -67,51 +67,98 @@ export async function sendTestTicket(integration,to){
  const template=await effectiveTemplate(integration);
  return sendEmail({to,...renderTicket(template,testValues,newTicket())});
 }
+// Source identity must remain exact. Never guess the recipient of an existing ticket.
+export function indexTicketSource(rows,integration){
+ const {fields,mappings}=integration;
+ const entries=rows.map(row=>({row,maps:matchingMappings(row,mappings)}));
+ const external=new Map(),identity=new Map();
+ for(const entry of entries){
+   const {row}=entry;
+   const index=(map,key)=>{const list=map.get(key)||[];list.push(entry);map.set(key,list);};
+   if(fields.externalId&&String(row[fields.externalId]||'').trim()){
+     index(external,registrationKey(row,fields));
+   }else if(row[fields.fullName]){
+     // Index fallback identities independently of mapping; inspect the mapping later.
+     index(identity,registrationKey(row,fields,''));
+   }
+ }
+ return {external,identity};
+}
+export function ticketRecipient(record,integration,index,columns=null){
+ const fields=integration.fields;
+ const error=(code,message)=>({error:message+' ['+code+']'});
+ if(!fields.email)return error('EMAIL_COLUMN_UNSET','לא הוגדרה עמודת מייל באינטגרציה');
+ if(columns&&!columns.includes(fields.email))return error('EMAIL_COLUMN_MISSING','עמודת המייל שהוגדרה אינה קיימת בגיליון');
+ // An external key can be recovered from the ledger without storing raw transaction IDs.
+ let matches=index.external.get(record.sourceKey)||[];
+ if(matches.length>1)return error('SOURCE_DUPLICATE','נמצאו מספר שורות עם אותו מזהה רישום בגיליון');
+ if(!matches.length){
+   const identityKey=registrationKey({[fields.fullName]:record.fullName,...(fields.city?{[fields.city]:record.city}: {})},{...fields,externalId:''},'');
+   const candidates=(index.identity.get(identityKey)||[]).filter(e=>registrationKey(e.row,fields,record.tournamentId)===record.sourceKey);
+   const targeted=candidates.filter(e=>e.maps.some(m=>String(m.tournamentId)===String(record.tournamentId)));
+   // A child may register in separate tournaments when no external ID is configured.
+   matches=targeted.length?targeted:candidates;
+   if(matches.length>1)return error('SOURCE_DUPLICATE','נמצאו מספר שורות המתאימות לרישום; לא ניתן לבחור נמען בבטחה');
+ }
+ if(!matches.length)return error('SOURCE_NOT_FOUND','שורת הרישום המקורית לא נמצאה; בדקו את מזהה הרישום, השם והעיר בגיליון');
+ const {row,maps}=matches[0];
+ if(maps.length>1)return error('SOURCE_MAPPING_AMBIGUOUS','שורת הרישום מתאימה למספר מיפויי טורנירים');
+ if(!maps.length)return error('SOURCE_UNMAPPED','שורת הרישום אינה מתאימה עוד למיפוי באינטגרציה');
+ if(String(maps[0].tournamentId)!==String(record.tournamentId))return error('SOURCE_TOURNAMENT_CHANGED','שורת הרישום ממופה לטורניר אחר');
+ if(normalizeName(row[fields.fullName])!==normalizeName(record.fullName))return error('SOURCE_NAME_CHANGED','שם השחקן בגיליון שונה מהשם שנקלט במקור');
+ if(normalizeName(row[fields.city])!==normalizeName(record.city))return error('SOURCE_CITY_CHANGED','עיר השחקן בגיליון שונה מהעיר שנקלטה במקור');
+ const address=String(row[fields.email]||'').trim();
+ if(!address)return error('EMAIL_MISSING','כתובת המייל חסרה בשורת הרישום');
+ if(!validAddress(address))return error('EMAIL_INVALID','כתובת המייל בשורת הרישום אינה תקינה');
+ return {address};
+}
+export function ticketSendQuery(integrationId,{ids=null,mode='pending'}={}){
+ const query={integrationId,state:'registered'};
+ if(ids)query._id={$in:ids};
+ if(mode==='pending'||mode==='auto')query.emailStatus='pending';
+ else if(mode==='failed'){
+   // Prior confirmed delivery and ambiguous outcomes must never enter a bulk retry.
+   query.emailStatus='failed';query.emailSentAt=null;query.emailMessageId=null;
+ }else if(mode!=='resend'||!ids?.length)throw new Error('invalid ticket send mode');
+ return query;
+}
+export function definiteFailureStatus(record){
+ if(record.emailStatus==='uncertain'||record.emailStatus==='sending')return 'uncertain';
+ if(record.emailStatus==='sent'||record.emailSentAt||record.emailMessageId)return 'sent';
+ return 'failed';
+}
 // Caller holds global registration lock. No parent addresses are persisted.
 export async function sendTicketsLocked(integration,{ids=null,mode='pending',rows=null}={}){
  if(integration.draft||integration.deletedAt||!integration.fields.email)throw new Error('יש להגדיר עמודת מייל ולשמור את האינטגרציה');
  const template=await effectiveTemplate(integration);
  validateTemplate(template.subject,template.html);
- const source=rows??(await readSheet(integration.spreadsheetId,integration.tab)).rows;
- const sourceByKey=new Map();
- for(const row of source){
-   if(!row[integration.fields.fullName])continue;
-   const maps=matchingMappings(row,integration.mappings);
-   if(maps.length!==1)continue;
-   const key=registrationKey(row,integration.fields,maps[0].tournamentId);
-   const list=sourceByKey.get(key)||[];
-   list.push({row,tournamentId:maps[0].tournamentId});sourceByKey.set(key,list);
- }
- const query={integrationId:integration._id,state:'registered'};
- if(ids)query._id={$in:ids};
- if(mode==='pending')query.emailStatus='pending';
- else if(mode==='auto')query.emailStatus='pending';
- const records=await ExternalRegistration.find(query).select('+ticketToken +ticketHash').sort({createdAt:1}).limit(50);
+ const sheet=rows?{rows,columns:null}:await readSheet(integration.spreadsheetId,integration.tab);
+ const index=indexTicketSource(sheet.rows,integration);
+ const query=ticketSendQuery(integration._id,{ids,mode});
+ const records=await ExternalRegistration.find(query).select('+ticketToken +ticketHash').sort({emailAttemptAt:1,createdAt:1,_id:1}).limit(50);
  const stats={sent:0,failed:0,uncertain:0,skipped:0,remaining:Math.max(0,await ExternalRegistration.countDocuments(query)-records.length)};
  for(const record of records){
-   const matches=sourceByKey.get(record.sourceKey)||[];
-   const sourceRow=matches.length===1?matches[0]:null;
-   const row=sourceRow?.row;
-   const address=row?.[integration.fields.email]?.trim();
-   if(!row||String(sourceRow.tournamentId)!==String(record.tournamentId)||normalizeName(row[integration.fields.fullName])!==normalizeName(record.fullName)||normalizeName(row[integration.fields.city])!==normalizeName(record.city)||!validAddress(address)){
-     await ExternalRegistration.updateOne({_id:record._id},{$set:{emailStatus:record.emailStatus==='sent'?'sent':'failed',emailError:'כתובת חסרה או התאמת שורת המקור אינה חד-משמעית'}});
-     stats.skipped++;continue;
-   }
+   const attemptAt=new Date();
+   const fail=async(message,status=definiteFailureStatus(record))=>{
+     await ExternalRegistration.updateOne({_id:record._id},{$set:{emailStatus:status,emailError:message,emailAttemptAt:attemptAt}});
+   };
+   const recipient=ticketRecipient(record,integration,index,sheet.columns);
+   if(recipient.error){await fail(recipient.error);stats.skipped++;continue;}
    const tournament=await eligibleTournament(record);
-   if(!tournament){await ExternalRegistration.updateOne({_id:record._id},{$set:{emailStatus:record.emailStatus==='sent'?'sent':'failed',emailError:'המשתתף אינו רשום לטורניר פתוח'}});stats.skipped++;continue;}
+   if(!tournament){await fail('המשתתף אינו רשום לטורניר פתוח [TOURNAMENT_NOT_ELIGIBLE]');stats.skipped++;continue;}
    const token=record.ticketToken||newTicket();
    let rendered;
    try{rendered=renderTicket(template,await tournamentValues(record,tournament),token);}
-   catch{await ExternalRegistration.updateOne({_id:record._id},{$set:{emailStatus:record.emailStatus==='sent'?'sent':'failed',emailError:'יצירת כרטיס נכשלה'}});stats.failed++;continue;}
-   await ExternalRegistration.updateOne({_id:record._id},{$set:{ticketToken:token,ticketHash:ticketHash(token),emailStatus:'sending',emailError:''}});
+   catch{await fail('יצירת כרטיס נכשלה [TICKET_RENDER_FAILED]');stats.failed++;continue;}
+   await ExternalRegistration.updateOne({_id:record._id},{$set:{ticketToken:token,ticketHash:ticketHash(token),emailStatus:'sending',emailError:'',emailAttemptAt:attemptAt}});
    let messageId;
-   try{messageId=await sendEmail({to:address,...rendered});}
+   try{messageId=await sendEmail({to:recipient.address,...rendered});}
    catch(e){
-     const uncertain=e.message==='SES_UNCERTAIN';
-     await ExternalRegistration.updateOne({_id:record._id},{$set:{emailStatus:uncertain?'uncertain':'failed',emailError:uncertain?'לא ידוע אם המייל התקבל ב-SES; יש לבדוק לפני שליחה חוזרת':'שליחת SES נכשלה'}});
-     stats[uncertain?'uncertain':'failed']++;continue;
+     const status=e.message==='SES_UNCERTAIN'?'uncertain':definiteFailureStatus(record);
+     await fail(emailErrorDescription(e)||'שליחת SES נכשלה',status);
+     stats[status==='uncertain'?'uncertain':'failed']++;continue;
    }
-   await ExternalRegistration.updateOne({_id:record._id},{$set:{emailStatus:'sent',emailSentAt:new Date(),emailMessageId:messageId,emailError:''}});
+   await ExternalRegistration.updateOne({_id:record._id},{$set:{emailStatus:'sent',emailSentAt:new Date(),emailMessageId:messageId,emailError:'',emailAttemptAt:attemptAt}});
    stats.sent++;
    await new Promise(resolve=>setTimeout(resolve,100));
  }

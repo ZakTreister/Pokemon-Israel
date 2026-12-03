@@ -4,6 +4,8 @@ import { tournamentImage } from '../services/tournamentImage.js';
 import asyncHandler from 'express-async-handler';
 import Event from '../models/eventModel.js';
 import { publicMediaUrl } from '../services/storage/mediaMetadata.js';
+import Player from '../models/playerModel.js';
+import ClubParticipantRemoval from '../models/clubParticipantRemovalModel.js';
 import Tournament from '../models/tournamentModel.js';
 import User from '../models/userModel.js';
 import { clubDateKey, clubRegistrationOpen, isClubTournament } from '../../shared/tournamentDomain.js';
@@ -288,6 +290,13 @@ export const registerForTournament = asyncHandler(async (req, res) => {
     throw new Error('Tournament is full');
   }
 
+
+  if(isClubTournament(tournament)){
+    const playerIds=[req.user.player,...(await Player.find({user:req.user._id}).select('_id')).map(p=>p._id)].filter(Boolean);
+    if(await ClubParticipantRemoval.exists({tournamentId:tournament._id,restoredAt:null,$or:[{source:'user',registrationId:req.user._id},{playerId:{$in:playerIds}}]})){
+      res.status(409);throw new Error('הרישום הוסר ידנית. יש לפנות לשופט לשחזור');
+    }
+  }
 
   // A linked Player already enrolled via club QR cannot be enrolled again as a User.
   if (req.user.player && tournament.clubRegistrations.some(
