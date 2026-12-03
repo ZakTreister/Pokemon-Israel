@@ -8,7 +8,7 @@
 ## Approved flow
 All integration configuration belongs in /manage/integrations (admin only), not the club tournament editor. One integration reads one spreadsheet and source tab; its mappings can target multiple future club tournaments. Columns and filter values are read dynamically, AND across rules and OR within a rule. No Grow-specific columns, values or IDs are hard-coded.
 
-The immediate release is import-only. Google Sheets remains the source of contact email addresses. Do not persist addresses in MongoDB, logs, synchronization history or registration snapshots. Keep registration and email state independent: existing imported records are pending for an explicit future bulk-ticket action. No actual SES sending is enabled by this implementation.
+Google Sheets remains the source of contact email addresses. Do not persist addresses in MongoDB, logs, synchronization history or registration snapshots. Email state is independent from enrollment. Archived integrations are removed from the list and disabled; enrolled children and issued tickets are preserved. The general template is edited under /manage/integrations/email-template, with optional per-integration overrides. Preview and test use fictional registration details. Test tickets are not valid for attendance.
 
 ## Deployment prerequisites
 - Enable Google Sheets API in Google Cloud, create a service account and share the source spreadsheet with the account as Viewer.
@@ -23,5 +23,10 @@ Exact normalized name + same nonempty city + unique active candidate can auto-li
 ## Attendance
 Import automatically enables check-in for that club tournament. Staff can mark arrival manually using the existing participant manager. The first-round start endpoint includes only checked-in registrants when this flag is set. Existing non-integrated club and historical/team tournament behavior is unchanged.
 
+## Ticket delivery
+- Backend-only AWS_SES_REGION (eu-west-1), AWS_SES_FROM_EMAIL and existing AWS credentials; AWS_REGION for S3 is unchanged. SES v2 SendEmail with an inline PNG attachment, no external QR service. The sender must be verified and IAM authorized.
+- Automatic email is off by default. When enabled, nightly sync (or explicit sync-and-send) sends only newly enrolled records, not pre-existing pending registrations. Send pending tickets explicitly in batches of up to 50; failed/uncertain records can be retried individually with confirmation. The sheet is reread at send time, requiring a unique matching source key, same tournament and normalized identity. No address is stored. SES acceptance is not inbox delivery. Interrupted sends are uncertain and are never auto-retried.
+- Staff can scan a random ticket token from the participant manager to mark an existing registrant arrived, before the first round. Camera scanning depends on browser BarcodeDetector support; manual code entry and keyboard scanners remain supported. No PII is encoded in QR. Tokens remain stable on resend and integration archive.
+
 ## Remaining scope
-SES delivery, QR ticket generation and QR check-in, robust source reconciliation/duplicate conflict review, explicit bulk resume, live multi-staff refresh and late-arrival flow require subsequent implementation. Do not mark these as complete. 
+Production SES acceptance and real-device scanning require deployment verification. Bounce/complaint webhooks, robust source reconciliation/duplicate conflict review, live multi-staff refresh and late-arrival flow are not implemented here. 
