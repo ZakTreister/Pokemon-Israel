@@ -21,13 +21,13 @@ router.put('/email-template',safe(async(req,res)=>{
  res.json(template);
 }));
 router.post('/email-preview',safe(async(req,res)=>{
- const template=req.body.subject&&req.body.html?validateTemplate(req.body.subject,req.body.html):await getDefaultTemplate();
+ const template=validateTemplate(req.body.subject,req.body.html);
  const {subject,html}=renderTicket(template,testValues,newTicket(),{preview:true});
  res.json({subject,html});
 }));
 router.post('/email-test',safe(async(req,res)=>{
  if(!validAddress(req.body.to))return res.status(400).json({message:'כתובת בדיקה אינה תקינה'});
- const template=req.body.subject&&req.body.html?validateTemplate(req.body.subject,req.body.html):await getDefaultTemplate();
+ const template=validateTemplate(req.body.subject,req.body.html);
  const id=await sendEmail({to:req.body.to,...renderTicket(template,testValues,newTicket())});
  res.json({ok:true,messageId:id});
 }));
@@ -75,9 +75,12 @@ async function config(body){
 }
 router.post('/',safe(async(req,res)=>res.status(201).json(await RegistrationIntegration.create(await config(req.body)))));
 router.put('/:id',safe(async(req,res)=>{
- const current=await get(req.params.id);const next=await config(req.body);
+ const next=await config(req.body);
+ await withRegistrationLock(async()=>{
+ const current=await get(req.params.id);
  if(await ExternalRegistration.exists({integrationId:current._id})&&(current.spreadsheetId!==next.spreadsheetId||current.tab!==next.tab||['fullName','city','externalId'].some(k=>(current.fields[k]||'')!==next.fields[k])))throw new Error('cannot replace imported source identity');
  Object.assign(current,next);res.json(await current.save());
+ });
 }));
 router.delete('/:id',safe(async(req,res)=>{
  await withRegistrationLock(async()=>{
@@ -88,13 +91,14 @@ router.delete('/:id',safe(async(req,res)=>{
  res.json({ok:true});
 }));
 router.get('/:id',safe(async(req,res)=>res.json(await get(req.params.id))));
-router.get('/:id/registrations',safe(async(req,res)=>res.json(await ExternalRegistration.find({integrationId:req.params.id}).select('fullName city tournamentId playerId state reason candidates emailStatus emailSentAt emailError').sort({createdAt:-1}).limit(2000))));
+router.get('/:id/registrations',safe(async(req,res)=>{await get(req.params.id);res.json(await ExternalRegistration.find({integrationId:req.params.id}).select('fullName city tournamentId playerId state reason candidates emailStatus emailSentAt emailError').sort({createdAt:-1}).limit(2000));}));
 router.post('/:id/sync',safe(async(req,res)=>{
  const integration=await get(req.params.id);
  if(integration.draft)return res.status(409).json({message:'יש להשלים ולשמור את האינטגרציה לפני סנכרון'});
  res.json(await syncRegistrationIntegration(integration,req.body.dryRun===true,req.body.sendNewEmails===true));
 }));
 router.post('/:id/send-tickets',safe(async(req,res)=>{
+ if(req.body.confirm!==true)return res.status(400).json({message:'נדרש אישור שליחה'});
  await get(req.params.id);
  res.json(await sendRegistrationTickets(req.params.id,{mode:'pending'}));
 }));
