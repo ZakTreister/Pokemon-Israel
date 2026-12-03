@@ -1,5 +1,10 @@
 # Registration integrations (Google Sheets)
 
+## Management UX
+- `/manage/integrations` lists integrations in a table, with add/edit navigation to `/manage/integrations/new` or `/manage/integrations/:id`.
+- Save in place or save and close from the top or bottom of the editor. An incomplete named integration may be stored as a draft, with both manual and nightly sync blocked until a complete configuration is saved. Existing complete integrations remain compatible. A mapping must contain at least one real filter to be ready.
+- The native multi-select includes **כל הערכים – ללא סינון** and an explicit clear action. Clearing a rule removes the condition instead of storing a wildcard or copying all current values; future values and blank source cells are included for that column. Other filters remain unchanged. Manual loading of filter values is retained.
+
 ## Approved flow
 All integration configuration belongs in /manage/integrations (admin only), not the club tournament editor. One integration reads one spreadsheet and source tab; its mappings can target multiple future club tournaments. Columns and filter values are read dynamically, AND across rules and OR within a rule. No Grow-specific columns, values or IDs are hard-coded.
 
