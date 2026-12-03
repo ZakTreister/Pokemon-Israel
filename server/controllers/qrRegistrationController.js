@@ -1,5 +1,6 @@
 import asyncHandler from 'express-async-handler';
 import mongoose from 'mongoose';
+import ClubParticipantRemoval from '../models/clubParticipantRemovalModel.js';
 import Tournament from '../models/tournamentModel.js';
 import Player, { normalizeField } from '../models/playerModel.js';
 import User from '../models/userModel.js';
@@ -124,6 +125,11 @@ export const qrRegisterPlayer = asyncHandler(async (req, res) => {
       tournament.revision !== req.body.expectedRevision)
     fail(409, 'הטורניר עודכן. יש לרענן ולאשר מחדש', 'STALE_REVISION');
   let player = playerId ? await loadClubPlayer(playerId) : null;
+  if(player){
+    const linked=await User.find({$or:[{player:player._id},...(player.user?[{_id:player.user}]:[])]}).select('_id');
+    if(await ClubParticipantRemoval.exists({tournamentId:tournament._id,restoredAt:null,$or:[{playerId:player._id},{source:'user',registrationId:{$in:linked.map(u=>u._id)}}]}))
+      fail(409,'השחקן הוסר ידנית. יש לשחזר אותו בניהול הטורניר','MANUALLY_REMOVED');
+  }
   if (player && await alreadyRegistered(tournament, player))
     fail(409, 'השחקן כבר רשום לטורניר', 'ALREADY_REGISTERED');
   if (!player) {
