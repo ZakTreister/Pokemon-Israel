@@ -15,8 +15,8 @@ export function configuredSharingEmail(raw=process.env.GOOGLE_SHEETS_SERVICE_ACC
    return validSharingEmail(email)?email:'';
  }catch{return '';}
 }
-export function sharingAccountInfo(savedEmail='',raw=process.env.GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON){
- return {savedEmail:validSharingEmail(savedEmail)?savedEmail:'',configuredEmail:configuredSharingEmail(raw)};
+export function sharingAccountInfo(raw=process.env.GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON){
+ return {configuredEmail:configuredSharingEmail(raw)};
 }
 async function accessToken(){
   let credentials;

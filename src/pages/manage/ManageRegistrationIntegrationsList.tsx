@@ -4,6 +4,7 @@ import api from '../../services/api';
 import {useConfirm} from '../../components/ui/ConfirmProvider';
 import Button from '../../components/ui/Button';
 import {requestError} from '../../utils/requestError';
+import GoogleSharingAccount from '../../features/registration/components/GoogleSharingAccount';
 import type {Integration} from './ManageRegistrationIntegrations';
 
 const base='/manage/integrations';
@@ -27,6 +28,7 @@ export default function ManageRegistrationIntegrationsList(){
  <h2 className="text-2xl font-bold">אינטגרציות רישום</h2>
  <div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link to={base+'/email-template'}>תבנית מייל כללית</Link></Button><Button asChild><Link to={base+'/new'}>הוסף אינטגרציה</Link></Button></div>
  </header>
+ <GoogleSharingAccount/>
  {error&&<p role="alert" className="text-destructive">{error}</p>}
  {items===null&&!error&&<p role="status">טוען אינטגרציות…</p>}
  {items?.length===0&&<p className="text-muted-foreground">טרם נוצרו אינטגרציות.</p>}
