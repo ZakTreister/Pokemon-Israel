@@ -1,3 +1,4 @@
+import ManageRegistrationEmailTemplate from './ManageRegistrationEmailTemplate';
 import ManageRegistrationIntegrationsList from './ManageRegistrationIntegrationsList';
 import ManageRegistrationIntegrations from './ManageRegistrationIntegrations';
 import TeacherTeams from './TeacherTeams';
@@ -234,6 +235,7 @@ export default function ManageDashboardPage() {
               />
               <Route path="tournaments" element={<ManageTournaments />} />
               {admin && <Route path="integrations" element={<ManageRegistrationIntegrationsList />} />}
+              {admin && <Route path="integrations/email-template" element={<ManageRegistrationEmailTemplate />} />}
               {admin && <Route path="integrations/:id" element={<ManageRegistrationIntegrations />} />}
               {admin && <Route path="events" element={<ManageEvents />} />}
               {admin && <Route path="gallery" element={<ManageGallery />} />}

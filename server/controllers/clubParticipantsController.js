@@ -1,5 +1,7 @@
 import asyncHandler from 'express-async-handler';
 import mongoose from 'mongoose';
+import {createHash} from 'node:crypto';
+import {ExternalRegistration} from '../models/registrationIntegrationModel.js';
 import Tournament from '../models/tournamentModel.js';
 import Player from '../models/playerModel.js';
 import User from '../models/userModel.js';
@@ -175,4 +177,26 @@ export const setClubCheckIn = asyncHandler(async (req,res)=>{
   },{new:true,runValidators:true});
   if(!updated)fail(409,'הרשימה השתנתה. יש לנסות שוב');
   notifyTournament(req,updated);res.json({ok:true});
+});
+
+export const checkInTicket=asyncHandler(async(req,res)=>{
+  const token=typeof req.body.token==='string'?req.body.token.trim().toUpperCase():'';
+  if(!/^CS:[A-F0-9]{32}$/.test(token))fail(400,'כרטיס כניסה אינו תקין');
+  const tournament=await getClub(req.params.id);
+  if(!tournament.requireCheckIn||!clubRegistrationOpen(tournament))fail(409,'אין אפשרות לסמן הגעה לטורניר זה כעת');
+  const record=await ExternalRegistration.findOne({ticketHash:createHash('sha256').update(token).digest('hex'),state:'registered'});
+  if(!record||String(record.tournamentId)!==String(tournament._id))fail(404,'כרטיס אינו שייך לטורניר זה');
+  const roster=await registeredRoster(tournament);
+  const matches=roster.filter(r=>r.playerId&&String(r.playerId)===String(record.playerId));
+  if(matches.length!==1)fail(409,'המשתתף אינו רשום באופן חד-משמעי לטורניר');
+  const person=matches[0];
+  if(person.checkedInAt)return res.json({ok:true,alreadyArrived:true,name:person.name});
+  const path=person.source==='user'?'participants':'clubRegistrations';
+  const identity=person.source==='user'?'user':'player';
+  const updated=await Tournament.findOneAndUpdate({_id:tournament._id,revision:tournament.revision,status:'upcoming',engineVersion:{$ne:'swiss-v1'},phase:{$nin:['running','completed']},[path+'.'+identity]:person.registrationId},{
+    $set:{[path+'.$.checkedInAt']:new Date(),[path+'.$.checkedInBy']:req.user._id},
+    $inc:{revision:1,__v:1},
+  },{new:true,runValidators:true});
+  if(!updated)fail(409,'הרשימה השתנתה. יש לסרוק שוב');
+  notifyTournament(req,updated);res.json({ok:true,alreadyArrived:false,name:person.name});
 });
