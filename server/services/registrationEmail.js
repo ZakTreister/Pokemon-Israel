@@ -9,10 +9,11 @@ import {sanitizeRichHtml} from '../../shared/richHtml.js';
 import {readSheet} from './googleRegistrationSheets.js';
 import {registrationKey,matchingMappings,withRegistrationLock} from './registrationSync.js';
 import {normalizeName} from './registrationMatching.js';
-import {sendEmail,validAddress,emailErrorDescription} from './emailService.js';
+import {sendEmail,validAddress,emailErrorDescription,DEFAULT_SENDER_NAME,validateSenderName} from './emailService.js';
 import {ticketPng} from './ticketQr.js';
 
 export const defaultTemplate={
+ senderName:DEFAULT_SENDER_NAME,
  subject:'אישור הרשמה – {{tournamentName}}',
  html:'<h2>איזה כיף! נרשמתם בהצלחה</h2><p>הרשמתו של {{playerName}} לטורניר התקבלה.</p><p>טורניר: {{tournamentName}}</p><p>תאריך: {{tournamentDate}}</p><p>מיקום: {{tournamentLocation}}</p><p>יש להציג את כרטיס הכניסה לשופט בהגעה:</p><p>{{qrCode}}</p><p>נתראה, צוות קארדסקול</p>'
 };
@@ -21,7 +22,7 @@ const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 export const ticketHash=token=>createHash('sha256').update(token).digest('hex');
 export const newTicket=()=> 'CS:'+randomBytes(16).toString('hex').toUpperCase();
 export const testValues={playerName:'שחקן לדוגמה',tournamentName:'טורניר לדוגמה',tournamentDate:'10.12.2026',tournamentLocation:'אולם לדוגמה',tournamentUrl:'https://cardschool.co.il/events',eventName:'אירוע לדוגמה'};
-export function validateTemplate(subject,html){
+export function validateTemplate(subject,html,senderName=''){
  if(typeof subject!=='string'||!subject.trim()||subject.length>200||/[\r\n]/.test(subject)||typeof html!=='string'||!html.includes('{{qrCode}}'))throw new Error('נושא ותוכן עם משתנה QR נדרשים');
  const sanitized=sanitizeRichHtml(html);
  for(const match of (subject+' '+sanitized).matchAll(/\{\{(\w+)\}\}/g)){
@@ -29,17 +30,21 @@ export function validateTemplate(subject,html){
  }
  // Variables may be inserted in text, not HTML attributes.
  if(/<[^>]*\{\{[^>]*>/g.test(sanitized))throw new Error('יש להוסיף משתנים כטקסט בלבד');
- return {subject:subject.trim(),html:sanitized};
+ return {subject:subject.trim(),html:sanitized,senderName:validateSenderName(senderName)};
 }
 export async function getDefaultTemplate(){
  const saved=await RegistrationEmailTemplate.findOne({key:'registration'}).lean();
- return saved?{subject:saved.subject,html:saved.html}:defaultTemplate;
+ return saved?{subject:saved.subject,html:saved.html,senderName:validateSenderName(saved.senderName)||DEFAULT_SENDER_NAME}:defaultTemplate;
 }
 export async function effectiveTemplate(integration){
- return integration.emailSubject&&integration.emailHtml?{subject:integration.emailSubject,html:integration.emailHtml}:getDefaultTemplate();
+ return resolveEmailTemplate(integration,await getDefaultTemplate());
+}
+export function resolveEmailTemplate(integration,general=defaultTemplate){
+ const content=integration.emailSubject&&integration.emailHtml?{subject:integration.emailSubject,html:integration.emailHtml}:general;
+ return {...content,senderName:validateSenderName(integration.emailSenderName)||validateSenderName(general.senderName)||DEFAULT_SENDER_NAME};
 }
 export function renderTicket(template,values,token,{preview=false}={}){
- const {subject,html}=validateTemplate(template.subject,template.html);
+ const {subject,html,senderName}=validateTemplate(template.subject,template.html,template.senderName);
  const replace=(text,escaped)=>text.replace(/\{\{(\w+)\}\}/g,(_,k)=>escaped?escape(values[k]):String(values[k]??''));
  const finalSubject=replace(subject,false).replace(/[\r\n]/g,' ').slice(0,300);
  const qr=preview?'<p>כרטיס QR יופיע כאן בעת השליחה</p>':'<img src="cid:cardschool-ticket" width="264" height="264" alt="כרטיס כניסה QR" /><br/><span dir="ltr">'+escape(token)+'</span>';
@@ -47,7 +52,7 @@ export function renderTicket(template,values,token,{preview=false}={}){
  const url=escape(values.tournamentUrl);
  const body='<div dir="rtl" style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#172554"><div style="background:#172554;color:white;padding:20px;text-align:center;font-size:24px">CARDSCHOOL</div><div style="padding:20px">'+rendered+'<p><a href="'+url+'">לפרטי הטורניר</a></p></div></div>';
  const text=replace(html.replaceAll('{{qrCode}}',token).replace(/<[^>]+>/g,' '),false)+'\n'+values.tournamentUrl;
- return {subject:finalSubject,html:body,text,qr:preview?null:ticketPng(token)};
+ return {subject:finalSubject,senderName:senderName||DEFAULT_SENDER_NAME,html:body,text,qr:preview?null:ticketPng(token)};
 }
 async function eligibleTournament(record){
  const tournament=await Tournament.findById(record.tournamentId);
@@ -138,7 +143,7 @@ export function ticketNextCursor(through,records,remaining){
 export async function sendTicketsLocked(integration,{ids=null,mode='pending',rows=null,bulk=false,cursor=null}={}){
  if(integration.draft||integration.deletedAt||!integration.fields.email)throw new Error('יש להגדיר עמודת מייל ולשמור את האינטגרציה');
  const template=await effectiveTemplate(integration);
- validateTemplate(template.subject,template.html);
+ validateTemplate(template.subject,template.html,template.senderName);
  const sheet=rows?{rows,columns:null}:await readSheet(integration.spreadsheetId,integration.tab);
  const index=indexTicketSource(sheet.rows,integration);
  const query=ticketSendQuery(integration._id,{ids,mode});
