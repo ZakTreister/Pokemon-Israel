@@ -30,6 +30,11 @@ export function matchRegistration(fields, players) {
     if(similar) candidates.push({id:String(p._id),name:p.firstName+' '+p.lastName,city:p.city||'',active:p.isActive,exact,sameCity,score:(exact?80:45)+(sameCity?20:0)});
   }
   candidates.sort((a,b)=>b.score-a.score);
-  const best=candidates[0];
-  return {playerId:best?.exact&&best.sameCity&&best.active&&candidates.length===1?best.id:null,candidates:candidates.slice(0,15)};
+  // Fuzzy matches cannot prevent an unambiguous exact match, but every exact
+  // name (including inactive profiles) counts toward uniqueness.
+  const exactMatches=candidates.filter(c=>c.exact);
+  const best=exactMatches.length===1?exactMatches[0]:null;
+  const fillCity=!!(best?.active&&city&&!normalizeName(best.city));
+  const playerId=best?.active&&(best.sameCity||fillCity)?best.id:null;
+  return {playerId,fillCity:!!playerId&&fillCity,exactCount:exactMatches.length,candidates:candidates.slice(0,15)};
 }
