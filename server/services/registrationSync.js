@@ -45,6 +45,9 @@ async function enroll(record, player, session){
   if(!player.isActive||users.some(u=>['admin','judge'].includes(u.role))) throw registrationError('שחקן אינו כשיר לרישום [PLAYER_INELIGIBLE]');
   if(await ClubParticipantRemoval.exists({tournamentId:tournament._id,restoredAt:null,$or:[{playerId:player._id},{source:'user',registrationId:{$in:users.map(u=>u._id)}}]}).session(session))
     throw registrationError('השחקן הוסר ידנית; יש לשחזר אותו בניהול הטורניר [PLAYER_REMOVED]');
+  // A new source row must not undo a staff transfer of this identity.
+  if(await ExternalRegistration.exists({sourceTournamentId:tournament._id,tournamentId:{$ne:tournament._id},playerId:player._id,state:{$in:['registered','removed']}}).session(session))
+    throw registrationError('השחקן הועבר ידנית לטורניר אחר; אין לרשום מחדש [PLAYER_TRANSFERRED]');
   const existing=tournament.clubRegistrations.some(r=>String(r.player)===String(player._id))||
     tournament.participants.some(r=>users.some(u=>String(u._id)===String(r.user)));
   if(!existing){
@@ -122,8 +125,8 @@ export async function syncRegistrationIntegration(integration, dryRun=false, aut
       if(mappings.length!==1){stats.review++;continue;}
       const key=registrationKey(row,fields,mappings[0].tournamentId);
       let record=await ExternalRegistration.findOne({integrationId:integration._id,sourceKey:key});
-      if(record?.state==='removed'){stats[String(record.tournamentId)===String(mappings[0].tournamentId)?'removed':'review']++;continue;}
-      if(record?.state==='registered'){stats[String(record.tournamentId)===String(mappings[0].tournamentId)?'existing':'review']++;continue;}
+      if(record?.state==='removed'){stats[String(record.sourceTournamentId||record.tournamentId)===String(mappings[0].tournamentId)?'removed':'review']++;continue;}
+      if(record?.state==='registered'){stats[String(record.sourceTournamentId||record.tournamentId)===String(mappings[0].tournamentId)?'existing':'review']++;continue;}
       if(keys.get(key)>1){stats.review++;continue;}
       const fullName=row[fields.fullName],city=row[fields.city]||'';
       if(fullName.length>100||city.length>100||fullName.includes('@')||city.includes('@')){stats.failed++;continue;}
@@ -135,7 +138,7 @@ export async function syncRegistrationIntegration(integration, dryRun=false, aut
         stats.review++;
         if(!dryRun)try{
           if(!record)record=await ExternalRegistration.create({integrationId:integration._id,sourceKey:key,tournamentId:mappings[0].tournamentId,fullName,city});
-          if(String(record.tournamentId)===String(mappings[0].tournamentId)){
+          if(String(record.sourceTournamentId||record.tournamentId)===String(mappings[0].tournamentId)){
             record.state='review';record.reason='רישום חדש לשחקן שהוסר ידנית; יש לשחזר בניהול הטורניר';record.candidates=result.candidates;await record.save();
           }
         }catch{stats.failed++;}
