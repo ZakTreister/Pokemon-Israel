@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react';
+import {useNavigate,useParams} from 'react-router-dom';
 import api from '../../services/api';
 import {requestError} from '../../utils/requestError';
 import Button from '../../components/ui/Button';
@@ -6,61 +7,110 @@ import {Card} from '../../components/ui/Card';
 
 type Fields={fullName:string;city:string;externalId:string;email:string};
 type Rule={column:string;values:string[]};
-type Mapping={tournamentId:string;rules:Rule[]};
-type Integration={_id?:string;name:string;spreadsheetId:string;tab:string;fields:Fields;filterColumns:string[];mappings:Mapping[];enabled:boolean;lastSummary?:Record<string,number>};
+type Mapping={tournamentId:string|null;rules:Rule[]};
+export type Integration={_id?:string;name:string;spreadsheetId:string;tab:string;fields:Fields;filterColumns:string[];mappings:Mapping[];enabled:boolean;draft?:boolean;lastRunAt?:string;lastSummary?:Record<string,number>};
 type Inspection={tabs:string[];columns:string[];values:Record<string,string[]>};
 type Tournament={_id:string;title:string;date:string};
 type Registration={_id:string;fullName:string;city:string;state:string;reason:string;emailStatus:string;candidates:{id:string;name:string;city:string}[]};
 const base='/api/registration-integrations';
-const empty=():Integration=>({name:'',spreadsheetId:'',tab:'',fields:{fullName:'',city:'',externalId:'',email:''},filterColumns:[],mappings:[],enabled:false});
+const empty=():Integration=>({name:'',spreadsheetId:'',tab:'',fields:{fullName:'',city:'',externalId:'',email:''},filterColumns:[],mappings:[],enabled:false,draft:true});
 const inputClass='w-full border rounded-md p-2 bg-background';
 const labels:Record<string,string>={read:'שורות שנקראו',registered:'רישומים חדשים',existing:'כבר רשומים',review:'דורשים בדיקה',unmapped:'ללא מיפוי',failed:'נכשלו'};
+const listPath='/manage/integrations';
+const hasCompleteConfig=(f:Integration)=>!!(f.name.trim()&&f.spreadsheetId.trim()&&f.tab&&f.fields.fullName&&f.filterColumns.length&&f.mappings.length&&f.mappings.every(m=>m.tournamentId&&m.rules.some(r=>r.values.length)));
 export default function ManageRegistrationIntegrations(){
- const [items,setItems]=useState<Integration[]>([]),[tournaments,setTournaments]=useState<Tournament[]>([]),[form,setForm]=useState<Integration>(empty),[inspection,setInspection]=useState<Inspection>({tabs:[],columns:[],values:{}}),[registrations,setRegistrations]=useState<Registration[]>([]),[summary,setSummary]=useState<Record<string,number>|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
- const refresh=async()=>{const [a,b]=await Promise.all([api.get<Integration[]>(base),api.get<Tournament[]>(base+'/tournaments')]);setItems(a.data);setTournaments(b.data);};
- const loadRecords=async(id:string)=>{setRegistrations((await api.get<Registration[]>(base+'/'+id+'/registrations')).data);};
- useEffect(()=>{void refresh().catch(e=>setError(requestError(e)));},[]);
- const run=async(fn:()=>Promise<void>)=>{setBusy(true);setError('');setMessage('');try{await fn();}catch(e){setError(requestError(e));}finally{setBusy(false);}};
- const inspect=async(f:Integration)=>{const response=await api.post<Inspection>(base+'/inspect',{spreadsheet:f.spreadsheetId,tab:f.tab,filterColumns:f.filterColumns,privateColumns:[f.fields.fullName,f.fields.email,f.fields.externalId]},{timeout:60000});setInspection(response.data);};
- const select=async(f:Integration)=>{setForm(f);setInspection({tabs:[],columns:[],values:{}});setSummary(f.lastSummary||null);setRegistrations([]);await inspect(f);if(f._id)await loadRecords(f._id);};
- const patch=(p:Partial<Integration>)=>setForm(v=>({...v,...p}));
- const mapping=(i:number,p:Partial<Mapping>)=>setForm(v=>({...v,mappings:v.mappings.map((m,j)=>i===j?{...m,...p}:m)}));
+ const {id='new'}=useParams();
+ return <IntegrationEditor key={id} id={id}/>;
+}
+function IntegrationEditor({id}:{id:string}){
+ const navigate=useNavigate(),creating=id==='new';
+ const [tournaments,setTournaments]=useState<Tournament[]>([]),[form,setForm]=useState<Integration>(empty),[inspection,setInspection]=useState<Inspection>({tabs:[],columns:[],values:{}}),[registrations,setRegistrations]=useState<Registration[]>([]),[summary,setSummary]=useState<Record<string,number>|null>(null),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[loaded,setLoaded]=useState(creating),[dirty,setDirty]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
+ const requestInspection=async(f:Integration)=>(await api.post<Inspection>(base+'/inspect',{spreadsheet:f.spreadsheetId,tab:f.tab,filterColumns:f.filterColumns,privateColumns:[f.fields.fullName,f.fields.email,f.fields.externalId]},{timeout:60000})).data;
+ const inspect=async(f:Integration)=>setInspection(await requestInspection(f));
+ const loadRecords=async(recordId:string)=>{setRegistrations((await api.get<Registration[]>(base+'/'+recordId+'/registrations')).data);};
+ useEffect(()=>{
+   let active=true;
+   async function load(){
+     try{
+       if(!creating){
+         const {data:f}=await api.get<Integration>(base+'/'+id);
+         if(!active)return;
+         setForm(f);setSummary(f.lastSummary||null);setLoaded(true);
+         try{const {data}=await api.get<Registration[]>(base+'/'+id+'/registrations');if(active)setRegistrations(data);}catch(e){if(active)setError(requestError(e));}
+         if(f.spreadsheetId)try{const data=await requestInspection(f);if(active)setInspection(data);}catch(e){if(active)setError(requestError(e));}
+       }
+       const {data}=await api.get<Tournament[]>(base+'/tournaments');
+       if(active)setTournaments(data);
+     }catch(e){if(active)setError(requestError(e));}
+     finally{if(active)setLoading(false);}
+   }
+   void load();return()=>{active=false;};
+ },[creating,id]);
+ const run=async(fn:()=>Promise<void>)=>{if(busy)return;setBusy(true);setError('');setMessage('');try{await fn();}catch(e){setError(requestError(e));}finally{setBusy(false);}};
+ const patch=(p:Partial<Integration>)=>{setDirty(true);setMessage('');setForm(v=>({...v,...p}));};
+ const mapping=(i:number,p:Partial<Mapping>)=>{setDirty(true);setMessage('');setForm(v=>({...v,mappings:v.mappings.map((m,j)=>i===j?{...m,...p}:m)}));};
  const setRule=(i:number,column:string,values:string[])=>mapping(i,{rules:[...form.mappings[i].rules.filter(r=>r.column!==column),...(values.length?[{column,values}]:[])]});
- const save=async()=>{const response=form._id?await api.put<Integration>(base+'/'+form._id,form,{timeout:60000}):await api.post<Integration>(base,form,{timeout:60000});setForm(response.data);await refresh();await loadRecords(response.data._id!);setMessage('האינטגרציה נשמרה');};
- const sync=async(dryRun:boolean)=>{if(!form._id)return;const r=await api.post<Record<string,number>>(base+'/'+form._id+'/sync',{dryRun},{timeout:300000});setSummary(r.data);await refresh();await loadRecords(form._id);setMessage(dryRun?'בדיקה בלבד — לא נרשמו שחקנים':'הסנכרון הסתיים');};
+ const ready=hasCompleteConfig(form);
+ const save=async(close=false,forceDraft=false)=>{
+   const draft=forceDraft||!ready;
+   const payload={...form,draft,enabled:!draft&&form.enabled};
+   const response=form._id?await api.put<Integration>(base+'/'+form._id,payload,{timeout:60000}):await api.post<Integration>(base,payload,{timeout:60000});
+   setForm(response.data);setDirty(false);setMessage(draft?'הטיוטה נשמרה; הסנכרון מושבת':'האינטגרציה נשמרה');
+   if(close){navigate(listPath);return;}
+   if(creating)navigate(listPath+'/'+response.data._id,{replace:true});
+ };
+ const sync=async(dryRun:boolean)=>{if(!form._id||form.draft||dirty)return;const r=await api.post<Record<string,number>>(base+'/'+form._id+'/sync',{dryRun},{timeout:300000});setSummary(r.data);await loadRecords(form._id);setMessage(dryRun?'בדיקה בלבד — לא נרשמו שחקנים':'הסנכרון הסתיים');};
+ const saveActions=()=> <div className="flex flex-wrap gap-2">
+   <Button disabled={busy||!form.name.trim()} onClick={()=>void run(()=>save())}>{ready?'שמור':'שמור טיוטה'}</Button>
+   <Button variant="outline" disabled={busy||!form.name.trim()} onClick={()=>void run(()=>save(true))}>שמור וסגור</Button>
+   {ready&&<Button variant="outline" disabled={busy||!form.name.trim()} onClick={()=>void run(()=>save(false,true))}>שמור כטיוטה</Button>}
+ </div>;
  return <div className="space-y-4" dir="rtl">
- <h2 className="text-2xl font-bold">אינטגרציות רישום</h2>
+ <h2 className="text-2xl font-bold">{creating?'אינטגרציה חדשה':'עריכת אינטגרציה'}</h2>
  <p className="text-sm text-muted-foreground">מקור Google Sheets אחד, מיפויים למספר טורנירים. שליחת מיילים מושבתת; רישומים נשמרים להמשך.</p>
  {error&&<p role="alert" className="text-destructive">{error}</p>}{message&&<p role="status">{message}</p>}
- <div className="flex flex-wrap gap-2"><Button disabled={busy} variant="outline" onClick={()=>{setForm(empty());setInspection({tabs:[],columns:[],values:{}});setRegistrations([]);setSummary(null);}}>אינטגרציה חדשה</Button>{items.map(i=><Button key={i._id} variant={form._id===i._id?'default':'outline'} disabled={busy} onClick={()=>void run(()=>select(i))}>{i.name}</Button>)}</div>
+ {loading?<p role="status">טוען אינטגרציה...</p>:loaded&&<>
+ {saveActions()}
+ {!ready&&<p className="text-sm text-muted-foreground">ניתן לשמור טיוטה לאחר הזנת שם. עד להשלמת ההגדרות ושמירה רגילה לא יופעל סנכרון.</p>}
  <fieldset disabled={busy} className="space-y-4">
  <Card className="p-4 space-y-3">
  <label className="block">שם האינטגרציה<input className={inputClass} value={form.name} onChange={e=>patch({name:e.target.value})}/></label>
- <label className="block">כתובת או מזהה Google Sheets<input dir="ltr" className={inputClass} value={form.spreadsheetId} onChange={e=>patch({spreadsheetId:e.target.value,tab:'',fields:empty().fields,filterColumns:[],mappings:[]})}/></label>
+ <label className="block">כתובת או מזהה Google Sheets<input dir="ltr" className={inputClass} value={form.spreadsheetId} onChange={e=>{patch({spreadsheetId:e.target.value,tab:'',fields:empty().fields,filterColumns:[],mappings:[]});setInspection({tabs:[],columns:[],values:{}});}}/></label>
  <Button variant="outline" onClick={()=>void run(()=>inspect(form))}>בדוק חיבור וטען לשוניות</Button>
- <label className="block">לשונית מקור<select className={inputClass} value={form.tab} onChange={e=>{const next={...form,tab:e.target.value,fields:empty().fields,filterColumns:[],mappings:[]};setForm(next);void run(()=>inspect(next));}}><option value="">בחר לשונית</option>{[...new Set([...inspection.tabs,form.tab].filter(Boolean))].map(t=><option key={t}>{t}</option>)}</select></label>
+ <label className="block">לשונית מקור<select className={inputClass} value={form.tab} onChange={e=>{const next={...form,tab:e.target.value,fields:empty().fields,filterColumns:[],mappings:[]};setDirty(true);setForm(next);setInspection(v=>({...v,columns:[],values:{}}));void run(()=>inspect(next));}}><option value="">בחר לשונית</option>{[...new Set([...inspection.tabs,form.tab].filter(Boolean))].map(t=><option key={t}>{t}</option>)}</select></label>
  <h3 className="font-bold">מיפוי עמודות</h3>
- {([['fullName','שם מלא'],['city','עיר'],['externalId','מזהה רישום (מומלץ)'],['email','עמודת מייל לשימוש עתידי בלבד']] as const).map(([k,label])=><label key={k} className="block">{label}<select className={inputClass} value={form.fields[k]} onChange={e=>patch({fields:{...form.fields,[k]:e.target.value}})}><option value="">לא הוגדר</option>{inspection.columns.map(c=><option key={c}>{c}</option>)}</select></label>)}
+ {([['fullName','שם מלא'],['city','עיר'],['externalId','מזהה רישום (מומלץ)'],['email','עמודת מייל לשימוש עתידי בלבד']] as const).map(([k,label])=><label key={k} className="block">{label}<select className={inputClass} value={form.fields[k]} onChange={e=>patch({fields:{...form.fields,[k]:e.target.value}})}><option value="">לא הוגדר</option>{[...new Set([...inspection.columns,form.fields[k]].filter(Boolean))].map(c=><option key={c}>{c}</option>)}</select></label>)}
  <h3 className="font-bold">עמודות סינון</h3>
- <div className="grid gap-2 sm:grid-cols-2">{inspection.columns.filter(c=>!Object.values(form.fields).includes(c)&&!/mail|phone|טלפון|מייל|דוא.?ל|נייד/i.test(c)).map(c=><label key={c} className="flex gap-2 items-center"><input type="checkbox" checked={form.filterColumns.includes(c)} onChange={e=>patch({filterColumns:e.target.checked?[...form.filterColumns,c]:form.filterColumns.filter(x=>x!==c),mappings:form.mappings.map(m=>({...m,rules:m.rules.filter(r=>e.target.checked||r.column!==c)}))})}/>{c}</label>)}</div>
+ <div className="grid gap-2 sm:grid-cols-2">{[...new Set([...inspection.columns,...form.filterColumns])].filter(c=>!Object.values(form.fields).includes(c)&&!/mail|phone|טלפון|מייל|דוא.?ל|נייד/i.test(c)).map(c=><label key={c} className="flex gap-2 items-center"><input type="checkbox" checked={form.filterColumns.includes(c)} onChange={e=>patch({filterColumns:e.target.checked?[...form.filterColumns,c]:form.filterColumns.filter(x=>x!==c),mappings:form.mappings.map(m=>({...m,rules:m.rules.filter(r=>e.target.checked||r.column!==c)}))})}/>{c}</label>)}</div>
  <Button variant="outline" onClick={()=>void run(()=>inspect(form))}>טען ערכי סינון מהגיליון</Button>
  </Card>
  <Card className="p-4 space-y-3"><h3 className="font-bold">מיפויים לטורנירים</h3>
  {form.mappings.map((m,i)=><div key={i} className="border rounded-lg p-3 space-y-3">
- <label className="block">טורניר יעד<select className={inputClass} value={m.tournamentId} onChange={e=>mapping(i,{tournamentId:e.target.value})}><option value="">בחר טורניר</option>{tournaments.map(t=><option key={t._id} value={t._id}>{t.title} · {new Date(t.date).toLocaleDateString('he-IL')}</option>)}</select></label>
- {form.filterColumns.map(c=><label key={c} className="block">{c} (ללא בחירה = ללא סינון בשדה זה)<select multiple className={inputClass} value={m.rules.find(r=>r.column===c)?.values||[]} onChange={e=>setRule(i,c,Array.from(e.target.selectedOptions,o=>o.value))}>{[...new Set([...(inspection.values[c]||[]),...(m.rules.find(r=>r.column===c)?.values||[])])].map(v=><option key={v}>{v}</option>)}</select></label>)}
+ <label className="block">טורניר יעד<select className={inputClass} value={m.tournamentId||''} onChange={e=>mapping(i,{tournamentId:e.target.value})}><option value="">בחר טורניר</option>{tournaments.map(t=><option key={t._id} value={t._id}>{t.title} · {new Date(t.date).toLocaleDateString('he-IL')}</option>)}</select></label>
+ {form.filterColumns.map(c=>{
+ const selected=m.rules.find(r=>r.column===c)?.values||[];
+ const options=[...new Set([...(inspection.values[c]||[]),...selected])];
+ return <div key={c} className="space-y-1">
+ <label className="block">{c}<select multiple className={inputClass} value={selected.length?selected:['']} onChange={e=>{
+ const values=Array.from(e.target.selectedOptions,o=>o.value);
+ setRule(i,c,selected.length&&values.includes('')?[]:values.filter(Boolean));
+ }}><option value="">כל הערכים – ללא סינון</option>{options.map(v=><option key={v}>{v}</option>)}</select></label>
+ {selected.length>0&&<Button size="sm" variant="outline" onClick={()=>setRule(i,c,[])}>נקה בחירה</Button>}
+ </div>;
+ })}
  <Button variant="outline" onClick={()=>patch({mappings:form.mappings.filter((_,j)=>i!==j)})}>הסר מיפוי</Button>
  </div>)}
  <Button variant="outline" onClick={()=>patch({mappings:[...form.mappings,{tournamentId:'',rules:[]}]})}>הוסף מיפוי לטורניר</Button>
- <label className="flex items-center gap-2"><input type="checkbox" checked={form.enabled} onChange={e=>patch({enabled:e.target.checked})}/>סנכרון לילי אוטומטי (03:00 שעון ישראל)</label>
- <Button onClick={()=>void run(save)}>שמור אינטגרציה</Button></Card>
+ <label className="flex items-center gap-2"><input type="checkbox" checked={ready&&form.enabled} disabled={!ready} onChange={e=>patch({enabled:e.target.checked})}/>סנכרון לילי אוטומטי (03:00 שעון ישראל)</label>
+ </Card>
  {form._id&&<Card className="p-4 space-y-3"><h3 className="font-bold">סנכרון וסטטוס</h3>
- <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={()=>void run(()=>sync(true))}>בדיקה ללא שמירה</Button><Button onClick={()=>void run(()=>sync(false))}>סנכרן ללא מיילים</Button></div>
+ <div className="flex flex-wrap gap-2"><Button disabled={!!form.draft||dirty} variant="outline" onClick={()=>void run(()=>sync(true))}>בדיקה ללא שמירה</Button><Button disabled={!!form.draft||dirty} onClick={()=>void run(()=>sync(false))}>סנכרן ללא מיילים</Button></div>
  {summary&&<div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{Object.entries(summary).map(([k,v])=><div key={k} className="border rounded p-2">{labels[k]||k}<p className="text-xl font-bold">{v}</p></div>)}</div>}
+ {(form.draft||dirty)&&<p className="text-sm text-muted-foreground">יש להשלים ולשמור את ההגדרות לפני סנכרון.</p>}
  <p>רישומים ממתינים לכרטיס: {registrations.filter(r=>r.state==='registered'&&r.emailStatus!=='sent').length}</p>
  <h4 className="font-bold">רישומים הדורשים טיפול</h4>
- {registrations.filter(r=>r.state==='review').map(r=><div key={r._id} className="border rounded p-3 space-y-2"><p className="font-bold">{r.fullName} · {r.city}</p><p>{r.reason}</p>{r.candidates.map(c=><div key={c.id} className="flex items-center justify-between gap-2"><span>{c.name} · {c.city}</span><Button size="sm" variant="outline" onClick={()=>void run(async()=>{await api.post(base+'/'+form._id+'/resolve/'+r._id,{choice:c.id});await loadRecords(form._id!);})}>בחר שחקן</Button></div>)}<Button variant="outline" onClick={()=>void run(async()=>{await api.post(base+'/'+form._id+'/resolve/'+r._id,{choice:'new'});await loadRecords(form._id!);})}>צור שחקן חדש</Button></div>)}
+ {registrations.filter(r=>r.state==='review').map(r=><div key={r._id} className="border rounded p-3 space-y-2"><p className="font-bold">{r.fullName} · {r.city}</p><p>{r.reason}</p>{r.candidates.map(c=><div key={c.id} className="flex items-center justify-between gap-2"><span>{c.name} · {c.city}</span><Button disabled={!!form.draft||dirty} size="sm" variant="outline" onClick={()=>void run(async()=>{await api.post(base+'/'+form._id+'/resolve/'+r._id,{choice:c.id});await loadRecords(form._id!);})}>בחר שחקן</Button></div>)}<Button disabled={!!form.draft||dirty} variant="outline" onClick={()=>void run(async()=>{await api.post(base+'/'+form._id+'/resolve/'+r._id,{choice:'new'});await loadRecords(form._id!);})}>צור שחקן חדש</Button></div>)}
  </Card>}
- </fieldset>{busy&&<p role="status">מבצע פעולה…</p>}
+ </fieldset>{saveActions()}{busy&&<p role="status">מבצע פעולה…</p>}</>}
  </div>;
 }

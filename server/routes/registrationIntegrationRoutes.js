@@ -21,20 +21,35 @@ router.post('/inspect',safe(async(req,res)=>{
  res.json({tabs,columns:columns.filter(Boolean),values});
 }));
 async function config(body){
- const id=spreadsheetId(body.spreadsheetId);
+ const draft=body.draft===true;
  const name=String(body.name||'').trim(),tab=String(body.tab||'').trim();
- const {columns}=await readSheet(id,tab);
+ const input=String(body.spreadsheetId||'').trim();
+ const id=input?spreadsheetId(input):'';
+ if(!name)throw new Error('integration name required');
  const fields=Object.fromEntries(['fullName','city','externalId','email'].map(k=>[k,String(body.fields?.[k]||'')]));
- const filterColumns=[...new Set(body.filterColumns||[])];
- if(!name||!tab||!fields.fullName||!filterColumns.length||[...Object.values(fields).filter(Boolean),...filterColumns].some(c=>!columns.includes(c))||filterColumns.some(c=>c===fields.email||c===fields.fullName))throw new Error('invalid fields');
+ if(!Array.isArray(body.filterColumns)||!Array.isArray(body.mappings))throw new Error('invalid configuration');
+ const filterColumns=[...new Set(body.filterColumns)];
+ if(filterColumns.some(c=>typeof c!=='string'||!c||Object.values(fields).includes(c)||/mail|phone|email|טלפון|מייל|דוא.?ל|נייד/i.test(c)))throw new Error('invalid filter columns');
  const mappings=[];
- for(const m of body.mappings||[]){
-   if(!mongoose.isValidObjectId(m.tournamentId)||!await Tournament.exists({_id:m.tournamentId,type:{$in:[null,'quarterly']},status:'upcoming',engineVersion:{$ne:'swiss-v1'}}))throw new Error('invalid tournament');
-   const rules=(m.rules||[]).map(r=>({column:r.column,values:[...new Set(r.values||[])].filter(v=>typeof v==='string'&&v&&!v.includes('@'))}));
-   if(!rules.length||rules.some(r=>!filterColumns.includes(r.column)||!r.values.length))throw new Error('invalid mapping');
-   mappings.push({tournamentId:m.tournamentId,rules});
+ for(const m of body.mappings){
+   const target=m.tournamentId||null;
+   if(target&&!mongoose.isValidObjectId(target))throw new Error('invalid tournament');
+   if(!Array.isArray(m.rules))throw new Error('invalid rules');
+   const rules=[];
+   for(const r of m.rules){
+     if(!filterColumns.includes(r.column)||!Array.isArray(r.values)||r.values.some(v=>typeof v!=='string'||!v||v.includes('@')))throw new Error('invalid rule');
+     const values=[...new Set(r.values)];
+     if(values.length)rules.push({column:r.column,values});
+   }
+   if(!draft&&(!target||!rules.length||!await Tournament.exists({_id:target,type:{$in:[null,'quarterly']},status:'upcoming',engineVersion:{$ne:'swiss-v1'}})))throw new Error('invalid mapping');
+   mappings.push({tournamentId:target,rules});
  }
- return {name,spreadsheetId:id,tab,fields,filterColumns,mappings,enabled:body.enabled===true};
+ if(!draft){
+   if(!id||!tab||!fields.fullName||!filterColumns.length||!mappings.length)throw new Error('integration incomplete');
+   const {columns}=await readSheet(id,tab);
+   if([...Object.values(fields).filter(Boolean),...filterColumns].some(c=>!columns.includes(c)))throw new Error('invalid fields');
+ }
+ return {name,spreadsheetId:id,tab,fields,filterColumns,mappings,draft,enabled:!draft&&body.enabled===true};
 }
 router.post('/',safe(async(req,res)=>res.status(201).json(await RegistrationIntegration.create(await config(req.body)))));
 router.put('/:id',safe(async(req,res)=>{
@@ -42,9 +57,15 @@ router.put('/:id',safe(async(req,res)=>{
  if(await ExternalRegistration.exists({integrationId:current._id})&&(current.spreadsheetId!==next.spreadsheetId||current.tab!==next.tab||['fullName','city','externalId'].some(k=>(current.fields[k]||'')!==next.fields[k])))throw new Error('cannot replace imported source identity');
  Object.assign(current,next);res.json(await current.save());
 }));
+router.get('/:id',safe(async(req,res)=>res.json(await get(req.params.id))));
 router.get('/:id/registrations',safe(async(req,res)=>res.json(await ExternalRegistration.find({integrationId:req.params.id}).select('fullName city tournamentId playerId state reason candidates emailStatus').sort({createdAt:-1}).limit(2000))));
-router.post('/:id/sync',safe(async(req,res)=>res.json(await syncRegistrationIntegration(await get(req.params.id),req.body.dryRun===true))));
+router.post('/:id/sync',safe(async(req,res)=>{
+ const integration=await get(req.params.id);
+ if(integration.draft)return res.status(409).json({message:'יש להשלים ולשמור את האינטגרציה לפני סנכרון'});
+ res.json(await syncRegistrationIntegration(integration,req.body.dryRun===true));
+}));
 router.post('/:id/resolve/:registrationId',safe(async(req,res)=>{
+ if((await get(req.params.id)).draft)return res.status(409).json({message:'יש להשלים ולשמור את האינטגרציה לפני טיפול ברישומים'});
  if(!await ExternalRegistration.exists({_id:req.params.registrationId,integrationId:req.params.id}))throw new Error('invalid registration');
  await resolveRegistration(req.params.registrationId,req.body.choice);res.json({ok:true});
 }));

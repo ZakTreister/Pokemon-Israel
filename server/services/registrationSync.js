@@ -62,6 +62,7 @@ async function processRecord(record, choice, approved=false){
   });
 }
 export async function syncRegistrationIntegration(integration, dryRun=false){
+  if(integration.draft)throw new Error('יש להשלים את הגדרות האינטגרציה לפני סנכרון');
   return withLock(async()=>{
     const {columns,rows}=await readSheet(integration.spreadsheetId,integration.tab);
     const fields=integration.fields;
@@ -118,7 +119,7 @@ export function startRegistrationScheduler(){
     if(hour!=='03'||day===previous)return;
     previous=day;
     try{
-      for(const integration of await RegistrationIntegration.find({enabled:true})){
+      for(const integration of await RegistrationIntegration.find({enabled:true,draft:{$ne:true}})){
         if(integration.lastRunAt&&new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit'}).format(integration.lastRunAt)===day)continue;
         try{await syncRegistrationIntegration(integration);}catch{console.warn('Registration integration sync failed');}
       }

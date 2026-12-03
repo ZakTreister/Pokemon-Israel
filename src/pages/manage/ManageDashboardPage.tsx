@@ -1,3 +1,4 @@
+import ManageRegistrationIntegrationsList from './ManageRegistrationIntegrationsList';
 import ManageRegistrationIntegrations from './ManageRegistrationIntegrations';
 import TeacherTeams from './TeacherTeams';
 import InterTeamManagePage from './InterTeamManagePage';
@@ -190,7 +191,7 @@ export default function ManageDashboardPage() {
                       ? location.pathname.split('/').filter(Boolean).length > 3
                         ? `/${teamParent}`
                         : '/manage/teams'
-                      : location.pathname.startsWith('/manage/events/') ? '/manage/events' : location.pathname.startsWith('/manage/content-pages/') ? '/manage/content-pages' : location.pathname.startsWith('/manage/texts/') ? '/manage/texts' : '/manage/tournaments'
+                      : location.pathname.startsWith('/manage/events/') ? '/manage/events' : location.pathname.startsWith('/manage/content-pages/') ? '/manage/content-pages' : location.pathname.startsWith('/manage/texts/') ? '/manage/texts' : location.pathname.startsWith('/manage/integrations/') ? '/manage/integrations' : '/manage/tournaments'
                   }
                 >
                   → חזרה ל
@@ -198,7 +199,7 @@ export default function ManageDashboardPage() {
                     ? location.pathname.split('/').filter(Boolean).length > 3
                       ? 'נבחרת'
                       : 'נבחרות All-Stars'
-                    : location.pathname.startsWith('/manage/events/') ? 'אירועים' : location.pathname.startsWith('/manage/content-pages/') ? 'עמודי תוכן' : location.pathname.startsWith('/manage/texts/') ? 'ניהול טקסטים' : 'טורנירים'}
+                    : location.pathname.startsWith('/manage/events/') ? 'אירועים' : location.pathname.startsWith('/manage/content-pages/') ? 'עמודי תוכן' : location.pathname.startsWith('/manage/texts/') ? 'ניהול טקסטים' : location.pathname.startsWith('/manage/integrations/') ? 'אינטגרציות' : 'טורנירים'}
                 </Link>
               </Button>
             )}
@@ -232,7 +233,8 @@ export default function ManageDashboardPage() {
                 }
               />
               <Route path="tournaments" element={<ManageTournaments />} />
-              {admin && <Route path="integrations" element={<ManageRegistrationIntegrations />} />}
+              {admin && <Route path="integrations" element={<ManageRegistrationIntegrationsList />} />}
+              {admin && <Route path="integrations/:id" element={<ManageRegistrationIntegrations />} />}
               {admin && <Route path="events" element={<ManageEvents />} />}
               {admin && <Route path="gallery" element={<ManageGallery />} />}
               {admin && <Route path="content-pages" element={<ManageContentPages />} />}

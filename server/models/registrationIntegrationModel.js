@@ -1,10 +1,10 @@
 import mongoose from 'mongoose';
 const ruleSchema=new mongoose.Schema({column:{type:String,required:true},values:{type:[String],required:true}},{_id:false});
-const mappingSchema=new mongoose.Schema({tournamentId:{type:mongoose.Schema.Types.ObjectId,ref:'Tournament',required:true},rules:{type:[ruleSchema],default:[]}},{_id:false});
+const mappingSchema=new mongoose.Schema({tournamentId:{type:mongoose.Schema.Types.ObjectId,ref:'Tournament',default:null},rules:{type:[ruleSchema],default:[]}},{_id:false});
 const integrationSchema=new mongoose.Schema({
- name:{type:String,required:true,trim:true},spreadsheetId:{type:String,required:true},tab:{type:String,required:true},
- fields:{fullName:{type:String,required:true},city:String,externalId:String,email:String},
- filterColumns:[String],mappings:[mappingSchema],enabled:{type:Boolean,default:false},
+ name:{type:String,required:true,trim:true},spreadsheetId:{type:String,default:''},tab:{type:String,default:''},
+ fields:{fullName:{type:String,default:''},city:String,externalId:String,email:String},
+ filterColumns:[String],mappings:[mappingSchema],enabled:{type:Boolean,default:false},draft:{type:Boolean,default:false},
  lastRunAt:Date,lastSummary:{type:mongoose.Schema.Types.Mixed,default:null},
 },{timestamps:true});
 const registrationSchema=new mongoose.Schema({
