@@ -17,7 +17,7 @@ export function registrationKey(row, fields, tournamentId='') {
 export function matchingMappings(row,mappings){
   return mappings.filter(m=>m.rules.length&&m.rules.every(r=>r.values.includes(row[r.column])));
 }
-async function withLock(action){
+export async function withRegistrationLock(action){
   const collection=mongoose.connection.collection('registration_sync_locks');
   const token=randomUUID();
   try { await collection.insertOne({_id:'global',token,createdAt:new Date()}); }
@@ -62,8 +62,10 @@ async function processRecord(record, choice, approved=false){
   });
 }
 export async function syncRegistrationIntegration(integration, dryRun=false){
-  if(integration.draft)throw new Error('יש להשלים את הגדרות האינטגרציה לפני סנכרון');
-  return withLock(async()=>{
+  if(integration.draft||integration.deletedAt)throw new Error('יש להשלים את הגדרות האינטגרציה לפני סנכרון');
+  return withRegistrationLock(async()=>{
+    integration=await RegistrationIntegration.findById(integration._id);
+    if(!integration||integration.draft||integration.deletedAt)throw new Error('האינטגרציה אינה פעילה');
     const {columns,rows}=await readSheet(integration.spreadsheetId,integration.tab);
     const fields=integration.fields;
     for(const col of [fields.fullName,fields.city,fields.externalId,fields.email,...integration.filterColumns].filter(Boolean))
@@ -103,7 +105,7 @@ export async function syncRegistrationIntegration(integration, dryRun=false){
   });
 }
 export async function resolveRegistration(id,choice){
-  return withLock(async()=>{
+  return withRegistrationLock(async()=>{
     const record=await ExternalRegistration.findById(id);
     if(!record||record.state!=='review') throw new Error('רישום אינו ממתין לבדיקה');
     if(choice!=='new'&&!record.candidates.some(c=>c.id===choice)) throw new Error('יש לבחור מועמד מוצג');
@@ -119,7 +121,7 @@ export function startRegistrationScheduler(){
     if(hour!=='03'||day===previous)return;
     previous=day;
     try{
-      for(const integration of await RegistrationIntegration.find({enabled:true,draft:{$ne:true}})){
+      for(const integration of await RegistrationIntegration.find({enabled:true,draft:{$ne:true},deletedAt:null})){
         if(integration.lastRunAt&&new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit'}).format(integration.lastRunAt)===day)continue;
         try{await syncRegistrationIntegration(integration);}catch{console.warn('Registration integration sync failed');}
       }
