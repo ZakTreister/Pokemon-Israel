@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DEFAULT_SYNC_TIME,validSyncTime,israelScheduleClock,scheduledSyncDue} from '../services/registrationSchedule.js';
+import {DEFAULT_SYNC_TIME,validSyncTime,israelScheduleClock,scheduledSyncDue,applySyncTimeChange} from '../services/registrationSchedule.js';
 import {RegistrationIntegration} from '../models/registrationIntegrationModel.js';
 
 test('daily sync accepts only zero-padded 24-hour minute values',()=>{
@@ -41,4 +41,34 @@ test('integration model defaults legacy schedules to 03:00 and validates edits',
  assert.equal(integration.syncTime,'03:00');
  integration.syncTime='17:45';await integration.validate();
  integration.syncTime='25:00';await assert.rejects(()=>integration.validate(),/syncTime/);
+});
+
+test('changing the saved time re-arms the same local day, preserving the last successful run',()=>{
+ const last=new Date('2026-12-03T01:00:00Z');
+ const settings={enabled:true,syncTime:'03:00',lastScheduledDay:'2026-12-03',lastScheduledAttemptAt:last,lastScheduledRunAt:last};
+ assert.equal(applySyncTimeChange(settings,'03:00'),false);
+ assert.equal(scheduledSyncDue(settings,new Date('2026-12-03T17:00:00Z')),false);
+ assert.equal(applySyncTimeChange(settings,'19:00'),true);
+ assert.equal(settings.lastScheduledRunAt,last);
+ assert.equal(settings.lastScheduledAttemptAt,undefined);
+ assert.equal(scheduledSyncDue(settings,new Date('2026-12-03T16:59:00Z')),false);
+ assert.equal(scheduledSyncDue(settings,new Date('2026-12-03T17:00:00Z')),true);
+ settings.lastScheduledDay='2026-12-03';
+ assert.equal(applySyncTimeChange(settings,'19:00'),false);
+ assert.equal(scheduledSyncDue(settings,new Date('2026-12-03T17:01:00Z')),false);
+ assert.equal(applySyncTimeChange(settings,'18:00'),true);
+ assert.equal(scheduledSyncDue(settings,new Date('2026-12-03T17:01:00Z')),true);
+});
+test('missing legacy time defaults to 03:00 without re-arming, and invalid edits do not clear state',()=>{
+ const settings={lastScheduledDay:'2026-12-03'};
+ for(const time of [undefined,'03:00','24:00'])assert.equal(applySyncTimeChange(settings,time),false);
+ assert.equal(settings.lastScheduledDay,'2026-12-03');
+});
+test('mongoose persists the cleared scheduling markers as unset fields',()=>{
+ const integration=RegistrationIntegration.hydrate({_id:'507f1f77bcf86cd799439011',name:'Example',syncTime:'03:00',lastScheduledDay:'2026-12-03',lastScheduledAttemptAt:new Date('2026-12-03T01:00:00Z')});
+ assert.equal(applySyncTimeChange(integration,'19:00'),true);
+ const changes=integration.getChanges();
+ assert.equal(changes.$set.syncTime,'19:00');
+ assert.equal(changes.$unset.lastScheduledDay,1);
+ assert.equal(changes.$unset.lastScheduledAttemptAt,1);
 });

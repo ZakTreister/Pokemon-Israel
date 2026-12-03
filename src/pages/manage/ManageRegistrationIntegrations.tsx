@@ -5,6 +5,7 @@ import {requestError} from '../../utils/requestError';
 import Button from '../../components/ui/Button';
 import {Card} from '../../components/ui/Card';
 import {useConfirm} from '../../components/ui/ConfirmProvider';
+import GoogleSharingAccount from '../../features/registration/components/GoogleSharingAccount';
 import RegistrationEmailTemplateFields,{type EmailTemplate} from '../../features/registration/components/RegistrationEmailTemplateFields';
 
 type Fields={fullName:string;city:string;externalId:string;email:string};
@@ -64,9 +65,9 @@ function IntegrationEditor({id}:{id:string}){
  const mapping=(i:number,p:Partial<Mapping>)=>{setDirty(true);setMessage('');setForm(v=>({...v,mappings:v.mappings.map((m,j)=>i===j?{...m,...p}:m)}));};
  const setRule=(i:number,column:string,values:string[])=>mapping(i,{rules:[...form.mappings[i].rules.filter(r=>r.column!==column),...(values.length?[{column,values}]:[])]});
  const ready=hasCompleteConfig(form);
- const save=async(close=false,forceDraft=false)=>{
+ const save=async(close=false)=>{
    if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(form.syncTime??'03:00'))throw new Error('יש לבחור שעת סנכרון תקינה');
-   const draft=forceDraft||!ready;
+   const draft=!ready;
    const payload={...form,draft,enabled:!draft&&form.enabled};
    const response=form._id?await api.put<Integration>(base+'/'+form._id,payload,{timeout:60000}):await api.post<Integration>(base,payload,{timeout:60000});
    setForm(response.data);setDirty(false);setMessage(draft?'הטיוטה נשמרה; הסנכרון מושבת':'האינטגרציה נשמרה');
@@ -108,17 +109,18 @@ function IntegrationEditor({id}:{id:string}){
  const override=!!(form.emailSubject||form.emailHtml);
  const emailTemplate=override?{subject:form.emailSubject||'',html:form.emailHtml||''}:defaultTemplate;
  const saveActions=()=> <div className="flex flex-wrap gap-2">
-   <Button disabled={busy||emailBusy||!form.name.trim()} onClick={()=>void run(()=>save())}>{ready?'שמור':'שמור טיוטה'}</Button>
+   <Button disabled={busy||emailBusy||!form.name.trim()} onClick={()=>void run(()=>save())}>שמור</Button>
    <Button variant="outline" disabled={busy||emailBusy||!form.name.trim()} onClick={()=>void run(()=>save(true))}>שמור וסגור</Button>
-   {ready&&<Button variant="outline" disabled={busy||emailBusy||!form.name.trim()} onClick={()=>void run(()=>save(false,true))}>שמור כטיוטה</Button>}
  </div>;
  return <div className="space-y-4" dir="rtl">
  <h2 className="text-2xl font-bold">{creating?'אינטגרציה חדשה':'עריכת אינטגרציה'}</h2>
+ <GoogleSharingAccount/>
  <p className="text-sm text-muted-foreground">מקור Google Sheets אחד, מיפויים למספר טורנירים. ניהול הרשמה, שליחת כרטיסים וסימון הגעה.</p>
  {error&&<p role="alert" className="text-destructive">{error}</p>}{message&&<p role="status">{message}</p>}
  {loading?<p role="status">טוען אינטגרציה...</p>:loaded&&<>
  {saveActions()}
- {!ready&&<p className="text-sm text-muted-foreground">ניתן לשמור טיוטה לאחר הזנת שם. עד להשלמת ההגדרות ושמירה רגילה לא יופעל סנכרון.</p>}
+ {ready&&form.draft&&<p className="text-sm text-muted-foreground">האינטגרציה תצא ממצב טיוטה לאחר השמירה. סנכרון אוטומטי יופעל רק אם האפשרות מסומנת.</p>}
+ {!ready&&<p className="text-sm text-muted-foreground">ההגדרות אינן מלאות. לאחר הזנת שם, השמירה תיצור טיוטה באופן אוטומטי. לאחר השלמת ההגדרות ושמירה, ניתן יהיה לסנכרן.</p>}
  <fieldset disabled={busy} className="space-y-4">
  <Card className="p-4 space-y-3">
  <label className="block">שם האינטגרציה<input className={inputClass} value={form.name} onChange={e=>patch({name:e.target.value})}/></label>
@@ -150,7 +152,7 @@ function IntegrationEditor({id}:{id:string}){
  <Button variant="outline" onClick={()=>patch({mappings:[...form.mappings,{tournamentId:'',rules:[]}]})}>הוסף מיפוי לטורניר</Button>
  <label className="flex items-center gap-2"><input type="checkbox" checked={ready&&form.enabled} disabled={!ready} onChange={e=>patch({enabled:e.target.checked})}/>סנכרון יומי אוטומטי</label>
  <label className="block space-y-1"><span className="font-medium">שעת הסנכרון היומית (שעון ישראל)</span><input aria-label="שעת הסנכרון היומית" type="time" step={60} required dir="ltr" value={form.syncTime??'03:00'} onChange={e=>patch({syncTime:e.target.value})} className="block border rounded-md p-2 bg-background"/></label>
- <p className="text-sm text-muted-foreground">השעה נשמרת לכל אינטגרציה בנפרד, לפי שעון ישראל כולל שעון קיץ. הסנכרון מתבצע פעם ביום כשהאפשרות פעילה.</p>
+ <p className="text-sm text-muted-foreground">השעה נשמרת לכל אינטגרציה בנפרד, לפי שעון ישראל כולל שעון קיץ. שינוי שעה ושמירה מאפשרים סנכרון נוסף היום; אם השעה החדשה כבר חלפה, הסנכרון יתבצע בבדיקה הקרובה. שמירה ללא שינוי שעה אינה מפעילה סנכרון נוסף.</p>
  </Card>
  <Card className="p-4 space-y-3">
  <h3 className="font-bold">הגדרות מייל וכרטיס כניסה</h3>

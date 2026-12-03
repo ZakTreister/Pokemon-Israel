@@ -1,11 +1,11 @@
 import express from 'express';
-import {validSyncTime} from '../services/registrationSchedule.js';
+import {validSyncTime,applySyncTimeChange} from '../services/registrationSchedule.js';
 import asyncHandler from 'express-async-handler';
 import mongoose from 'mongoose';
 import {protect,admin} from '../middleware/authMiddleware.js';
 import Tournament from '../models/tournamentModel.js';
-import {RegistrationIntegration,ExternalRegistration,RegistrationEmailTemplate} from '../models/registrationIntegrationModel.js';
-import {readSheet,spreadsheetId} from '../services/googleRegistrationSheets.js';
+import {RegistrationIntegration,ExternalRegistration,RegistrationEmailTemplate,RegistrationSharingSettings} from '../models/registrationIntegrationModel.js';
+import {readSheet,spreadsheetId,validSharingEmail,sharingAccountInfo} from '../services/googleRegistrationSheets.js';
 import {syncRegistrationIntegration,resolveRegistration,withRegistrationLock} from '../services/registrationSync.js';
 import {getDefaultTemplate,validateTemplate,renderTicket,testValues,newTicket,sendRegistrationTickets,ticketSendQuery} from '../services/registrationEmail.js';
 import {sendEmail,validAddress,emailErrorDescription} from '../services/emailService.js';
@@ -15,6 +15,17 @@ const safe=fn=>asyncHandler(async(req,res)=>{try{await fn(req,res);}catch(error)
 const get=async id=>{const row=await RegistrationIntegration.findOne({_id:id,deletedAt:null});if(!row)throw new Error('integration not found');return row;};
 router.get('/',safe(async(_req,res)=>res.json(await RegistrationIntegration.find({deletedAt:null}).sort({createdAt:-1}))));
 router.get('/tournaments',safe(async(_req,res)=>res.json(await Tournament.find({type:{$in:[null,'quarterly']},status:'upcoming',engineVersion:{$ne:'swiss-v1'},phase:{$nin:['running','completed']}}).select('title date').lean())));
+const sharingSettingsId='google-sheets';
+router.get('/google-account',safe(async(_req,res)=>{
+ const settings=await RegistrationSharingSettings.findById(sharingSettingsId).lean();
+ res.json(sharingAccountInfo(settings?.email));
+}));
+router.put('/google-account',safe(async(req,res)=>{
+ const email=typeof req.body.email==='string'?req.body.email.trim():null;
+ if(email===null||(email!==''&&!validSharingEmail(email)))return res.status(400).json({message:'יש להזין כתובת חשבון שירות תקינה של Google (gserviceaccount.com)'});
+ await RegistrationSharingSettings.updateOne({_id:sharingSettingsId},{$set:{email}},{upsert:true,runValidators:true});
+ res.json(sharingAccountInfo(email));
+}));
 router.get('/email-template',safe(async(_req,res)=>res.json(await getDefaultTemplate())));
 router.put('/email-template',safe(async(req,res)=>{
  const template=validateTemplate(req.body.subject,req.body.html);
@@ -89,6 +100,8 @@ router.put('/:id',safe(async(req,res)=>{
  await withRegistrationLock(async()=>{
  const current=await get(req.params.id);
  if(await ExternalRegistration.exists({integrationId:current._id})&&(current.spreadsheetId!==next.spreadsheetId||current.tab!==next.tab||['fullName','city','externalId'].some(k=>(current.fields[k]||'')!==next.fields[k])))throw new Error('cannot replace imported source identity');
+ // Re-arm under the same lock used by the scheduler; ordinary saves do not reset it.
+ applySyncTimeChange(current,next.syncTime);
  Object.assign(current,next);res.json(await current.save());
  });
 }));

@@ -16,3 +16,13 @@ export function scheduledSyncDue(integration,now=new Date()){
  if(attempt&&israelScheduleClock(new Date(attempt)).day===day&&+now-+new Date(attempt)<300000)return false;
  return true;
 }
+
+// Only an actual persisted change of the clock time re-arms the daily schedule.
+// Keep the last successful run timestamp for display and audit.
+export function applySyncTimeChange(integration,nextTime){
+ if(!validSyncTime(nextTime)||nextTime===(integration.syncTime??DEFAULT_SYNC_TIME))return false;
+ integration.syncTime=nextTime;
+ integration.lastScheduledDay=undefined;
+ integration.lastScheduledAttemptAt=undefined;
+ return true;
+}
