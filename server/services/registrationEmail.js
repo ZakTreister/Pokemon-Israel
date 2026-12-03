@@ -86,6 +86,7 @@ export function indexTicketSource(rows,integration){
 }
 export function ticketRecipient(record,integration,index,columns=null){
  const fields=integration.fields;
+ const sourceTournamentId=record.sourceTournamentId||record.tournamentId;
  const error=(code,message)=>({error:message+' ['+code+']'});
  if(!fields.email)return error('EMAIL_COLUMN_UNSET','לא הוגדרה עמודת מייל באינטגרציה');
  if(columns&&!columns.includes(fields.email))return error('EMAIL_COLUMN_MISSING','עמודת המייל שהוגדרה אינה קיימת בגיליון');
@@ -94,8 +95,8 @@ export function ticketRecipient(record,integration,index,columns=null){
  if(matches.length>1)return error('SOURCE_DUPLICATE','נמצאו מספר שורות עם אותו מזהה רישום בגיליון');
  if(!matches.length){
    const identityKey=registrationKey({[fields.fullName]:record.fullName,...(fields.city?{[fields.city]:record.city}: {})},{...fields,externalId:''},'');
-   const candidates=(index.identity.get(identityKey)||[]).filter(e=>registrationKey(e.row,fields,record.tournamentId)===record.sourceKey);
-   const targeted=candidates.filter(e=>e.maps.some(m=>String(m.tournamentId)===String(record.tournamentId)));
+   const candidates=(index.identity.get(identityKey)||[]).filter(e=>registrationKey(e.row,fields,sourceTournamentId)===record.sourceKey);
+   const targeted=candidates.filter(e=>e.maps.some(m=>String(m.tournamentId)===String(sourceTournamentId)));
    // A child may register in separate tournaments when no external ID is configured.
    matches=targeted.length?targeted:candidates;
    if(matches.length>1)return error('SOURCE_DUPLICATE','נמצאו מספר שורות המתאימות לרישום; לא ניתן לבחור נמען בבטחה');
@@ -104,7 +105,7 @@ export function ticketRecipient(record,integration,index,columns=null){
  const {row,maps}=matches[0];
  if(maps.length>1)return error('SOURCE_MAPPING_AMBIGUOUS','שורת הרישום מתאימה למספר מיפויי טורנירים');
  if(!maps.length)return error('SOURCE_UNMAPPED','שורת הרישום אינה מתאימה עוד למיפוי באינטגרציה');
- if(String(maps[0].tournamentId)!==String(record.tournamentId))return error('SOURCE_TOURNAMENT_CHANGED','שורת הרישום ממופה לטורניר אחר');
+ if(String(maps[0].tournamentId)!==String(sourceTournamentId))return error('SOURCE_TOURNAMENT_CHANGED','שורת הרישום ממופה לטורניר אחר');
  if(normalizeName(row[fields.fullName])!==normalizeName(record.fullName))return error('SOURCE_NAME_CHANGED','שם השחקן בגיליון שונה מהשם שנקלט במקור');
  if(normalizeName(row[fields.city])!==normalizeName(record.city))return error('SOURCE_CITY_CHANGED','עיר השחקן בגיליון שונה מהעיר שנקלטה במקור');
  const address=String(row[fields.email]||'').trim();
