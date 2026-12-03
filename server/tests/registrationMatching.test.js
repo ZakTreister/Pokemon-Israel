@@ -22,3 +22,25 @@ test('no automatic choice with conflicting city or duplicate candidates',()=>{
 test('unrelated names are not matched',()=>{
  assert.deepEqual(matchRegistration({fullName:'דוד כהן',city:'בנימינה'},[player('משה','ישראלי')]).candidates,[]);
 });
+
+test('unique exact active player without city is linked and marked for city completion',()=>{
+ const result=matchRegistration({fullName:'דוד כהן',city:'רחובות'},[player('דוד','כהן',''),player('דויד','כהן','רחובות','2')]);
+ assert.equal(result.playerId,'1');assert.equal(result.fillCity,true);
+});
+test('different existing city, duplicate exact names, inactive player or empty source city require review',()=>{
+ const source={fullName:'דוד כהן',city:'רחובות'};
+ for(const players of [
+   [player('דוד','כהן','חיפה')],
+   [player('דוד','כהן',''),player('דוד','כהן','רחובות','2')],
+   [player('דוד','כהן',''),{...player('דוד','כהן','חיפה','2'),isActive:false}],
+   [{...player('דוד','כהן',''),isActive:false}],
+ ]){
+   const result=matchRegistration(source,players);
+   assert.equal(result.playerId,null);assert.equal(result.fillCity,false);
+ }
+ assert.equal(matchRegistration({...source,city:''},[player('דוד','כהן','')]).playerId,null);
+});
+test('exact name with same city wins over fuzzy candidates without changing city',()=>{
+ const result=matchRegistration({fullName:'דוד כהן',city:'רחובות'},[player('דוד','כהן','רחובות'),player('דויד','כהן','רחובות','2')]);
+ assert.equal(result.playerId,'1');assert.equal(result.fillCity,false);
+});
