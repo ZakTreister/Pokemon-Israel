@@ -6,7 +6,7 @@ import Tournament from '../models/tournamentModel.js';
 import {RegistrationIntegration,ExternalRegistration,RegistrationEmailTemplate} from '../models/registrationIntegrationModel.js';
 import {readSheet,spreadsheetId} from '../services/googleRegistrationSheets.js';
 import {syncRegistrationIntegration,resolveRegistration,withRegistrationLock} from '../services/registrationSync.js';
-import {getDefaultTemplate,validateTemplate,renderTicket,testValues,newTicket,sendRegistrationTickets} from '../services/registrationEmail.js';
+import {getDefaultTemplate,validateTemplate,renderTicket,testValues,newTicket,sendRegistrationTickets,ticketSendQuery} from '../services/registrationEmail.js';
 import {sendEmail,validAddress,emailErrorDescription} from '../services/emailService.js';
 const router=express.Router();
 router.use(protect,admin,(_req,res,next)=>{res.set('Cache-Control','no-store');next();});
@@ -100,6 +100,18 @@ router.delete('/:id',safe(async(req,res)=>{
 }));
 router.get('/:id',safe(async(req,res)=>res.json(await get(req.params.id))));
 router.get('/:id/registrations',safe(async(req,res)=>{await get(req.params.id);res.json(await ExternalRegistration.find({integrationId:req.params.id}).select('fullName city tournamentId playerId state reason candidates emailStatus emailSentAt emailError').sort({createdAt:-1}).limit(2000));}));
+router.get('/:id/ticket-counts',safe(async(req,res)=>{
+ const integration=await get(req.params.id);
+ const active={integrationId:integration._id,state:'registered'};
+ const [pending,sent,failed,uncertain,retryable]=await Promise.all([
+   ExternalRegistration.countDocuments({...active,emailStatus:'pending'}),
+   ExternalRegistration.countDocuments({...active,emailStatus:'sent'}),
+   ExternalRegistration.countDocuments({...active,emailStatus:'failed'}),
+   ExternalRegistration.countDocuments({...active,emailStatus:{$in:['sending','uncertain']}}),
+   ExternalRegistration.countDocuments(ticketSendQuery(integration._id,{mode:'failed'})),
+ ]);
+ res.json({pending,sent,failed,uncertain,retryable});
+}));
 router.post('/:id/sync',safe(async(req,res)=>{
  const integration=await get(req.params.id);
  if(integration.draft)return res.status(409).json({message:'יש להשלים ולשמור את האינטגרציה לפני סנכרון'});
@@ -108,7 +120,9 @@ router.post('/:id/sync',safe(async(req,res)=>{
 router.post('/:id/send-tickets',safe(async(req,res)=>{
  if(req.body.confirm!==true)return res.status(400).json({message:'נדרש אישור שליחה'});
  await get(req.params.id);
- res.json(await sendRegistrationTickets(req.params.id,{mode:'pending'}));
+ const mode=req.body.mode??'pending';
+ if(!['pending','failed'].includes(mode))return res.status(400).json({message:'סוג שליחה אינו תקין'});
+ res.json(await sendRegistrationTickets(req.params.id,{mode}));
 }));
 router.post('/:id/send-ticket/:registrationId',safe(async(req,res)=>{
  await get(req.params.id);
