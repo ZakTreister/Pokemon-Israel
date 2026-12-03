@@ -3,15 +3,34 @@ import asyncHandler from 'express-async-handler';
 import mongoose from 'mongoose';
 import {protect,admin} from '../middleware/authMiddleware.js';
 import Tournament from '../models/tournamentModel.js';
-import {RegistrationIntegration,ExternalRegistration} from '../models/registrationIntegrationModel.js';
+import {RegistrationIntegration,ExternalRegistration,RegistrationEmailTemplate} from '../models/registrationIntegrationModel.js';
 import {readSheet,spreadsheetId} from '../services/googleRegistrationSheets.js';
 import {syncRegistrationIntegration,resolveRegistration,withRegistrationLock} from '../services/registrationSync.js';
+import {getDefaultTemplate,validateTemplate,renderTicket,testValues,newTicket,sendRegistrationTickets} from '../services/registrationEmail.js';
+import {sendEmail,validAddress} from '../services/emailService.js';
 const router=express.Router();
 router.use(protect,admin,(_req,res,next)=>{res.set('Cache-Control','no-store');next();});
 const safe=fn=>asyncHandler(async(req,res)=>{try{await fn(req,res);}catch{res.status(400).json({message:'הפעולה נכשלה. בדקו את החיבור, הגדרות המיפוי וסטטוס הטורניר.'});}});
 const get=async id=>{const row=await RegistrationIntegration.findOne({_id:id,deletedAt:null});if(!row)throw new Error('integration not found');return row;};
 router.get('/',safe(async(_req,res)=>res.json(await RegistrationIntegration.find({deletedAt:null}).sort({createdAt:-1}))));
 router.get('/tournaments',safe(async(_req,res)=>res.json(await Tournament.find({type:{$in:[null,'quarterly']},status:'upcoming',engineVersion:{$ne:'swiss-v1'},phase:{$nin:['running','completed']}}).select('title date').lean())));
+router.get('/email-template',safe(async(_req,res)=>res.json(await getDefaultTemplate())));
+router.put('/email-template',safe(async(req,res)=>{
+ const template=validateTemplate(req.body.subject,req.body.html);
+ await RegistrationEmailTemplate.updateOne({key:'registration'},{$set:template},{upsert:true});
+ res.json(template);
+}));
+router.post('/email-preview',safe(async(req,res)=>{
+ const template=req.body.subject&&req.body.html?validateTemplate(req.body.subject,req.body.html):await getDefaultTemplate();
+ const {subject,html}=renderTicket(template,testValues,newTicket(),{preview:true});
+ res.json({subject,html});
+}));
+router.post('/email-test',safe(async(req,res)=>{
+ if(!validAddress(req.body.to))return res.status(400).json({message:'כתובת בדיקה אינה תקינה'});
+ const template=req.body.subject&&req.body.html?validateTemplate(req.body.subject,req.body.html):await getDefaultTemplate();
+ const id=await sendEmail({to:req.body.to,...renderTicket(template,testValues,newTicket())});
+ res.json({ok:true,messageId:id});
+}));
 router.post('/inspect',safe(async(req,res)=>{
  const {tabs,columns,rows}=await readSheet(spreadsheetId(req.body.spreadsheet),String(req.body.tab||''));
  // Only return distinct values for explicitly chosen filter fields, never whole rows.
@@ -49,7 +68,10 @@ async function config(body){
    const {columns}=await readSheet(id,tab);
    if([...Object.values(fields).filter(Boolean),...filterColumns].some(c=>!columns.includes(c)))throw new Error('invalid fields');
  }
- return {name,spreadsheetId:id,tab,fields,filterColumns,mappings,draft,enabled:!draft&&body.enabled===true};
+ const emailSubject=String(body.emailSubject||''),emailHtml=String(body.emailHtml||'');
+ const override=emailSubject||emailHtml?validateTemplate(emailSubject,emailHtml):{subject:'',html:''};
+ if(!draft&&body.emailEnabled===true&&!fields.email)throw new Error('email column required');
+ return {name,spreadsheetId:id,tab,fields,filterColumns,mappings,draft,enabled:!draft&&body.enabled===true,emailEnabled:!draft&&body.emailEnabled===true,emailSubject:override.subject,emailHtml:override.html};
 }
 router.post('/',safe(async(req,res)=>res.status(201).json(await RegistrationIntegration.create(await config(req.body)))));
 router.put('/:id',safe(async(req,res)=>{
@@ -66,11 +88,21 @@ router.delete('/:id',safe(async(req,res)=>{
  res.json({ok:true});
 }));
 router.get('/:id',safe(async(req,res)=>res.json(await get(req.params.id))));
-router.get('/:id/registrations',safe(async(req,res)=>res.json(await ExternalRegistration.find({integrationId:req.params.id}).select('fullName city tournamentId playerId state reason candidates emailStatus').sort({createdAt:-1}).limit(2000))));
+router.get('/:id/registrations',safe(async(req,res)=>res.json(await ExternalRegistration.find({integrationId:req.params.id}).select('fullName city tournamentId playerId state reason candidates emailStatus emailSentAt emailError').sort({createdAt:-1}).limit(2000))));
 router.post('/:id/sync',safe(async(req,res)=>{
  const integration=await get(req.params.id);
  if(integration.draft)return res.status(409).json({message:'יש להשלים ולשמור את האינטגרציה לפני סנכרון'});
- res.json(await syncRegistrationIntegration(integration,req.body.dryRun===true));
+ res.json(await syncRegistrationIntegration(integration,req.body.dryRun===true,req.body.sendNewEmails===true));
+}));
+router.post('/:id/send-tickets',safe(async(req,res)=>{
+ await get(req.params.id);
+ res.json(await sendRegistrationTickets(req.params.id,{mode:'pending'}));
+}));
+router.post('/:id/send-ticket/:registrationId',safe(async(req,res)=>{
+ await get(req.params.id);
+ if(!mongoose.isValidObjectId(req.params.registrationId)||!await ExternalRegistration.exists({_id:req.params.registrationId,integrationId:req.params.id,state:'registered'}))return res.status(404).json({message:'רישום לא נמצא'});
+ if(req.body.confirm!==true)return res.status(400).json({message:'נדרש אישור שליחה'});
+ res.json(await sendRegistrationTickets(req.params.id,{ids:[req.params.registrationId],mode:'resend'}));
 }));
 router.post('/:id/resolve/:registrationId',safe(async(req,res)=>{
  if((await get(req.params.id)).draft)return res.status(409).json({message:'יש להשלים ולשמור את האינטגרציה לפני טיפול ברישומים'});
