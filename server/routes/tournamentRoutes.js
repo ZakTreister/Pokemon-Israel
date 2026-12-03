@@ -1,7 +1,7 @@
 import express from 'express';
 import { startClubTournament } from '../controllers/clubTournamentRoundsController.js';
 import { getRoundTimer, updateRoundTimer } from '../controllers/roundTimerController.js';
-import { getClubParticipants, addClubParticipant, removeClubParticipant, restoreClubParticipant, setClubCheckIn, checkInTicket } from '../controllers/clubParticipantsController.js';
+import { getClubParticipants, addClubParticipant, removeClubParticipant, restoreClubParticipant, setClubCheckIn, checkInTicket, transferTicket } from '../controllers/clubParticipantsController.js';
 import {
   getInternalTournament, changeInternalParticipants, pairRound,
   cancelLatestRound, editRoundPairings, enterMatchResult, closeInternalTournament,
@@ -50,6 +50,8 @@ router.get('/summary', getTournamentSummary);
 router.get('/live', getLiveClubTournaments);
 const clubRoundScope = (req, res, next) => { req.clubSwiss = true; next(); };
 const staff = [protect, authorize('admin', 'judge')];
+router.post('/check-in/scan', ...staff, checkInTicket);
+router.post('/check-in/transfer', ...staff, transferTicket);
 router.get('/:id/club-participants', ...staff, getClubParticipants);
 router.post('/:id/club-participants', ...staff, addClubParticipant);
 router.delete('/:id/club-participants/:source/:registrationId', ...staff, removeClubParticipant);
