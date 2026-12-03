@@ -23,6 +23,13 @@ Exact normalized name + same nonempty city + unique active candidate can auto-li
 ## Attendance
 Import automatically enables check-in for that club tournament. Staff can mark arrival manually using the existing participant manager. The first-round start endpoint includes only checked-in registrants when this flag is set. Existing non-integrated club and historical/team tournament behavior is unchanged.
 
+## Manual participant removal and restoration
+- Staff removal from the club roster removes the active participant and records a separate audit row (source, identity, name/city snapshot, removal time and staff actor). Matching imported registrations become removed, without modifying email delivery or ticket tokens.
+- The tournament participant manager shows a collapsed removed list only when needed. Staff may restore before the first round while registration is open. Restoration restores the original registration source, clears arrival, preserves ticket and email state, and records actor/time. No email is sent by restoration.
+- An unchanged removed external registration is counted separately in synchronization. A new source registration matching the removed player or exact normalized name/city is sent to review; the automatic and manual import paths cannot enroll the removed player until staff restore them. Existing legacy QR and self-registration paths cannot silently restore the same known identity.
+- Roster and audit/ledger updates are transactional; removal and restoration use the same synchronization lock as import/email. A busy lock requires retry. Existing removals made before this change have no audit history and are not backfilled automatically.
+- Removed participants are excluded from the active roster, attendance and email actions. A previously issued QR becomes valid again after restoration subject to the normal tournament and attendance rules.
+
 ## Ticket delivery
 - Backend-only AWS_SES_REGION (eu-west-1), AWS_SES_FROM_EMAIL and existing AWS credentials; AWS_REGION for S3 is unchanged. SES v2 SendEmail with an inline PNG attachment, no external QR service. The sender must be verified and IAM authorized.
 - Automatic email is off by default. When enabled, nightly sync (or explicit sync-and-send) sends only newly enrolled records, not pre-existing pending registrations. Send pending tickets explicitly in batches of up to 50; failed/uncertain records can be retried individually with confirmation. The sheet is reread at send time, requiring a unique matching source key, same tournament and normalized identity. No address is stored. SES acceptance is not inbox delivery. Interrupted sends are uncertain and are never auto-retried.
