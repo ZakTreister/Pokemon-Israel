@@ -57,9 +57,15 @@ router.put('/:id',safe(async(req,res)=>{
  if(await ExternalRegistration.exists({integrationId:current._id})&&(current.spreadsheetId!==next.spreadsheetId||current.tab!==next.tab||['fullName','city','externalId'].some(k=>(current.fields[k]||'')!==next.fields[k])))throw new Error('cannot replace imported source identity');
  Object.assign(current,next);res.json(await current.save());
 }));
+router.get('/:id',safe(async(req,res)=>res.json(await get(req.params.id))));
 router.get('/:id/registrations',safe(async(req,res)=>res.json(await ExternalRegistration.find({integrationId:req.params.id}).select('fullName city tournamentId playerId state reason candidates emailStatus').sort({createdAt:-1}).limit(2000))));
-router.post('/:id/sync',safe(async(req,res)=>res.json(await syncRegistrationIntegration(await get(req.params.id),req.body.dryRun===true))));
+router.post('/:id/sync',safe(async(req,res)=>{
+ const integration=await get(req.params.id);
+ if(integration.draft)return res.status(409).json({message:'יש להשלים ולשמור את האינטגרציה לפני סנכרון'});
+ res.json(await syncRegistrationIntegration(integration,req.body.dryRun===true));
+}));
 router.post('/:id/resolve/:registrationId',safe(async(req,res)=>{
+ if((await get(req.params.id)).draft)return res.status(409).json({message:'יש להשלים ולשמור את האינטגרציה לפני טיפול ברישומים'});
  if(!await ExternalRegistration.exists({_id:req.params.registrationId,integrationId:req.params.id}))throw new Error('invalid registration');
  await resolveRegistration(req.params.registrationId,req.body.choice);res.json({ok:true});
 }));
