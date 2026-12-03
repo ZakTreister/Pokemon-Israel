@@ -7,7 +7,7 @@ type DetectorConstructor=new(options:{formats:string[]})=>Detector;
 const detector=()=> (window as unknown as {BarcodeDetector?:DetectorConstructor}).BarcodeDetector;
 export default function TicketScanner({onClose,onScan}:{onClose:()=>void;onScan:(token:string)=>void}){
  const video=useRef<HTMLVideoElement|null>(null);
- const [code,setCode]=useState(''),[camera,setCamera]=useState(false),[notice,setNotice]=useState('');
+ const [code,setCode]=useState(''),[camera,setCamera]=useState(()=>!!detector()&&!!navigator.mediaDevices?.getUserMedia),[notice,setNotice]=useState('');
  const callback=useRef(onScan);
  useEffect(()=>{callback.current=onScan;},[onScan]);
  useEffect(()=>{
