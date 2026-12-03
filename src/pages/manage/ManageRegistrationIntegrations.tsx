@@ -13,12 +13,14 @@ type Mapping={tournamentId:string|null;rules:Rule[]};
 export type Integration={_id?:string;name:string;spreadsheetId:string;tab:string;fields:Fields;filterColumns:string[];mappings:Mapping[];enabled:boolean;emailEnabled?:boolean;emailSubject?:string;emailHtml?:string;draft?:boolean;lastRunAt?:string;lastSummary?:Record<string,number>};
 type Inspection={tabs:string[];columns:string[];values:Record<string,string[]>};
 type Tournament={_id:string;title:string;date:string};
+type TicketCursor={through:string;after:string};
+type TicketResult={sent:number;failed:number;uncertain:number;skipped:number;remaining:number;nextCursor?:TicketCursor|null};
 type TicketCounts={pending:number;sent:number;failed:number;uncertain:number;retryable:number};
 type Registration={_id:string;fullName:string;city:string;state:string;reason:string;emailStatus:string;emailSentAt?:string;emailError?:string;candidates:{id:string;name:string;city:string}[]};
 const base='/api/registration-integrations';
 const empty=():Integration=>({name:'',spreadsheetId:'',tab:'',fields:{fullName:'',city:'',externalId:'',email:''},filterColumns:[],mappings:[],enabled:false,emailEnabled:false,emailSubject:'',emailHtml:'',draft:true});
 const inputClass='w-full border rounded-md p-2 bg-background';
-const labels:Record<string,string>={read:'שורות שנקראו',registered:'רישומים חדשים',existing:'כבר רשומים',review:'דורשים בדיקה',unmapped:'ללא מיפוי',failed:'נכשלו',removed:'הוסרו ידנית',emailsSent:'מיילים שנשלחו',emailsFailed:'מיילים שלא נשלחו',emailsPending:'מיילים ממתינים'};
+const labels:Record<string,string>={read:'שורות שנקראו',registered:'רישומים חדשים',existing:'כבר רשומים',review:'דורשים בדיקה',unmapped:'ללא מיפוי',failed:'נכשלו',removed:'הוסרו ידנית',emailsSent:'מיילים שנשלחו',emailsFailed:'מיילים שלא נשלחו',emailsPending:'מיילים ממתינים',citiesFilled:'ערים שהושלמו'};
 const listPath='/manage/integrations';
 const hasCompleteConfig=(f:Integration)=>!!(f.name.trim()&&f.spreadsheetId.trim()&&f.tab&&f.fields.fullName&&f.filterColumns.length&&f.mappings.length&&f.mappings.every(m=>m.tournamentId&&m.rules.some(r=>r.values.length)));
 export default function ManageRegistrationIntegrations(){
@@ -31,6 +33,7 @@ function IntegrationEditor({id}:{id:string}){
  const [defaultTemplate,setDefaultTemplate]=useState<EmailTemplate|null>(null),[emailBusy,setEmailBusy]=useState(false);
  const [tournaments,setTournaments]=useState<Tournament[]>([]),[form,setForm]=useState<Integration>(empty),[inspection,setInspection]=useState<Inspection>({tabs:[],columns:[],values:{}}),[registrations,setRegistrations]=useState<Registration[]>([]),[summary,setSummary]=useState<Record<string,number>|null>(null),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[loaded,setLoaded]=useState(creating),[dirty,setDirty]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
  const [ticketCounts,setTicketCounts]=useState<TicketCounts|null>(null);
+ const [ticketProgress,setTicketProgress]=useState<{processed:number;total:number}|null>(null);
  const requestInspection=async(f:Integration)=>(await api.post<Inspection>(base+'/inspect',{spreadsheet:f.spreadsheetId,tab:f.tab,filterColumns:f.filterColumns,privateColumns:[f.fields.fullName,f.fields.email,f.fields.externalId]},{timeout:60000})).data;
  const inspect=async(f:Integration)=>setInspection(await requestInspection(f));
  const loadRecords=async(recordId:string)=>{
@@ -69,15 +72,35 @@ function IntegrationEditor({id}:{id:string}){
    if(close){navigate(listPath);return;}
    if(creating)navigate(listPath+'/'+response.data._id,{replace:true});
  };
- const sync=async(dryRun:boolean,sendNewEmails=false)=>{if(!form._id||form.draft||dirty)return;const r=await api.post<Record<string,number>>(base+'/'+form._id+'/sync',{dryRun,sendNewEmails},{timeout:300000});setSummary(r.data);await loadRecords(form._id);setMessage(dryRun?'בדיקה בלבד — לא נרשמו שחקנים':'הסנכרון הסתיים');};
+ const sync=async(dryRun:boolean,sendNewEmails=false)=>{if(!form._id||form.draft||dirty)return;const r=await api.post<Record<string,number>>(base+'/'+form._id+'/sync',{dryRun,sendNewEmails},{timeout:sendNewEmails?900000:300000});setSummary(r.data);await loadRecords(form._id);setMessage(dryRun?'בדיקה בלבד — לא נרשמו שחקנים':'הסנכרון הסתיים');};
  const sendTickets=async(record?:Registration,mode:'pending'|'failed'='pending')=>{
    if(!form._id||form.draft||dirty||!form.fields.email)return;
-   const message=record?'לשלוח כרטיס עבור '+record.fullName+'? אם כבר נשלח כרטיס או שתוצאת השליחה אינה ודאית, עלול להישלח מייל נוסף.':mode==='failed'?'לנסות שוב לשלוח עד 50 כרטיסים שנכשלו בוודאות? כרטיסים שנשלחו או שתוצאתם אינה ודאית לא ייכללו.':'לשלוח עד 50 כרטיסים לנרשמים שממתינים? הכתובות ייקראו מהגיליון בעת השליחה.';
+   const message=record?'לשלוח כרטיס עבור '+record.fullName+'? אם כבר נשלח כרטיס או שתוצאת השליחה אינה ודאית, עלול להישלח מייל נוסף.':mode==='failed'?'לנסות שוב לשלוח את כל הכרטיסים שנכשלו בוודאות? כרטיסים שנשלחו או שתוצאתם אינה ודאית לא ייכללו.':'לשלוח כרטיסים לכל הנרשמים שממתינים? הכתובות ייקראו מהגיליון בעת השליחה.';
    if(!await showConfirm({title:record?'שליחת כרטיס כניסה':mode==='failed'?'שליחה חוזרת של כרטיסים שנכשלו':'שליחת כרטיסים לנרשמים',message,confirmText:'שלח'}))return;
    await run(async()=>{
      const url=base+'/'+form._id+(record?'/send-ticket/'+record._id:'/send-tickets');
-     const {data}=await api.post<{sent:number;failed:number;uncertain:number;skipped:number;remaining:number}>(url,{confirm:true,mode},{timeout:900000});
-     await loadRecords(form._id!);setMessage('נשלחו: '+data.sent+' · ניסיונות שנכשלו: '+data.failed+' · לא ודאי: '+data.uncertain+' · דולגו: '+data.skipped+' · נוספים שלא עובדו בקבוצה זו: '+data.remaining);
+     let cursor:TicketCursor|null=null;
+     const totals={sent:0,failed:0,uncertain:0,skipped:0};
+     let processed=0;
+     const total=record?1:(mode==='failed'?ticketCounts?.retryable:ticketCounts?.pending)??0;
+     setTicketProgress({processed,total});
+     try{
+       do{
+         const response=await api.post<TicketResult>(url,{confirm:true,mode,bulk:!record,cursor},{timeout:900000});
+         const data:TicketResult=response.data;
+         for(const key of ['sent','failed','uncertain','skipped'] as const)totals[key]+=data[key];
+         processed=totals.sent+totals.failed+totals.uncertain+totals.skipped;
+         setTicketProgress({processed,total:Math.max(total,processed+data.remaining)});
+         cursor=record?null:data.nextCursor??null;
+       }while(cursor);
+       setMessage('נשלחו: '+totals.sent+' · ניסיונות שנכשלו: '+totals.failed+' · לא ודאי: '+totals.uncertain+' · דולגו: '+totals.skipped);
+     }catch(e){
+       setMessage('עד עצירת השליחה: נשלחו '+totals.sent+' · נכשלו '+totals.failed+' · לא ודאי '+totals.uncertain+' · דולגו '+totals.skipped);
+       throw e;
+     }finally{
+       setTicketProgress(null);
+       await loadRecords(form._id!);
+     }
    });
  };
  const mailActionsDisabled=!!form.draft||dirty||emailBusy||busy||!form.fields.email;
@@ -134,7 +157,7 @@ function IntegrationEditor({id}:{id:string}){
  {emailTemplate&&<RegistrationEmailTemplateFields template={emailTemplate} readOnly={!override} onChange={template=>patch({emailSubject:template.subject,emailHtml:template.html})} onBusyChange={setEmailBusy}/>}
  </Card>
  {form._id&&<Card className="p-4 space-y-3"><h3 className="font-bold">סנכרון וסטטוס</h3>
- <div className="flex flex-wrap gap-2"><Button disabled={!!form.draft||dirty} variant="outline" onClick={()=>void run(()=>sync(true))}>בדיקה ללא שמירה</Button><Button disabled={!!form.draft||dirty} onClick={()=>void run(()=>sync(false))}>סנכרן ללא מיילים</Button>{form.emailEnabled&&<Button disabled={!!form.draft||dirty||emailBusy} onClick={()=>void run(()=>sync(false,true))}>סנכרן ושלח לחדשים</Button>}</div>
+ <div className="flex flex-wrap gap-2"><Button disabled={!!form.draft||dirty} variant="outline" onClick={()=>void run(()=>sync(true))}>בדיקה ללא שמירה</Button><Button disabled={!!form.draft||dirty} onClick={()=>void run(()=>sync(false))}>סנכרן ללא מיילים</Button><Button disabled={!!form.draft||dirty||emailBusy||busy||!form.fields.email} onClick={()=>void run(()=>sync(false,true))}>סנכרן ושלח לחדשים</Button></div>
  {summary&&<div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{Object.entries(summary).map(([k,v])=><div key={k} className="border rounded p-2">{labels[k]||k}<p className="text-xl font-bold">{v}</p></div>)}</div>}
  {(form.draft||dirty)&&<p className="text-sm text-muted-foreground">יש להשלים ולשמור את ההגדרות לפני סנכרון.</p>}
  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -144,7 +167,8 @@ function IntegrationEditor({id}:{id:string}){
  <Button disabled={mailActionsDisabled||!ticketCounts?.pending} onClick={()=>void sendTickets()}>שלח כרטיסים לנרשמים ממתינים ({ticketCounts?.pending??0})</Button>
  <Button variant="outline" disabled={mailActionsDisabled||!ticketCounts?.retryable} onClick={()=>void sendTickets(undefined,'failed')}>שלח שוב כרטיסים שנכשלו ({ticketCounts?.retryable??0})</Button>
  </div>
- <p className="text-xs text-muted-foreground">שליחה חוזרת מרוכזת אינה כוללת מיילים שכבר התקבלו ב-SES או שתוצאתם אינה ודאית. כל פעולה מטפלת בעד 50 כרטיסים.</p>
+ <p className="text-xs text-muted-foreground">שליחה חוזרת מרוכזת אינה כוללת מיילים שכבר התקבלו ב-SES או שתוצאתם אינה ודאית. השליחה מתבצעת בקבוצות של עד 50, ברצף, ללא לחיצה נוספת.</p>
+ {ticketProgress&&<div role="status" className="space-y-1"><p>כרטיסים שטופלו: {ticketProgress.processed} מתוך {ticketProgress.total}</p><progress className="w-full" value={ticketProgress.processed} max={Math.max(1,ticketProgress.total)}/></div>}
  <h4 className="font-bold">סטטוס כרטיסים</h4>
  <div className="overflow-x-auto max-h-96 overflow-y-auto"><table className="w-full text-sm"><thead><tr className="border-b"><th className="p-2 text-start">שם</th><th className="p-2 text-start">סטטוס</th><th className="p-2 text-start">פעולות</th></tr></thead><tbody>{registrations.filter(r=>r.state==='registered'||r.state==='removed').map(r=><tr key={r._id} className="border-b"><td className="p-2 text-foreground">{r.fullName}</td><td className="p-2">{r.state==='removed'?'הוסר ידנית':({pending:'ממתין',sent:'התקבל ב-SES',failed:'נכשל',sending:'בשליחה / לא ודאי',uncertain:'לא ודאי'} as Record<string,string>)[r.emailStatus]||r.emailStatus}{r.emailSentAt&&<div className="text-xs">{new Date(r.emailSentAt).toLocaleString('he-IL')}</div>}{r.emailError&&<div className="text-xs text-destructive">{r.emailError}</div>}</td><td className="p-2">{r.state==='removed'?<span className="text-xs text-muted-foreground">שחזור בניהול הטורניר</span>:<Button size="sm" variant="outline" disabled={!!form.draft||dirty||emailBusy||!form.fields.email} onClick={()=>void sendTickets(r)}>{r.emailStatus==='pending'?'שלח':'שלח שוב'}</Button>}</td></tr>)}</tbody></table></div>
  <h4 className="font-bold">רישומים הדורשים טיפול</h4>
