@@ -106,7 +106,7 @@ function IntegrationEditor({id}:{id:string}){
  };
  const mailActionsDisabled=!!form.draft||dirty||emailBusy||busy||!form.fields.email;
  const override=!!(form.emailSubject||form.emailHtml);
- const emailTemplate=override?{subject:form.emailSubject||'',html:form.emailHtml||'',senderName:form.emailSenderName||''}:defaultTemplate?{...defaultTemplate,senderName:form.emailSenderName||defaultTemplate.senderName}:null;
+ const emailTemplate=override?{subject:form.emailSubject||'',html:form.emailHtml||'',senderName:form.emailSenderName||''}:defaultTemplate?{...defaultTemplate,senderName:form.emailSenderName||''}:null;
  const saveActions=()=> <div className="flex flex-wrap gap-2">
    <Button disabled={busy||emailBusy||!form.name.trim()} onClick={()=>void run(()=>save())}>שמור</Button>
    <Button variant="outline" disabled={busy||emailBusy||!form.name.trim()} onClick={()=>void run(()=>save(true))}>שמור וסגור</Button>
@@ -156,8 +156,8 @@ function IntegrationEditor({id}:{id:string}){
  <h3 className="font-bold">הגדרות מייל וכרטיס כניסה</h3>
  <label className="flex gap-2 items-center"><input type="checkbox" checked={!!form.emailEnabled} disabled={!ready||!form.fields.email} onChange={e=>patch({emailEnabled:e.target.checked})}/>שליחה אוטומטית לנרשמים חדשים בסנכרון היומי</label>
  <p className="text-sm text-muted-foreground">הפעלת האפשרות לא תשלח כרטיסים לנרשמים קיימים. לשם כך השתמש בשליחה המרוכזת.</p>
- <label className="flex gap-2 items-center"><input type="checkbox" checked={override} disabled={!defaultTemplate} onChange={e=>patch(e.target.checked?{emailSubject:defaultTemplate?.subject||'',emailHtml:defaultTemplate?.html||''}:{emailSubject:'',emailHtml:'',emailSenderName:''})}/>השתמש בתבנית מותאמת לאינטגרציה</label>
- {emailTemplate&&<RegistrationEmailTemplateFields template={emailTemplate} readOnly={!override} inheritedSenderName={defaultTemplate?.senderName||'CardSchool'} onChange={template=>patch({emailSubject:template.subject,emailHtml:template.html,emailSenderName:template.senderName||''})} onBusyChange={setEmailBusy}/>}
+ <label className="flex gap-2 items-center"><input type="checkbox" checked={override} disabled={!defaultTemplate} onChange={e=>patch(e.target.checked?{emailSubject:defaultTemplate?.subject||'',emailHtml:defaultTemplate?.html||''}:{emailSubject:'',emailHtml:''})}/>השתמש בתבנית מותאמת לאינטגרציה</label>
+ {emailTemplate&&<RegistrationEmailTemplateFields template={emailTemplate} readOnly={!override} inheritedSenderName={defaultTemplate?.senderName||'CardSchool'} onChange={template=>patch(override?{emailSubject:template.subject,emailHtml:template.html,emailSenderName:template.senderName||''}:{emailSenderName:template.senderName||''})} onBusyChange={setEmailBusy}/>}
  </Card>
  {form._id&&<Card className="p-4 space-y-3"><h3 className="font-bold">סנכרון וסטטוס</h3>
  <div className="flex flex-wrap gap-2"><Button disabled={!!form.draft||dirty} variant="outline" onClick={()=>void run(()=>sync(true))}>בדיקה ללא שמירה</Button><Button disabled={!!form.draft||dirty} onClick={()=>void run(()=>sync(false))}>סנכרן ללא מיילים</Button><Button disabled={!!form.draft||dirty||emailBusy||busy||!form.fields.email} onClick={()=>void run(()=>sync(false,true))}>סנכרן ושלח לחדשים</Button></div>
