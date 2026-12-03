@@ -84,7 +84,7 @@ export async function sendTicketsLocked(integration,{ids=null,mode='pending',row
  }
  const query={integrationId:integration._id,state:'registered'};
  if(ids)query._id={$in:ids};
- if(mode==='pending')query.emailStatus={$in:['pending','failed']};
+ if(mode==='pending')query.emailStatus='pending';
  else if(mode==='auto')query.emailStatus='pending';
  const records=await ExternalRegistration.find(query).select('+ticketToken +ticketHash').sort({createdAt:1}).limit(50);
  const stats={sent:0,failed:0,uncertain:0,skipped:0,remaining:Math.max(0,await ExternalRegistration.countDocuments(query)-records.length)};
@@ -94,15 +94,15 @@ export async function sendTicketsLocked(integration,{ids=null,mode='pending',row
    const row=sourceRow?.row;
    const address=row?.[integration.fields.email]?.trim();
    if(!row||String(sourceRow.tournamentId)!==String(record.tournamentId)||normalizeName(row[integration.fields.fullName])!==normalizeName(record.fullName)||normalizeName(row[integration.fields.city])!==normalizeName(record.city)||!validAddress(address)){
-     await ExternalRegistration.updateOne({_id:record._id},{$set:{emailError:'כתובת חסרה או התאמת שורת המקור אינה חד-משמעית'}});
+     await ExternalRegistration.updateOne({_id:record._id},{$set:{emailStatus:record.emailStatus==='sent'?'sent':'failed',emailError:'כתובת חסרה או התאמת שורת המקור אינה חד-משמעית'}});
      stats.skipped++;continue;
    }
    const tournament=await eligibleTournament(record);
-   if(!tournament){stats.skipped++;continue;}
+   if(!tournament){await ExternalRegistration.updateOne({_id:record._id},{$set:{emailStatus:record.emailStatus==='sent'?'sent':'failed',emailError:'המשתתף אינו רשום לטורניר פתוח'}});stats.skipped++;continue;}
    const token=record.ticketToken||newTicket();
    let rendered;
    try{rendered=renderTicket(template,await tournamentValues(record,tournament),token);}
-   catch{stats.failed++;continue;}
+   catch{await ExternalRegistration.updateOne({_id:record._id},{$set:{emailStatus:record.emailStatus==='sent'?'sent':'failed',emailError:'יצירת כרטיס נכשלה'}});stats.failed++;continue;}
    await ExternalRegistration.updateOne({_id:record._id},{$set:{ticketToken:token,ticketHash:ticketHash(token),emailStatus:'sending',emailError:''}});
    let messageId;
    try{messageId=await sendEmail({to:address,...rendered});}
