@@ -5,7 +5,6 @@ import {requestError} from '../../utils/requestError';
 import Button from '../../components/ui/Button';
 import {Card} from '../../components/ui/Card';
 import {useConfirm} from '../../components/ui/ConfirmProvider';
-import GoogleSharingAccount from '../../features/registration/components/GoogleSharingAccount';
 import RegistrationEmailTemplateFields,{type EmailTemplate} from '../../features/registration/components/RegistrationEmailTemplateFields';
 
 type Fields={fullName:string;city:string;externalId:string;email:string};
@@ -114,7 +113,6 @@ function IntegrationEditor({id}:{id:string}){
  </div>;
  return <div className="space-y-4" dir="rtl">
  <h2 className="text-2xl font-bold">{creating?'אינטגרציה חדשה':'עריכת אינטגרציה'}</h2>
- <GoogleSharingAccount/>
  <p className="text-sm text-muted-foreground">מקור Google Sheets אחד, מיפויים למספר טורנירים. ניהול הרשמה, שליחת כרטיסים וסימון הגעה.</p>
  {error&&<p role="alert" className="text-destructive">{error}</p>}{message&&<p role="status">{message}</p>}
  {loading?<p role="status">טוען אינטגרציה...</p>:loaded&&<>
