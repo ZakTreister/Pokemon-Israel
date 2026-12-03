@@ -24,6 +24,11 @@ export default function ManageRegistrationIntegrations(){
  const inspect=async(f:Integration)=>{const response=await api.post<Inspection>(base+'/inspect',{spreadsheet:f.spreadsheetId,tab:f.tab,filterColumns:f.filterColumns,privateColumns:[f.fields.fullName,f.fields.email,f.fields.externalId]},{timeout:60000});setInspection(response.data);};
  const select=async(f:Integration)=>{setForm(f);setInspection({tabs:[],columns:[],values:{}});setSummary(f.lastSummary||null);setRegistrations([]);await inspect(f);if(f._id)await loadRecords(f._id);};
  const patch=(p:Partial<Integration>)=>setForm(v=>({...v,...p}));
+ const changeFilterColumn=(column:string,checked:boolean)=>{
+   const next={...form,filterColumns:checked?[...form.filterColumns,column]:form.filterColumns.filter(x=>x!==column),mappings:form.mappings.map(m=>({...m,rules:m.rules.filter(r=>checked||r.column!==column)}))};
+   setForm(next);
+   if(checked) void run(()=>inspect(next));
+ };
  const mapping=(i:number,p:Partial<Mapping>)=>setForm(v=>({...v,mappings:v.mappings.map((m,j)=>i===j?{...m,...p}:m)}));
  const setRule=(i:number,column:string,values:string[])=>mapping(i,{rules:[...form.mappings[i].rules.filter(r=>r.column!==column),...(values.length?[{column,values}]:[])]});
  const save=async()=>{const response=form._id?await api.put<Integration>(base+'/'+form._id,form,{timeout:60000}):await api.post<Integration>(base,form,{timeout:60000});setForm(response.data);await refresh();await loadRecords(response.data._id!);setMessage('האינטגרציה נשמרה');};
@@ -36,19 +41,28 @@ export default function ManageRegistrationIntegrations(){
  <fieldset disabled={busy} className="space-y-4">
  <Card className="p-4 space-y-3">
  <label className="block">שם האינטגרציה<input className={inputClass} value={form.name} onChange={e=>patch({name:e.target.value})}/></label>
- <label className="block">כתובת או מזהה Google Sheets<input dir="ltr" className={inputClass} value={form.spreadsheetId} onChange={e=>patch({spreadsheetId:e.target.value,tab:'',fields:empty().fields,filterColumns:[],mappings:[]})}/></label>
+ <label className="block">כתובת או מזהה Google Sheets<input dir="ltr" className={inputClass} value={form.spreadsheetId} onChange={e=>{patch({spreadsheetId:e.target.value,tab:'',fields:empty().fields,filterColumns:[],mappings:[]});setInspection({tabs:[],columns:[],values:{}});}}/></label>
  <Button variant="outline" onClick={()=>void run(()=>inspect(form))}>בדוק חיבור וטען לשוניות</Button>
- <label className="block">לשונית מקור<select className={inputClass} value={form.tab} onChange={e=>{const next={...form,tab:e.target.value,fields:empty().fields,filterColumns:[],mappings:[]};setForm(next);void run(()=>inspect(next));}}><option value="">בחר לשונית</option>{[...new Set([...inspection.tabs,form.tab].filter(Boolean))].map(t=><option key={t}>{t}</option>)}</select></label>
+ <label className="block">לשונית מקור<select className={inputClass} value={form.tab} onChange={e=>{const next={...form,tab:e.target.value,fields:empty().fields,filterColumns:[],mappings:[]};setForm(next);setInspection(v=>({...v,columns:[],values:{}}));void run(()=>inspect(next));}}><option value="">בחר לשונית</option>{[...new Set([...inspection.tabs,form.tab].filter(Boolean))].map(t=><option key={t}>{t}</option>)}</select></label>
  <h3 className="font-bold">מיפוי עמודות</h3>
  {([['fullName','שם מלא'],['city','עיר'],['externalId','מזהה רישום (מומלץ)'],['email','עמודת מייל לשימוש עתידי בלבד']] as const).map(([k,label])=><label key={k} className="block">{label}<select className={inputClass} value={form.fields[k]} onChange={e=>patch({fields:{...form.fields,[k]:e.target.value}})}><option value="">לא הוגדר</option>{inspection.columns.map(c=><option key={c}>{c}</option>)}</select></label>)}
  <h3 className="font-bold">עמודות סינון</h3>
- <div className="grid gap-2 sm:grid-cols-2">{inspection.columns.filter(c=>!Object.values(form.fields).includes(c)&&!/mail|phone|טלפון|מייל|דוא.?ל|נייד/i.test(c)).map(c=><label key={c} className="flex gap-2 items-center"><input type="checkbox" checked={form.filterColumns.includes(c)} onChange={e=>patch({filterColumns:e.target.checked?[...form.filterColumns,c]:form.filterColumns.filter(x=>x!==c),mappings:form.mappings.map(m=>({...m,rules:m.rules.filter(r=>e.target.checked||r.column!==c)}))})}/>{c}</label>)}</div>
+ <div className="grid gap-2 sm:grid-cols-2">{inspection.columns.filter(c=>!Object.values(form.fields).includes(c)&&!/mail|phone|טלפון|מייל|דוא.?ל|נייד/i.test(c)).map(c=><label key={c} className="flex gap-2 items-center"><input type="checkbox" checked={form.filterColumns.includes(c)} onChange={e=>changeFilterColumn(c,e.target.checked)}/>{c}</label>)}</div>
  <Button variant="outline" onClick={()=>void run(()=>inspect(form))}>טען ערכי סינון מהגיליון</Button>
  </Card>
  <Card className="p-4 space-y-3"><h3 className="font-bold">מיפויים לטורנירים</h3>
  {form.mappings.map((m,i)=><div key={i} className="border rounded-lg p-3 space-y-3">
  <label className="block">טורניר יעד<select className={inputClass} value={m.tournamentId} onChange={e=>mapping(i,{tournamentId:e.target.value})}><option value="">בחר טורניר</option>{tournaments.map(t=><option key={t._id} value={t._id}>{t.title} · {new Date(t.date).toLocaleDateString('he-IL')}</option>)}</select></label>
- {form.filterColumns.map(c=><label key={c} className="block">{c} (ללא בחירה = ללא סינון בשדה זה)<select multiple className={inputClass} value={m.rules.find(r=>r.column===c)?.values||[]} onChange={e=>setRule(i,c,Array.from(e.target.selectedOptions,o=>o.value))}>{[...new Set([...(inspection.values[c]||[]),...(m.rules.find(r=>r.column===c)?.values||[])])].map(v=><option key={v}>{v}</option>)}</select></label>)}
+ {form.filterColumns.map(c=>{
+ const selected=m.rules.find(r=>r.column===c)?.values||[];
+ const options=[...new Set([...(inspection.values[c]||[]),...selected])];
+ return <fieldset key={c} className="border rounded-md p-3 space-y-2">
+ <legend className="px-1 font-medium">{c}</legend>
+ <p className="text-xs text-muted-foreground">ללא בחירה = ללא סינון בשדה זה</p>
+ {inspection.values[c]===undefined?<p role="status" className="text-sm text-muted-foreground">{busy?'טוען ערכים מהגיליון…':'הערכים טרם נטענו. ניתן לטעון אותם מחדש באמצעות הכפתור למעלה.'}</p>:inspection.values[c].length===0&&<p className="text-sm text-muted-foreground">לא נמצאו ערכים בעמודה בגיליון.</p>}
+ {options.length>0&&<div className="grid gap-2 sm:grid-cols-2 max-h-64 overflow-y-auto">{options.map(v=><label key={v} className="flex gap-2 items-center"><input type="checkbox" checked={selected.includes(v)} onChange={e=>setRule(i,c,e.target.checked?[...selected,v]:selected.filter(x=>x!==v))}/><span>{v}</span></label>)}</div>}
+ </fieldset>;
+ })}
  <Button variant="outline" onClick={()=>patch({mappings:form.mappings.filter((_,j)=>i!==j)})}>הסר מיפוי</Button>
  </div>)}
  <Button variant="outline" onClick={()=>patch({mappings:[...form.mappings,{tournamentId:'',rules:[]}]})}>הוסף מיפוי לטורניר</Button>
