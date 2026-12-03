@@ -22,7 +22,7 @@ export async function withRegistrationLock(action){
   const collection=mongoose.connection.collection('registration_sync_locks');
   const token=randomUUID();
   try { await collection.insertOne({_id:'global',token,createdAt:new Date()}); }
-  catch(e){if(e.code===11000) throw new Error('סנכרון אחר כבר פועל; אם השרת הופסק יש לבדוק את נעילת הסנכרון');throw e;}
+  catch(e){if(e.code===11000){const error=new Error('סנכרון או שליחת כרטיסים מתבצעים כרגע; יש לנסות שוב לאחר סיום הפעולה');error.statusCode=409;throw error;}throw e;}
   try{return await action();}finally{await collection.deleteOne({_id:'global',token});}
 }
 async function enroll(record, player, session){
@@ -67,6 +67,13 @@ async function processRecord(record, choice, approved=false){
     await enroll(current,player,session);
   });
 }
+export function matchesManualRemoval(removals,tournamentId,fullName,city,playerIds=[]){
+  const ids=new Set(playerIds.filter(Boolean).map(String));
+  return removals.some(r=>!r.restoredAt&&String(r.tournamentId)===String(tournamentId)&&(
+    (r.playerId&&ids.has(String(r.playerId)))||
+    (normalizeName(r.name)===normalizeName(fullName)&&normalizeName(r.city)===normalizeName(city))
+  ));
+}
 export async function syncRegistrationIntegration(integration, dryRun=false, autoEmail=false){
   if(integration.draft||integration.deletedAt)throw new Error('יש להשלים את הגדרות האינטגרציה לפני סנכרון');
   return withRegistrationLock(async()=>{
@@ -98,18 +105,15 @@ export async function syncRegistrationIntegration(integration, dryRun=false, aut
       const result=matchRegistration({fullName,city},players);
       const aliasIds=[...new Set(approved.filter(a=>city&&normalizeName(a.fullName)===normalizeName(fullName)&&normalizeName(a.city)===normalizeName(city)).map(a=>String(a.playerId)))];
       const alias=aliasIds.length===1&&players.some(p=>String(p._id)===aliasIds[0]&&p.isActive)&&!result.candidates.some(c=>c.exact&&c.sameCity&&c.id!==aliasIds[0])?aliasIds[0]:null;
-      const removedMatch=removedRows.some(r=>String(r.tournamentId)===String(mappings[0].tournamentId)&&(
-        (r.playerId&&[alias,result.playerId,...result.candidates.filter(c=>c.exact&&c.sameCity).map(c=>c.id)].filter(Boolean).includes(String(r.playerId)))||
-        (normalizeName(r.name)===normalizeName(fullName)&&normalizeName(r.city)===normalizeName(city))
-      ));
+      const removedMatch=matchesManualRemoval(removedRows,mappings[0].tournamentId,fullName,city,[alias,result.playerId,...result.candidates.filter(c=>c.exact&&c.sameCity).map(c=>c.id)]);
       if(removedMatch){
         stats.review++;
-        if(!dryRun){
+        if(!dryRun)try{
           if(!record)record=await ExternalRegistration.create({integrationId:integration._id,sourceKey:key,tournamentId:mappings[0].tournamentId,fullName,city});
           if(String(record.tournamentId)===String(mappings[0].tournamentId)){
             record.state='review';record.reason='רישום חדש לשחקן שהוסר ידנית; יש לשחזר בניהול הטורניר';record.candidates=result.candidates;await record.save();
           }
-        }
+        }catch{stats.failed++;}
         continue;
       }
       const reason=result.candidates.length?'התאמת שם דורשת בדיקה':(!city||fullName.split(/\s+/).length<2?'חסרים פרטי זיהוי':'');
