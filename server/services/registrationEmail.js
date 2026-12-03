@@ -127,6 +127,12 @@ export function definiteFailureStatus(record){
  if(record.emailStatus==='sent'||record.emailSentAt||record.emailMessageId)return 'sent';
  return 'failed';
 }
+export function ticketBulkRange(through,after=null){
+ return {$lte:through,...(after?{$gt:after}:{})};
+}
+export function ticketNextCursor(through,records,remaining){
+ return remaining>0&&records.length?{through,after:String(records.at(-1)._id)}:null;
+}
 // Caller holds global registration lock. No parent addresses are persisted.
 export async function sendTicketsLocked(integration,{ids=null,mode='pending',rows=null,bulk=false,cursor=null}={}){
  if(integration.draft||integration.deletedAt||!integration.fields.email)throw new Error('יש להגדיר עמודת מייל ולשמור את האינטגרציה');
@@ -144,12 +150,12 @@ export async function sendTicketsLocked(integration,{ids=null,mode='pending',row
      through=last?String(last._id):null;
    }
    if(!through)return {sent:0,failed:0,uncertain:0,skipped:0,remaining:0,nextCursor:null};
-   query._id={$lte:through,...(cursor?.after?{$gt:cursor.after}:{})};
+   query._id=ticketBulkRange(through,cursor?.after);
  }
  const records=await ExternalRegistration.find(query).select('+ticketToken +ticketHash').sort(bulk?{_id:1}:{emailAttemptAt:1,createdAt:1,_id:1}).limit(50);
  const remaining=Math.max(0,await ExternalRegistration.countDocuments(query)-records.length);
  const stats={sent:0,failed:0,uncertain:0,skipped:0,remaining};
- if(bulk)stats.nextCursor=remaining&&records.length?{through,after:String(records.at(-1)._id)}:null;
+ if(bulk)stats.nextCursor=ticketNextCursor(through,records,remaining);
  for(const record of records){
    const attemptAt=new Date();
    const fail=async(message,status=definiteFailureStatus(record))=>{
