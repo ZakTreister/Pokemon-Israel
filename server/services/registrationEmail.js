@@ -128,15 +128,28 @@ export function definiteFailureStatus(record){
  return 'failed';
 }
 // Caller holds global registration lock. No parent addresses are persisted.
-export async function sendTicketsLocked(integration,{ids=null,mode='pending',rows=null}={}){
+export async function sendTicketsLocked(integration,{ids=null,mode='pending',rows=null,bulk=false,cursor=null}={}){
  if(integration.draft||integration.deletedAt||!integration.fields.email)throw new Error('יש להגדיר עמודת מייל ולשמור את האינטגרציה');
  const template=await effectiveTemplate(integration);
  validateTemplate(template.subject,template.html);
  const sheet=rows?{rows,columns:null}:await readSheet(integration.spreadsheetId,integration.tab);
  const index=indexTicketSource(sheet.rows,integration);
  const query=ticketSendQuery(integration._id,{ids,mode});
- const records=await ExternalRegistration.find(query).select('+ticketToken +ticketHash').sort({emailAttemptAt:1,createdAt:1,_id:1}).limit(50);
- const stats={sent:0,failed:0,uncertain:0,skipped:0,remaining:Math.max(0,await ExternalRegistration.countDocuments(query)-records.length)};
+ // Explicit bulk operations walk a bounded ID range once. Failed sends remain
+ // eligible for a future click but cannot be retried in the same operation.
+ let through=cursor?.through;
+ if(bulk){
+   if(!through){
+     const last=await ExternalRegistration.findOne(query).sort({_id:-1}).select('_id').lean();
+     through=last?String(last._id):null;
+   }
+   if(!through)return {sent:0,failed:0,uncertain:0,skipped:0,remaining:0,nextCursor:null};
+   query._id={$lte:through,...(cursor?.after?{$gt:cursor.after}:{})};
+ }
+ const records=await ExternalRegistration.find(query).select('+ticketToken +ticketHash').sort(bulk?{_id:1}:{emailAttemptAt:1,createdAt:1,_id:1}).limit(50);
+ const remaining=Math.max(0,await ExternalRegistration.countDocuments(query)-records.length);
+ const stats={sent:0,failed:0,uncertain:0,skipped:0,remaining};
+ if(bulk)stats.nextCursor=remaining&&records.length?{through,after:String(records.at(-1)._id)}:null;
  for(const record of records){
    const attemptAt=new Date();
    const fail=async(message,status=definiteFailureStatus(record))=>{
