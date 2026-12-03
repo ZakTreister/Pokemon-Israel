@@ -99,3 +99,25 @@ test('bulk retries select failed active records with no prior accepted send only
  assert.equal(definiteFailureStatus({emailStatus:'failed',emailSentAt:new Date()}),'sent');
  assert.equal(definiteFailureStatus({emailStatus:'pending'}),'failed');
 });
+
+import {ticketBulkRange,ticketNextCursor} from '../services/registrationEmail.js';
+import {registrationFailureReason} from '../services/registrationSync.js';
+test('bulk cursor advances beyond attempted records even when attempts fail',()=>{
+ const through='000000000000000000000099';
+ const first=[{_id:'000000000000000000000001'},{_id:'000000000000000000000050'}];
+ const cursor=ticketNextCursor(through,first,49);
+ assert.deepEqual(cursor,{through,after:first[1]._id});
+ assert.deepEqual(ticketBulkRange(cursor.through,cursor.after),{$lte:through,$gt:first[1]._id});
+ assert.deepEqual(ticketBulkRange(through),{$lte:through});
+ assert.equal(ticketNextCursor(through,[{_id:through}],0),null);
+ assert.equal(ticketNextCursor(through,[],1),null);
+});
+test('recipient email is taken from the current source row, not registration snapshot',()=>{
+ assert.equal(findRecipient([{...source,email:'corrected@example.test'}]).address,'corrected@example.test');
+});
+test('registration failures expose safe codes and known validation fields only',()=>{
+ assert.match(registrationFailureReason({name:'ValidationError',errors:{city:{value:'private'},privateField:{value:'secret'}}}),/city.*PLAYER_VALIDATION/);
+ assert.doesNotMatch(registrationFailureReason({name:'ValidationError',errors:{city:{value:'private'},privateField:{value:'secret'}}}),/private|secret/);
+ assert.match(registrationFailureReason({code:11000,message:'private'}),/DUPLICATE_REGISTRATION/);
+ assert.doesNotMatch(registrationFailureReason(new Error('private@example.test')),/private/);
+});
