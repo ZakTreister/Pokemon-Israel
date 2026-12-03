@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import {israelScheduleClock,scheduledSyncDue} from './registrationSchedule.js';
 import { createHash, randomUUID } from 'node:crypto';
 import Player from '../models/playerModel.js';
 import User from '../models/userModel.js';
@@ -102,11 +103,23 @@ export function matchesManualRemoval(removals,tournamentId,fullName,city,playerI
     (normalizeName(r.name)===normalizeName(fullName)&&normalizeName(r.city)===normalizeName(city))
   ));
 }
-export async function syncRegistrationIntegration(integration, dryRun=false, autoEmail=false){
+export async function syncRegistrationIntegration(integration, dryRun=false, autoEmail=false, {scheduled=false}={}){
   if(integration.draft||integration.deletedAt)throw new Error('יש להשלים את הגדרות האינטגרציה לפני סנכרון');
   return withRegistrationLock(async()=>{
     integration=await RegistrationIntegration.findById(integration._id);
-    if(!integration||integration.draft||integration.deletedAt)throw new Error('האינטגרציה אינה פעילה');
+    if(!integration||integration.draft||integration.deletedAt){
+      if(scheduled)return null;
+      throw new Error('האינטגרציה אינה פעילה');
+    }
+    let scheduledDay;
+    if(scheduled){
+      const now=new Date();
+      // Recheck the latest settings under the cross-process registration lock.
+      if(!scheduledSyncDue(integration,now))return null;
+      scheduledDay=israelScheduleClock(now).day;
+      autoEmail=integration.emailEnabled===true;
+      await RegistrationIntegration.updateOne({_id:integration._id},{$set:{lastScheduledAttemptAt:now}});
+    }
     const {columns,rows}=await readSheet(integration.spreadsheetId,integration.tab);
     const fields=integration.fields;
     for(const col of [fields.fullName,fields.city,fields.externalId,fields.email,...integration.filterColumns].filter(Boolean))
@@ -173,7 +186,7 @@ export async function syncRegistrationIntegration(integration, dryRun=false, aut
         }
       }catch{stats.emailsPending=await ExternalRegistration.countDocuments({_id:{$in:newlyRegistered},state:'registered',emailStatus:'pending'});}
     }
-    if(!dryRun) await RegistrationIntegration.updateOne({_id:integration._id},{$set:{lastRunAt:new Date(),lastSummary:stats}});
+    if(!dryRun){const finished=new Date();await RegistrationIntegration.updateOne({_id:integration._id},{$set:{lastRunAt:finished,lastSummary:stats,...(scheduledDay?{lastScheduledDay:scheduledDay,lastScheduledRunAt:finished}:{})}});}
     return stats;
   });
 }
@@ -188,19 +201,19 @@ export async function resolveRegistration(id,choice){
   });
 }
 export function startRegistrationScheduler(){
-  let previous='';
+  let running=false;
   const tick=async()=>{
-    const now=new Date();
-    const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
-    const hour=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jerusalem',hour:'2-digit',hourCycle:'h23'}).format(now);
-    if(hour!=='03'||day===previous)return;
-    previous=day;
+    if(running)return;
+    running=true;
     try{
       for(const integration of await RegistrationIntegration.find({enabled:true,draft:{$ne:true},deletedAt:null})){
-        if(integration.lastRunAt&&new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit'}).format(integration.lastRunAt)===day)continue;
-        try{await syncRegistrationIntegration(integration,false,integration.emailEnabled===true);}catch{console.warn('Registration integration sync failed');}
+        if(!scheduledSyncDue(integration,new Date()))continue;
+        try{await syncRegistrationIntegration(integration,false,false,{scheduled:true});}
+        catch(error){if(error?.statusCode!==409)console.warn('Registration integration sync failed');}
       }
     }catch{console.warn('Registration scheduler failed');}
+    finally{running=false;}
   };
+  void tick();
   setInterval(()=>void tick(),60000).unref();
 }
