@@ -1,5 +1,5 @@
 import express from 'express';
-import {validSyncTime} from '../services/registrationSchedule.js';
+import {validSyncTime,applySyncTimeChange} from '../services/registrationSchedule.js';
 import asyncHandler from 'express-async-handler';
 import mongoose from 'mongoose';
 import {protect,admin} from '../middleware/authMiddleware.js';
@@ -100,6 +100,8 @@ router.put('/:id',safe(async(req,res)=>{
  await withRegistrationLock(async()=>{
  const current=await get(req.params.id);
  if(await ExternalRegistration.exists({integrationId:current._id})&&(current.spreadsheetId!==next.spreadsheetId||current.tab!==next.tab||['fullName','city','externalId'].some(k=>(current.fields[k]||'')!==next.fields[k])))throw new Error('cannot replace imported source identity');
+ // Re-arm under the same lock used by the scheduler; ordinary saves do not reset it.
+ applySyncTimeChange(current,next.syncTime);
  Object.assign(current,next);res.json(await current.save());
  });
 }));
