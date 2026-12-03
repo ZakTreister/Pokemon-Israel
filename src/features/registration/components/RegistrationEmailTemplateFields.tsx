@@ -21,7 +21,7 @@ export default function RegistrationEmailTemplateFields({template,onChange,readO
    }catch(e){setError(requestError(e));}finally{setBusy(false);onBusyChange?.(false);}
  };
  return <div className="space-y-3">
- <label className="block">שם השולח<input className="w-full border rounded-md p-2 bg-background" maxLength={100} value={template.senderName||''} readOnly={readOnly} placeholder={inheritedSenderName||'CardSchool'} onChange={e=>{setPreview(null);onChange({...template,senderName:e.target.value});}}/></label>
+ <label className="block">שם השולח<input className="w-full border rounded-md p-2 bg-background" maxLength={100} value={template.senderName||''} disabled={busy} placeholder={inheritedSenderName||'CardSchool'} onChange={e=>{setPreview(null);onChange({...template,senderName:e.target.value});}}/></label>
  {inheritedSenderName&&!template.senderName?.trim()&&<p className="text-sm text-muted-foreground">שם השולח נלקח מהתבנית הכללית: {inheritedSenderName}</p>}
  {!readOnly&&<>
  <label className="block">נושא המייל<input className="w-full border rounded-md p-2 bg-background" value={template.subject} onChange={e=>{setPreview(null);onChange({...template,subject:e.target.value});}}/></label>
