@@ -2754,3 +2754,18 @@ test('club creation accepts the same editable details as the metadata form',asyn
   assert.equal(changed.title,'Edited unified form');
  }finally{await Tournament.deleteOne({_id:created.id});}
 });
+
+test('obsolete weekly-series parameters cannot create or delete multiple tournaments',async()=>{
+ const date=new Date(Date.now()+10*86400000).toISOString().slice(0,10);
+ const lastTournamentDate=new Date(Date.now()+24*86400000).toISOString().slice(0,10);
+ const title='Single club '+randomUUID();
+ const created=await ok('/tournaments','POST',{title,date,location:'Single club hall',type:'quarterly',isRecurring:true,lastTournamentDate},'admin',201);
+ try{
+  assert.ok(created.id);
+  assert.equal(await Tournament.countDocuments({title}),1);
+  const other=await Tournament.create({title,description:'Existing competition',date:new Date(date+'T12:00:00Z'),registrationDeadline:new Date(date+'T23:59:59Z'),location:'Single club hall',type:'quarterly'});
+  await Tournament.collection.updateMany({_id:{$in:[new mongoose.Types.ObjectId(created.id),other._id]}},{$set:{seriesId:'legacy-series-'+title,isRecurring:true}});
+  await ok('/tournaments/'+created.id+'?permanent=true&deleteSeries=true','DELETE',undefined,'admin');
+  assert.ok(await Tournament.findById(other.id));
+ }finally{await Tournament.deleteMany({title});}
+});
