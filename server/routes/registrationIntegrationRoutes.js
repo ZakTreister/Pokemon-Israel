@@ -95,7 +95,7 @@ router.put('/:id',safe(async(req,res)=>{
  // Re-arm under the same lock used by the scheduler; ordinary saves do not reset it.
  const now=new Date();
   applySyncTimeChange(current,next.syncTime,now);
-  if(next.enabled&&(!current.enabled||current.draft))current.scheduleConfiguredAt=now;
+  current.scheduleConfiguredAt=now;
  Object.assign(current,next);res.json(await current.save());
  });
 }));
