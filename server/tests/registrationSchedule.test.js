@@ -48,7 +48,7 @@ test('changing the saved time re-arms the same local day, preserving the last su
  const settings={enabled:true,syncTime:'03:00',lastScheduledDay:'2026-12-03',lastScheduledAttemptAt:last,lastScheduledRunAt:last};
  assert.equal(applySyncTimeChange(settings,'03:00'),false);
  assert.equal(scheduledSyncDue(settings,new Date('2026-12-03T17:00:00Z')),false);
- assert.equal(applySyncTimeChange(settings,'19:00'),true);
+ assert.equal(applySyncTimeChange(settings,'19:00',new Date('2026-12-03T16:00:00Z')),true);
  assert.equal(settings.lastScheduledRunAt,last);
  assert.equal(settings.lastScheduledAttemptAt,undefined);
  assert.equal(scheduledSyncDue(settings,new Date('2026-12-03T16:59:00Z')),false);
@@ -56,8 +56,9 @@ test('changing the saved time re-arms the same local day, preserving the last su
  settings.lastScheduledDay='2026-12-03';
  assert.equal(applySyncTimeChange(settings,'19:00'),false);
  assert.equal(scheduledSyncDue(settings,new Date('2026-12-03T17:01:00Z')),false);
- assert.equal(applySyncTimeChange(settings,'18:00'),true);
- assert.equal(scheduledSyncDue(settings,new Date('2026-12-03T17:01:00Z')),true);
+ assert.equal(applySyncTimeChange(settings,'18:00',new Date('2026-12-03T17:01:00Z')),true);
+ assert.equal(scheduledSyncDue(settings,new Date('2026-12-03T17:01:00Z')),false);
+ assert.equal(scheduledSyncDue(settings,new Date('2026-12-04T16:00:00Z')),true);
 });
 test('missing legacy time defaults to 03:00 without re-arming, and invalid edits do not clear state',()=>{
  const settings={lastScheduledDay:'2026-12-03'};
@@ -71,4 +72,12 @@ test('mongoose persists the cleared scheduling markers as unset fields',()=>{
  assert.equal(changes.$set.syncTime,'19:00');
  assert.equal(changes.$unset.lastScheduledDay,1);
  assert.equal(changes.$unset.lastScheduledAttemptAt,1);
+});
+
+test('new or newly enabled integration skips a scheduled time already passed today',()=>{
+ const settings={enabled:true,syncTime:'03:00',scheduleConfiguredAt:new Date('2026-12-06T13:00:00Z')};
+ assert.equal(scheduledSyncDue(settings,new Date('2026-12-06T13:01:00Z')),false);
+ assert.equal(scheduledSyncDue(settings,new Date('2026-12-07T00:59:00Z')),false);
+ assert.equal(scheduledSyncDue(settings,new Date('2026-12-07T01:00:00Z')),true);
+ assert.equal(scheduledSyncDue({...settings,syncTime:'17:00'},new Date('2026-12-06T15:00:00Z')),true);
 });
