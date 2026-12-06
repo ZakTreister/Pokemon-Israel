@@ -6,7 +6,7 @@ import RichHtmlField from '../../../components/content/RichHtmlField';
 import {useConfirm} from '../../../components/ui/ConfirmProvider';
 export type EmailTemplate={subject:string;html:string;senderName?:string};
 const base='/api/registration-integrations';
-const variables=[['שם השחקן','playerName'],['שם הטורניר','tournamentName'],['תאריך','tournamentDate'],['מיקום','tournamentLocation'],['קישור לטורניר','tournamentUrl'],['שם האירוע','eventName'],['קוד QR','qrCode']];
+const variables=[['שם השחקן','playerName'],['שם הטורניר','tournamentName'],['תאריך','tournamentDate'],['מיקום','tournamentLocation'],['פתיחת דלתות וקבלה','doorsOpenTime'],['תחילת המשחקים','gamesStartTime'],['סיום ואיסוף משוער','estimatedEndTime'],['קישור לטורניר','tournamentUrl'],['שם האירוע','eventName'],['קוד QR','qrCode']];
 export default function RegistrationEmailTemplateFields({template,onChange,readOnly=false,onBusyChange,inheritedSenderName}:{template:EmailTemplate;onChange:(value:EmailTemplate)=>void;readOnly?:boolean;onBusyChange?:(busy:boolean)=>void;inheritedSenderName?:string}){
  const {showConfirm}=useConfirm();
  const [preview,setPreview]=useState<EmailTemplate|null>(null),[to,setTo]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
