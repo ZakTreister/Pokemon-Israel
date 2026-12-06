@@ -168,10 +168,15 @@ export const createTournament = asyncHandler(async (req, res) => {
       throw new Error('יש לבחור תאריך עתידי');
     }
   }
+  for(const key of ['title','description']){
+    if(req.body[key]!==undefined&&(typeof req.body[key]!=='string'||!req.body[key].trim())){res.status(400);throw new Error('יש להזין שם ותיאור תקינים');}
+  }
+  const customTitle=req.body.title?.trim();
+  const customDescription=req.body.description?.trim();
   const baseTournamentData = {
     ...(eventId != null ? {eventId} : {}),
-    title: `טורניר פוקימון - ${location.trim()}`,
-    description: `טורניר פוקימון ב${location.trim()}`,
+    title: customTitle||`טורניר פוקימון - ${location.trim()}`,
+    description: customDescription||`טורניר פוקימון ב${location.trim()}`,
     location: location.trim(),
     ...(club?clubTimes(req.body,res):{}),
     type,
@@ -190,8 +195,8 @@ export const createTournament = asyncHandler(async (req, res) => {
       const day = currentDate.toISOString().slice(0, 10);
       const saved = await Tournament.create({
         ...baseTournamentData,
-        title: `טורניר פוקימון שבועי - ${location.trim()} (שבוע ${weekNumber})`,
-        description: `טורניר פוקימון שבועי ב${location.trim()} - שבוע ${weekNumber}`,
+        title: customTitle?`${customTitle} (שבוע ${weekNumber})`:`טורניר פוקימון שבועי - ${location.trim()} (שבוע ${weekNumber})`,
+        description: customDescription||`טורניר פוקימון שבועי ב${location.trim()} - שבוע ${weekNumber}`,
         date: new Date(currentDate),
         registrationDeadline: club ? clubEndDay(day) : new Date(currentDate),
         seriesId,
