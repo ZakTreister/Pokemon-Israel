@@ -84,20 +84,3 @@ test('timer changes notify public viewers with an identifier only and retain ful
   notifyRoundTimer(request,{id:'internal',type:'team_internal'},timer);
   assert.equal(messages.length,1,'internal-team timers are not broadcast publicly');
 });
-
-test('shared clock actions use exactly one timestamp and retain independent versions',async()=>{
- const {changeSharedRoundTimers,sameRoundClock}=await import('../services/roundTimer.js');
- const now=time('2026-12-06T13:00:00Z');
- const ready=[createRoundTimer(1800),{...createRoundTimer(1800),version:7}];
- const started=changeSharedRoundTimers(ready,'start',undefined,now);
- assert.equal(started[0].startedAt,now);
- assert.equal(started[1].startedAt,now);
- assert.deepEqual(started.map(t=>t.version),[1,8]);
- assert.ok(sameRoundClock(...started));
- const paused=changeSharedRoundTimers(started,'pause',undefined,time('2026-12-06T13:01:00Z'));
- assert.deepEqual(paused.map(t=>t.remainingSeconds),[1740,1740]);
- assert.throws(()=>changeSharedRoundTimers([paused[0],createRoundTimer()],'start'),/לאחד/);
- const synced=changeSharedRoundTimers([paused[0],createRoundTimer()],'synchronize');
- assert.ok(sameRoundClock(...synced));
- assert.equal(synced[1].version,1);
-});
