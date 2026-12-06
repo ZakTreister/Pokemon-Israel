@@ -1,4 +1,3 @@
-import CopyPublicTournamentLink from '../../features/tournaments/components/CopyPublicTournamentLink';
 import { isAxiosError } from 'axios';
 import { subscribeTournament } from '../../services/tournamentLive';
 import { useCallback, useEffect, useState, useRef } from 'react';
@@ -412,7 +411,7 @@ export default function InternalTournamentPage({ mode = 'team' }: { mode?: 'team
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-xl sm:text-2xl font-bold">{tournament.title}</h2>
-            {club&&<><Button asChild variant="outline"><Link to={`/manage/main-screen/${id}?from=rounds`}>פתיחת מסך ראשי</Link></Button><CopyPublicTournamentLink id={id}/></>}
+            {club&&<Button asChild variant="outline"><Link to={`/manage/main-screen/${id}?from=rounds`}>פתיחת מסך ראשי</Link></Button>}
             {!club && (
               <Badge variant={tournament.practiceOnly ? 'warning' : 'info'}>
                 {tournament.practiceOnly
