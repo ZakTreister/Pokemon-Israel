@@ -26,7 +26,7 @@ Import automatically enables check-in for that club tournament. Staff can mark a
 ## Manual participant removal and restoration
 - Staff removal from the club roster removes the active participant and records a separate audit row (source, identity, name/city snapshot, removal time and staff actor). Matching imported registrations become removed, without modifying email delivery or ticket tokens.
 - The tournament participant manager shows a collapsed removed list only when needed. Staff may restore before the first round while registration is open. Restoration restores the original registration source, clears arrival, preserves ticket and email state, and records actor/time. No email is sent by restoration.
-- An unchanged removed external registration is counted separately in synchronization. A new source registration matching the removed player or exact normalized name/city is sent to review; the automatic and manual import paths cannot enroll the removed player until staff restore them. Existing legacy QR and self-registration paths cannot silently restore the same known identity.
+- An unchanged removed external registration is counted separately in synchronization. A new source registration matching the removed player or exact normalized name/city is sent to review; the automatic and manual import paths cannot enroll the removed player until staff restore them. Existing self-registration paths cannot silently restore the same known identity.
 - Roster and audit/ledger updates are transactional; removal and restoration use the same synchronization lock as import/email. A busy lock requires retry. Existing removals made before this change have no audit history and are not backfilled automatically.
 - Removed participants are excluded from the active roster, attendance and email actions. A previously issued QR becomes valid again after restoration subject to the normal tournament and attendance rules.
 
@@ -68,3 +68,6 @@ Weekly tournament-series creation and group deletion have been removed. Existing
 
 ## Management list URL state
 The management tournament list uses URL query parameters `search`, `status`, `type` and `page` as its source of truth. Filter changes return to page one, empty/default parameters are omitted when writing, and the server's pagination clamp is reflected in the URL. Opening a filtered list URL or using browser back restores the state. Links to tournament management and standalone creation carry the list parameters for return navigation. Modal drafts, network results and transient errors are not persisted. Search text edits replace the history entry rather than creating a new entry per keystroke.
+
+## Retired QR enrollment and one-time historical import
+The old standalone QR profile enrollment page and its API are removed. Existing Player and roster data are retained, including legacy `qr-club` profile markers. Attendance uses the current ticket scanner. The completed national-ranking snapshot import is no longer runnable from the repository; its stored baseline, live ranking calculations and manual historical team-tournament entry remain supported.
