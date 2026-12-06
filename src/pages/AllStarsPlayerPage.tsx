@@ -1,3 +1,4 @@
+import PageBackButton from '../components/ui/PageBackButton';
 import { UserRound } from 'lucide-react';
 import { TeamEmblem } from '../components/teams/TeamCard';
 import { pokemonImageUrl } from '../features/players/utils/playerProfile';
@@ -36,12 +37,7 @@ export default function AllStarsPlayerPage() {
         <p role="status">טוען שחקן...</p>
       ) : (
         <>
-          <Link
-            className="text-blue-500"
-            to={player.team ? `/teams/${player.team.id}` : '/all-stars'}
-          >
-            → חזרה ל{player.team ? 'נבחרת' : 'All Stars'}
-          </Link>
+          <PageBackButton to={player.team ? `/teams/${player.team.id}` : '/all-stars'} label={player.team?'חזרה לנבחרת':'חזרה ל־All Stars'}/>
           <div className="cs-public-card p-6 flex flex-wrap items-start justify-between gap-6">
             <div className="w-40 sm:w-48 min-w-0 max-w-full">
               {player.photoUrl ? (
