@@ -2709,3 +2709,32 @@ test('manual club registration marks arrival only on the Israel event day, regar
   assert.equal((await ok(base,'GET',undefined,'judge')).registered.find(p=>p.playerId===players[0].id).checkedInAt,null);
  }finally{await Tournament.deleteMany({_id:{$in:[event.id,future.id]}});await Player.deleteMany({_id:{$in:players.map(p=>p._id)}});}
 });
+
+test('admin tournament list exposes editable details and metadata edit supports all tournament types without mutating competition state',async()=>{
+ const date=new Date('2026-12-08T12:15:30Z');
+ const fixtures=await Tournament.create(['quarterly','inter_team','team_internal'].map(type=>({
+   title:'Details editor '+type,description:'Original description',date,location:'Original hall',
+   registrationDeadline:date,type,status:'completed',phase:'completed',engineVersion:'swiss-v1',
+   maxParticipants:type==='quarterly'?null:128,currentParticipants:1,revision:4,
+   results:[{playerName:'Existing player',position:1,points:3}],
+ })));
+ try{
+   const listed=await ok('/tournaments/management?search=Details%20editor','GET',undefined,'admin');
+   for(const row of fixtures){
+     const entry=listed.items.find(item=>item.id===row.id);
+     assert.equal(entry.description,'Original description');
+     const path='/tournaments/management/'+row.id+'/details';
+     assert.equal((await request(path,'PUT',{title:'Forbidden'},'judge')).status,403);
+     assert.equal((await request(path,'PUT',{title:' '},'admin')).status,400);
+     const result=await ok(path,'PUT',{title:'Updated '+row.type,location:'New hall',status:'upcoming',currentParticipants:0,results:[],
+       ...(row.type==='quarterly'?{date:'2026-12-09',doorsOpenTime:'14:00'}:{})},'admin');
+     assert.equal(result.location,'New hall');
+     const saved=await Tournament.findById(row.id);
+     assert.equal(saved.status,'completed');assert.equal(saved.phase,'completed');
+     assert.equal(saved.currentParticipants,1);assert.equal(saved.results[0].points,3);
+     assert.equal(saved.revision,4);
+     assert.equal(saved.date.toISOString(),row.type==='quarterly'?'2026-12-09T12:00:00.000Z':date.toISOString());
+     if(row.type==='quarterly')assert.equal(saved.doorsOpenTime,'14:00');
+   }
+ }finally{await Tournament.deleteMany({_id:{$in:fixtures.map(row=>row._id)}});}
+});
