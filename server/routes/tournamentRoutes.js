@@ -29,9 +29,11 @@ import {
 
 import {
   getManagedTournaments,
+  getDashboardClubTournaments,
   deleteTournament,
 } from '../controllers/tournamentManagementController.js';
 const router = express.Router();
+router.get('/management/club-dashboard', protect, authorize('admin','judge'), getDashboardClubTournaments);
 router.get('/management/legacy', protect, admin, getLegacyManagedTournaments);
 router.get(
   '/management/legacy/:id',
