@@ -1,6 +1,7 @@
 import type { RequestError } from '../../types/api';
 import { useEffect, useState } from 'react';
 import { useNavigate,useSearchParams } from 'react-router-dom';
+import {tournamentListReturn} from '../../../shared/tournamentListState.js';
 import { useAppDispatch, useAppSelector } from '../../hooks/redux';
 import { fetchTournaments } from '../../features/tournaments/tournamentsSlice';
 import { fetchDecks } from '../../features/decks/decksSlice';
@@ -33,6 +34,7 @@ interface DeckSuggestion {
 export default function AdminTournaments({ embeddedCreate = false, eventContext }: { embeddedCreate?: boolean; eventContext?: { id: string; onClose: () => void; onSaved: () => void } }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const returnUrl=tournamentListReturn(searchParams.toString());
   const eventId = eventContext?.id || searchParams.get('eventId');
   const dispatch = useAppDispatch();
   const { showToast } = useToast();
@@ -49,8 +51,8 @@ export default function AdminTournaments({ embeddedCreate = false, eventContext 
   const [parsedStandings, setParsedStandings] = useState<StandingsRow[]>([]);
 
   useEffect(() => {
-    if (embeddedCreate && !showTournamentModal && !eventContext) navigate('/manage/tournaments');
-  }, [embeddedCreate, showTournamentModal, navigate, eventContext]);
+    if (embeddedCreate && !showTournamentModal && !eventContext) navigate(returnUrl);
+  }, [embeddedCreate, showTournamentModal, navigate, eventContext,returnUrl]);
 
   // Deck autocomplete states
   const [deckInputs, setDeckInputs] = useState<Record<number, string>>({});
