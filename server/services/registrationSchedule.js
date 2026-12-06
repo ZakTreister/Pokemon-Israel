@@ -10,6 +10,11 @@ export function scheduledSyncDue(integration,now=new Date()){
  const {day,time}=israelScheduleClock(now);
  const scheduled=integration.syncTime??DEFAULT_SYNC_TIME;
  if(!validSyncTime(scheduled)||time<scheduled||integration.lastScheduledDay===day)return false;
+ const configured=integration.scheduleConfiguredAt||integration.createdAt;
+ if(configured){
+   const activation=israelScheduleClock(new Date(configured));
+   if(activation.day===day&&activation.time>=scheduled)return false;
+ }
  // Persist a short cooldown so failing integrations do not continuously retry,
  // even when the process restarts or several server instances are running.
  const attempt=integration.lastScheduledAttemptAt;
@@ -17,11 +22,12 @@ export function scheduledSyncDue(integration,now=new Date()){
  return true;
 }
 
-// Only an actual persisted change of the clock time re-arms the daily schedule.
+// Changing the clock re-arms only the next future occurrence.
 // Keep the last successful run timestamp for display and audit.
-export function applySyncTimeChange(integration,nextTime){
+export function applySyncTimeChange(integration,nextTime,now=new Date()){
  if(!validSyncTime(nextTime)||nextTime===(integration.syncTime??DEFAULT_SYNC_TIME))return false;
  integration.syncTime=nextTime;
+ integration.scheduleConfiguredAt=now;
  integration.lastScheduledDay=undefined;
  integration.lastScheduledAttemptAt=undefined;
  return true;
