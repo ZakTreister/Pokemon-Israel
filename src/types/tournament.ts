@@ -6,6 +6,9 @@ export interface Tournament {
   description: string;
   date: string;
   location: string;
+  doorsOpenTime?: string;
+  gamesStartTime?: string;
+  estimatedEndTime?: string;
   maxParticipants: number | null;
   currentParticipants: number;
   format: string;
