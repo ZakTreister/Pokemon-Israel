@@ -2738,3 +2738,19 @@ test('admin tournament list exposes editable details and metadata edit supports 
    }
  }finally{await Tournament.deleteMany({_id:{$in:fixtures.map(row=>row._id)}});}
 });
+
+test('club creation accepts the same editable details as the metadata form',async()=>{
+ const date=new Date(Date.now()+10*86400000).toISOString().slice(0,10);
+ const fields={title:'Unified form club',description:'Custom description',date,location:'Test hall',image:'https://example.com/club.png',doorsOpenTime:'14:00',gamesStartTime:'14:30',estimatedEndTime:'17:00'};
+ assert.equal((await request('/tournaments','POST',{...fields,title:' '},'admin')).status,400);
+ const created=await ok('/tournaments','POST',fields,'admin',201);
+ try{
+  const path='/tournaments/management/'+created.id+'/details';
+  assert.equal((await request(path,'GET',undefined,'judge')).status,403);
+  const editable=await ok(path,'GET',undefined,'admin');
+  for(const key of ['title','description','location','image','doorsOpenTime','gamesStartTime','estimatedEndTime'])assert.equal(editable[key],fields[key],key);
+  assert.ok(editable.date.startsWith(date));
+  const changed=await ok(path,'PUT',{...fields,title:'Edited unified form'},'admin');
+  assert.equal(changed.title,'Edited unified form');
+ }finally{await Tournament.deleteOne({_id:created.id});}
+});
