@@ -95,7 +95,9 @@ export default function ClubMainScreenPage(){
  const state=readMainScreenState(params,available.some(t=>t.id===id)?[id]:[]);
  const {selected,full}=state;
  const changeState=(patch:Partial<MainScreenState>)=>{
-   setParams(writeMainScreenState(params,{...state,...patch}),{replace:true,preventScrollReset:true});
+   const next=writeMainScreenState(params,{...state,...patch});
+   if(!params.has('tournaments')&&(loading||error)&&patch.selected===undefined)next.delete('tournaments');
+   setParams(next,{replace:true,preventScrollReset:true});
  };
  const changeStateRef=useRef(changeState);
  changeStateRef.current=changeState;
@@ -155,7 +157,7 @@ export default function ClubMainScreenPage(){
    </fieldset>
    <div ref={panel} className={full?'fixed inset-0 z-[100] bg-background text-foreground overflow-auto p-3':'relative space-y-3'}>
      <div className={full?'absolute top-1 left-1 z-10':'flex justify-end'}>
-       <Button variant="outline" size={full?'icon':'default'} disabled={!selected.length} aria-label={full?'צא ממסך מלא':'הגדל מסך ראשי'} onClick={toggleFull}>{full?<Minimize2 size={18}/>:<><Maximize2 size={18}/> הגדל מסך</>}</Button>
+       <Button variant="outline" size={full?'icon':'default'} disabled={!full&&!selected.length} aria-label={full?'צא ממסך מלא':'הגדל מסך ראשי'} onClick={toggleFull}>{full?<Minimize2 size={18}/>:<><Maximize2 size={18}/> הגדל מסך</>}</Button>
      </div>
      <div className={full?'pt-8 mb-3':'mb-3'}><MainScreenTimer key={id} state={state} onChange={changeState}/></div>
      {!selected.length&&<p>בחר טורניר להצגת השולחנות.</p>}
