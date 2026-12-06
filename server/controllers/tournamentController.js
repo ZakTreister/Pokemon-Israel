@@ -277,6 +277,14 @@ export const updateTournament = asyncHandler(async (req, res) => {
   res.json(saved);
 });
 
+// Admin-only raw metadata (not the public DTO's inherited event cover).
+export const getTournamentDetailsForEdit=asyncHandler(async(req,res)=>{
+ if(!/^[a-f\d]{24}$/i.test(req.params.id)){res.status(404);throw new Error('הטורניר לא נמצא');}
+ const t=await Tournament.findById(req.params.id).select('title description date location image type doorsOpenTime gamesStartTime estimatedEndTime');
+ if(!t){res.status(404);throw new Error('הטורניר לא נמצא');}
+ res.set('Cache-Control','no-store').json(t);
+});
+
 // Admin-only metadata editor for all tournament engines, including completed competitions.
 export const updateTournamentDetails=asyncHandler(async(req,res)=>{
  if(!/^[a-f\d]{24}$/i.test(req.params.id)){res.status(404);throw new Error('הטורניר לא נמצא');}
