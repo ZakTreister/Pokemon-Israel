@@ -18,6 +18,7 @@ import {
   getTournamentById,
   createTournament,
   updateTournament,
+  updateTournamentDetails,
   registerForTournament,
   unregisterFromTournament,
   addParticipant,
@@ -48,6 +49,7 @@ router.get(
   getManagedTournaments,
 );
 
+router.put('/management/:id/details', protect, admin, updateTournamentDetails);
 router.get('/summary', getTournamentSummary);
 router.get('/live', getLiveClubTournaments);
 const clubRoundScope = (req, res, next) => { req.clubSwiss = true; next(); };
