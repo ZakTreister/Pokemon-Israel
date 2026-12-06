@@ -9,6 +9,8 @@ import { useAppSelector } from '../../hooks/redux';
 import { requestError } from '../../utils/requestError';
 import { useConfirm } from '../../components/ui/ConfirmProvider';
 import Button from '../../components/ui/Button';
+import ClubTournamentEditDialog from '../../features/tournaments/components/ClubTournamentEditDialog';
+import type {TournamentEntry} from '../../features/tournaments/hooks/useTournamentList';
 interface Entry {
   id: string;
   title: string;
@@ -29,6 +31,7 @@ export default function ManageTournaments() {
   const { filters, setFilters } = list;
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [editing,setEditing]=useState<TournamentEntry|null>(null);
   const remove = async (entry: Entry) => {
     let permanent = false;
     if (
@@ -83,6 +86,7 @@ export default function ManageTournaments() {
           </details>
         )}
       </div>
+      {editing&&<ClubTournamentEditDialog key={editing.id} tournament={editing} onClose={()=>setEditing(null)} onSaved={()=>{setEditing(null);void list.reload();}}/>}
       <TournamentFilters value={filters} onChange={setFilters} buttonMode />
       {(error || list.error) && (
         <p role="alert" className="text-destructive">
@@ -99,6 +103,7 @@ export default function ManageTournaments() {
               tournament={t}
               actions={
                 <>
+                  {user?.role==='admin'&&<Button size="sm" variant="outline" onClick={()=>setEditing(t)}>ערוך פרטים</Button>}
                   {t.eventId && <Button asChild size="sm" variant="outline"><Link to={`/manage/events/${t.eventId}`}>אירוע משויך</Link></Button>}
                   <Button asChild size="sm" variant="outline">
                     <Link
