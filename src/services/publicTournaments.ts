@@ -15,6 +15,9 @@ export interface PublicTournamentSummary {
   description: string;
   date: string;
   location: string;
+  doorsOpenTime?: string;
+  gamesStartTime?: string;
+  estimatedEndTime?: string;
   image: string;
   prizePool?: string;
   type: TournamentType;
