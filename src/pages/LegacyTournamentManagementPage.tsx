@@ -186,9 +186,6 @@ export default function LegacyTournamentManagementPage() {
           <p className="text-muted-foreground mb-6">
             הטורניר המבוקש לא נמצא במערכת.
           </p>
-          <Button variant="outline" onClick={() => navigate('/tournaments')}>
-            חזרה לרשימת הטורנירים
-          </Button>
         </div>
       </div>
     );
