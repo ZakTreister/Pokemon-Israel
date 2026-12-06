@@ -7,7 +7,7 @@ import { requestError } from '../../../utils/requestError';
 import { clubDateKey } from '../../../../shared/tournamentDomain';
 
 type EditableClubTournament = Pick<Tournament,
-  'id' | 'title' | 'description' | 'date' | 'location' | 'image'>;
+  'id' | 'title' | 'description' | 'date' | 'location' | 'image' | 'doorsOpenTime' | 'gamesStartTime' | 'estimatedEndTime'>;
 
 interface Props {
   tournament: EditableClubTournament;
@@ -21,6 +21,9 @@ export default function ClubTournamentEditDialog({ tournament, onClose, onSaved 
     description: tournament.description,
     date: clubDateKey(tournament.date),
     location: tournament.location,
+    doorsOpenTime: tournament.doorsOpenTime || '',
+    gamesStartTime: tournament.gamesStartTime || '',
+    estimatedEndTime: tournament.estimatedEndTime || '',
     image: tournament.image || '',
   });
   const [saving, setSaving] = useState(false);
@@ -47,6 +50,9 @@ export default function ClubTournamentEditDialog({ tournament, onClose, onSaved 
         description: values.description.trim(),
         location: values.location.trim(),
         date: values.date,
+        doorsOpenTime: values.doorsOpenTime,
+        gamesStartTime: values.gamesStartTime,
+        estimatedEndTime: values.estimatedEndTime,
         image: values.image.trim(),
       });
       onSaved();
@@ -65,6 +71,9 @@ export default function ClubTournamentEditDialog({ tournament, onClose, onSaved 
           ['description', 'תיאור', 'text'],
           ['date', 'תאריך', 'date'],
           ['location', 'מיקום', 'text'],
+          ['doorsOpenTime', 'פתיחת דלתות וקבלה', 'time'],
+          ['gamesStartTime', 'תחילת המשחקים', 'time'],
+          ['estimatedEndTime', 'סיום ואיסוף משוער', 'time'],
           ['image', 'קישור לתמונה (רשות)', 'url'],
         ] as const).map(([key, label, type]) => (
           <label className="block space-y-1" key={key}>
@@ -73,7 +82,7 @@ export default function ClubTournamentEditDialog({ tournament, onClose, onSaved 
               type={type}
               className="w-full rounded-md border border-input bg-background px-3 py-2"
               value={values[key]}
-              required={key !== 'image'}
+              required={key !== 'image' && type !== 'time'}
               disabled={saving}
               onChange={event => update(key, event.target.value)}
             />
