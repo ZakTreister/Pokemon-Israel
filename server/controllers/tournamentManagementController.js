@@ -1,5 +1,5 @@
 import { paginate, tournamentQuery } from '../services/pagination.js';
-import { tournamentLifecycle } from '../../shared/tournamentDomain.js';
+import { tournamentLifecycle, clubDateKey } from '../../shared/tournamentDomain.js';
 import asyncHandler from 'express-async-handler';
 import Tournament from '../models/tournamentModel.js';
 import { notifyTournament } from '../services/tournamentLive.js';
@@ -73,4 +73,19 @@ export const deleteTournament = asyncHandler(async (req, res) => {
       ? 'Tournament permanently deleted'
       : 'Tournament deleted',
   });
+});
+
+/** Staff dashboard: today's clubs from midnight Israel time, plus ongoing clubs from earlier days. */
+export const getDashboardClubTournaments=asyncHandler(async(req,res)=>{
+ const now=new Date(),today=clubDateKey(now);
+ const nominal=new Date(today+'T00:00:00Z').getTime();
+ // Broad UTC window covers all Israel offsets; filter by exact local date afterwards.
+ const rows=await Tournament.find({type:{$in:['quarterly',null]},$or:[
+   {date:{$gte:new Date(nominal-86400000),$lt:new Date(nominal+86400000)}},
+   {phase:'running',status:{$ne:'completed'}}
+ ]}).select('title date location type status phase engineVersion').sort({date:1,_id:1});
+ res.set('Cache-Control','no-store').json(rows.filter(t=>clubDateKey(t.date)===today||
+   (t.phase==='running'&&t.status!=='completed')).map(t=>({
+   id:t.id,title:t.title,date:t.date,location:t.location,phase:t.phase,status:t.status,lifecycle:tournamentLifecycle(t,now)
+ })));
 });
