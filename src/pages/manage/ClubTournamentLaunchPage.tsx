@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { publicTournaments, type PublicTournament } from '../../services/publicTournaments';
 import { requestError } from '../../utils/requestError';
 import ClubTournamentStartAction from '../../features/tournaments/components/ClubTournamentStartAction';
+import Button from '../../components/ui/Button';
 import ClubParticipantsManager from '../../features/tournaments/components/ClubParticipantsManager';
 export default function ClubTournamentLaunchPage() {
   const { id = '' } = useParams();
@@ -28,6 +29,7 @@ export default function ClubTournamentLaunchPage() {
       {!tournament && !error && <p role="status">טוען טורניר חוגים…</p>}
       {tournament && <>
         <h2 className="text-2xl font-bold">{tournament.title}</h2>
+        <Button asChild variant="outline"><Link to={`/manage/main-screen/${id}`}>פתיחת מסך ראשי</Link></Button>
         <p>{new Date(tournament.date).toLocaleDateString('he-IL')} · {tournament.location}</p>
         <p>{tournament.currentParticipants} שחקנים רשומים</p>
         <ClubParticipantsManager tournamentId={id}
