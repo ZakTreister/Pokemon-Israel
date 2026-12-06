@@ -17,11 +17,11 @@ export const defaultTemplate={
  subject:'אישור הרשמה – {{tournamentName}}',
  html:'<h2>איזה כיף! נרשמתם בהצלחה</h2><p>הרשמתו של {{playerName}} לטורניר התקבלה.</p><p>טורניר: {{tournamentName}}</p><p>תאריך: {{tournamentDate}}</p><p>מיקום: {{tournamentLocation}}</p><p>יש להציג את כרטיס הכניסה לשופט בהגעה:</p><p>{{qrCode}}</p><p>נתראה, צוות קארדסקול</p>'
 };
-export const variables=['playerName','tournamentName','tournamentDate','tournamentLocation','tournamentUrl','eventName','qrCode'];
+export const variables=['playerName','tournamentName','tournamentDate','tournamentLocation','doorsOpenTime','gamesStartTime','estimatedEndTime','tournamentUrl','eventName','qrCode'];
 const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const ticketHash=token=>createHash('sha256').update(token).digest('hex');
 export const newTicket=()=> 'CS:'+randomBytes(16).toString('hex').toUpperCase();
-export const testValues={playerName:'שחקן לדוגמה',tournamentName:'טורניר לדוגמה',tournamentDate:'10.12.2026',tournamentLocation:'אולם לדוגמה',tournamentUrl:'https://cardschool.co.il/events',eventName:'אירוע לדוגמה'};
+export const testValues={playerName:'שחקן לדוגמה',tournamentName:'טורניר לדוגמה',tournamentDate:'10.12.2026',tournamentLocation:'אולם לדוגמה',doorsOpenTime:'14:00',gamesStartTime:'14:30',estimatedEndTime:'17:00',tournamentUrl:'https://cardschool.co.il/events',eventName:'אירוע לדוגמה'};
 export function validateTemplate(subject,html,senderName=''){
  if(typeof subject!=='string'||!subject.trim()||subject.length>200||/[\r\n]/.test(subject)||typeof html!=='string'||!html.includes('{{qrCode}}'))throw new Error('נושא ותוכן עם משתנה QR נדרשים');
  const sanitized=sanitizeRichHtml(html);
@@ -66,7 +66,7 @@ async function eligibleTournament(record){
 }
 async function tournamentValues(record,tournament){
  const event=tournament.eventId?await Event.findById(tournament.eventId).select('title').lean():null;
- return {playerName:record.fullName,tournamentName:tournament.title,tournamentDate:new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',dateStyle:'short'}).format(new Date(tournament.date)),tournamentLocation:tournament.location||'',tournamentUrl:'https://cardschool.co.il/tournaments/'+tournament._id,eventName:event?.title||''};
+ return {playerName:record.fullName,tournamentName:tournament.title,tournamentDate:new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',dateStyle:'short'}).format(new Date(tournament.date)),tournamentLocation:tournament.location||'',doorsOpenTime:tournament.doorsOpenTime||'',gamesStartTime:tournament.gamesStartTime||'',estimatedEndTime:tournament.estimatedEndTime||'',tournamentUrl:'https://cardschool.co.il/tournaments/'+tournament._id,eventName:event?.title||''};
 }
 export async function sendTestTicket(integration,to){
  const template=await effectiveTemplate(integration);
