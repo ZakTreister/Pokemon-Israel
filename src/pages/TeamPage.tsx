@@ -1,3 +1,4 @@
+import PageBackButton from '../components/ui/PageBackButton';
 import Pagination from '../components/ui/Pagination';
 import Modal from '../components/ui/Modal';
 import PlayerEditDialog from '../features/players/components/PlayerEditDialog';
@@ -184,11 +185,7 @@ export default function TeamPage() {
         </Modal>
       )}
       {!management && (
-        <Button asChild variant="outline" className="mb-5">
-          <Link to={staff ? '/manage/teams' : '/all-stars'}>
-            → חזרה לנבחרות All-Stars
-          </Link>
-        </Button>
+        <PageBackButton className="mb-5" to={staff ? '/manage/teams' : '/all-stars'} label="חזרה לנבחרות All-Stars"/>
       )}
       {error && (
         <p
