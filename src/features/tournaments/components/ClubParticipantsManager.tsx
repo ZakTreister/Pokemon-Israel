@@ -52,6 +52,7 @@ export default function ClubParticipantsManager({
   const [error, setError] = useState('');
   const navigate=useNavigate();
   const [showPicker, setShowPicker] = useState(false);
+  const [arrived,setArrived]=useState(false);
   const [search, setSearch] = useState('');
   const [rosterSearch,setRosterSearch]=useState('');
   const [pending, setPending] = useState<string | null>(null);
@@ -91,10 +92,10 @@ export default function ClubParticipantsManager({
     setError('');
     try {
       await api.post(`/api/tournaments/${tournamentId}/club-participants`, {
-        playerId: player.id,
+        playerId: player.id,arrived,
       });
       await reload();
-      showToast(`${player.name} נוסף לטורניר`, 'success');
+      showToast(player.name+(arrived?' נוסף לטורניר וסומן שהגיע':' נוסף לטורניר'), 'success');
       onChanged?.();
     } catch (caught) {
       setError(requestError(caught));
@@ -144,7 +145,7 @@ export default function ClubParticipantsManager({
         {startAction}
         {data?.canAdd&&<Button variant="outline" disabled={pending!==null} onClick={()=>navigate('/manage/check-in',{state:{openScanner:true}})}>סרוק QR להגעה</Button>}
         {data?.canAdd && (
-          <Button onClick={() => { setSearch(''); setShowPicker(true); }}>
+          <Button onClick={() => { setSearch(''); setArrived(false); setShowPicker(true); }}>
             <UserPlus size={16} className="ml-1" /> הוסף משתתף
           </Button>
         )}
@@ -172,7 +173,7 @@ export default function ClubParticipantsManager({
                       {person.needsPlayerLink &&
                         <span className="text-sm text-amber-700">· נדרש שיוך לפרופיל שחקן לפני הגרלת סבבים</span>}
                     </div>
-                    {data.requireCheckIn&&<label className="flex items-center gap-2"><input type="checkbox" checked={!!person.checkedInAt} disabled={!data.canAdd||pending!==null} onChange={e=>void checkIn(person,e.target.checked)}/>הגיע</label>}
+                    {(data.canAdd||data.requireCheckIn||person.checkedInAt)&&<label className="flex items-center gap-2"><input type="checkbox" checked={!!person.checkedInAt} disabled={!data.canAdd||pending!==null} onChange={e=>void checkIn(person,e.target.checked)}/>הגיע</label>}
                     {data.canAdd && (
                       <Button contextual variant="destructive" size="sm"
                         disabled={pending !== null}
@@ -202,6 +203,8 @@ export default function ClubParticipantsManager({
         <Modal title="הוסף שחקן לטורניר חוגים" onClose={() => setShowPicker(false)}
           panelClassName="max-w-2xl">
           <div className="space-y-4">
+            {error&&<p role="alert" className="text-destructive">{error}</p>}
+            <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={arrived} disabled={pending!==null} onChange={event=>setArrived(event.target.checked)}/>סמן שהמשתתף הגיע בעת ההוספה</label>
             <label className="block relative">
               <span className="sr-only">חיפוש שחקן</span>
               <Search className="absolute right-3 top-3 text-muted-foreground" size={19}/>
