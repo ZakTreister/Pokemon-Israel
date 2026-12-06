@@ -66,6 +66,9 @@ const tournamentSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+  doorsOpenTime: { type: String, default: '', match: /^(?:$|(?:[01]\d|2[0-3]):[0-5]\d)$/ },
+  gamesStartTime: { type: String, default: '', match: /^(?:$|(?:[01]\d|2[0-3]):[0-5]\d)$/ },
+  estimatedEndTime: { type: String, default: '', match: /^(?:$|(?:[01]\d|2[0-3]):[0-5]\d)$/ },
   maxParticipants: {
     // Club tournaments have no participant limit. Internal/team competitions retain theirs.
     type: Number,
