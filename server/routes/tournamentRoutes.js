@@ -6,7 +6,6 @@ import {
   getInternalTournament, changeInternalParticipants, pairRound,
   cancelLatestRound, editRoundPairings, enterMatchResult, closeInternalTournament,
 } from '../controllers/internalTournamentController.js';
-import { qrRegistrationPreview, qrRegistrationDuplicates, qrRegisterPlayer } from '../controllers/qrRegistrationController.js';
 import { protect, admin, authorize } from '../middleware/authMiddleware.js';
 import {
   getTournaments,
@@ -75,9 +74,6 @@ router.put('/:id/round-management/rounds/:roundNumber/pairings', ...staff, clubR
 router.put('/:id/round-management/rounds/:roundNumber/matches/:matchId', ...staff, clubRoundScope, enterMatchResult);
 router.post('/:id/round-management/close', ...staff, clubRoundScope, closeInternalTournament);
 
-router.get('/:id/qr-registration', protect, authorize('admin', 'judge'), qrRegistrationPreview);
-router.get('/:id/qr-registration/duplicates', protect, authorize('admin', 'judge'), qrRegistrationDuplicates);
-router.post('/:id/qr-registration', protect, authorize('admin', 'judge'), qrRegisterPlayer);
 router.route('/').get(getTournaments).post(protect, admin, createTournament);
 
 router

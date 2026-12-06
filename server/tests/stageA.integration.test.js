@@ -2063,7 +2063,7 @@ test('historical ordinary points for an All-Stars Player stay independent of tea
 
 
 
-test('club-only QR flow registers Player records and keeps regular results linked to national rankings', async () => {
+test('club staff registration preserves legacy QR profiles and links regular results to national rankings', async () => {
   const when = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
   const event = await ok('/tournaments', 'POST', {
     date: when.slice(0, 10), location: 'QR Club Hall', type: 'quarterly',
@@ -2085,94 +2085,33 @@ test('club-only QR flow registers Player records and keeps regular results linke
   assert.equal(editedEvent.location, 'New QR Hall');
   assert.ok(editedEvent.date.endsWith(day15 + 'T12:00:00.000Z'));
   assert.equal(editedEvent.maxParticipants, null);
-  const route = '/tournaments/' + event.id + '/qr-registration';
+  const rosterPath = '/tournaments/' + event.id + '/club-participants';
+  const removedRoute = '/tournaments/' + event.id + '/qr-registration';
+  assert.equal((await request(removedRoute, 'GET', undefined, 'judge')).status, 404);
+  assert.equal((await request(removedRoute, 'POST', {}, 'judge')).status, 404);
+  assert.equal((await request(removedRoute + '/duplicates', 'GET', undefined, 'judge')).status, 404);
   const existing = await ok('/players/quarterly', 'POST', {
-    firstName: 'QrExisting', lastName: 'Club', city: 'Rehovot',
+    firstName: 'QrExistingUpdated', lastName: 'Club', city: 'Tel Aviv',
   }, 'admin', 201);
+  // Retain coverage for old QR-created profiles without a city.
+  const legacyQrPlayer = await Player.create({
+    firstName: 'QrFresh', lastName: 'Participant', city: '', birthYear: 2015,
+    registrationSource: 'qr-club', playerType: 'quarterly', isActive: true,
+  });
   const teamPlayer = await Player.create({
     firstName: 'Team', lastName: 'Only', city: 'Jerusalem',
     playerType: 'team', isActive: true,
   });
-
-  assert.equal((await request(route, 'GET', undefined, null)).status, 401);
-  assert.equal((await request(route, 'GET', undefined, 'player')).status, 403);
-  assert.equal((await request(route, 'POST', {}, 'player')).status, 403);
-  const teamPreview = await ok(route + '?playerId=' + teamPlayer.id);
-  assert.equal(teamPreview.player.playerType, 'team');
-  const teamMatches = await ok(route + '/duplicates?firstName=Team&lastName=Only&city=Jerusalem');
-  assert.ok(teamMatches.matches.some(player => player.id === teamPlayer.id));
-  const preview = await ok(route, 'GET', undefined, 'judge');
-  assert.equal(preview.tournament.type, 'quarterly');
-  const fromId = await ok(route + '?playerId=' + existing.id);
-  assert.equal(fromId.player.firstName, 'QrExisting');
-  const matches = await ok(route + '/duplicates?firstName=QrExisting&lastName=Club&city=Rehovot');
-  assert.ok(matches.matches.some(p => p.id === existing.id));
-
-  const fields = {
-    firstName: 'QrFresh', lastName: 'Participant', city: '', birthYear: 2015,
-  };
-  const created = await ok(route, 'POST', {
-    ...fields, expectedRevision: preview.tournament.revision,
-  }, 'judge', 201);
-  assert.equal(created.created, true);
-  assert.equal(created.player.playerType, 'quarterly');
-  assert.equal(created.player.birthYear, 2015);
-  assert.equal(created.player.city, '');
-  assert.equal(String((await Player.findById(created.player.id)).team), 'null');
-  let loaded = await Tournament.findById(event.id);
-  assert.equal(loaded.currentParticipants, 1);
-  assert.equal(loaded.clubRegistrations.length, 1);
-  assert.equal(String(loaded.clubRegistrations[0].player), created.player.id);
-  assert.equal(loaded.playerParticipants.length, 0);
-  assert.equal(loaded.nextRoundParticipantIds, undefined);
-  assert.equal((await request(route, 'POST', {
-    ...fields, playerId: created.player.id, expectedRevision: loaded.revision,
-  })).body.code, 'ALREADY_REGISTERED');
-
-  const duplicate = await request(route, 'POST', {
-    ...fields, expectedRevision: loaded.revision,
-  });
-  assert.equal(duplicate.status, 409);
-  assert.equal(duplicate.body.code, 'PLAYER_DUPLICATE');
-  assert.equal((await Player.find({ firstName: 'QrFresh' })).length, 1);
-  const intentionallyDistinct = await ok(route, 'POST', {
-    ...fields, allowDuplicate: true, expectedRevision: loaded.revision,
-  }, 'admin', 201);
-  assert.notEqual(intentionallyDistinct.player.id, created.player.id);
-  loaded = await Tournament.findById(event.id);
-  assert.equal(loaded.clubRegistrations.length, 2);
-
-  assert.equal((await request(route, 'POST', {
-    firstName: 'QrExistingUpdated', lastName: 'Club', city: 'Tel Aviv', birthYear: 2014,
-    playerId: existing.id, expectedRevision: loaded.revision,
-  })).status, 409); // Editing an existing profile requires explicit consent.
-
-  const edited = await ok(route, 'POST', {
-    firstName: 'QrExistingUpdated', lastName: 'Club', city: 'Tel Aviv', birthYear: 2014,
-    playerId: existing.id, updateExisting: true, expectedRevision: loaded.revision,
-  }, 'judge', 201);
-  assert.equal(edited.player.firstName, 'QrExistingUpdated');
-  assert.equal((await Player.findById(existing.id)).birthYear, 2014);
-  loaded = await Tournament.findById(event.id);
+  for (const playerId of [legacyQrPlayer.id, existing.id, teamPlayer.id])
+    await ok(rosterPath, 'POST', {playerId}, 'judge', 201);
+  const loaded = await Tournament.findById(event.id);
   assert.equal(loaded.clubRegistrations.length, 3);
-  assert.equal(loaded.participants.length, 0);
   assert.equal(loaded.currentParticipants, 3);
-  assert.ok(loaded.currentParticipants > 1); // No club participant limit.
-  const teamFields = { firstName: teamPlayer.firstName, lastName: teamPlayer.lastName, city: teamPlayer.city, expectedRevision: loaded.revision };
-  const duplicateTeam = await request(route, 'POST', { ...teamFields, allowDuplicate: true });
-  assert.equal(duplicateTeam.status, 409);
-  assert.equal(duplicateTeam.body.code, 'EXISTING_TEAM_PLAYER_REQUIRED');
-  await ok(route, 'POST', { ...teamFields, playerId: teamPlayer.id }, 'judge', 201);
-  loaded = await Tournament.findById(event.id);
-  assert.equal(loaded.clubRegistrations.length, 4);
-  assert.equal((await Player.findById(teamPlayer.id)).team, null);
   assert.equal(loaded.playerParticipants.length, 0);
-
-  assert.equal((await request(route, 'POST', {
-    firstName: 'QrLater', lastName: 'Child', city: '', expectedRevision: 0,
-  })).status, 409);
+  assert.equal(loaded.participants.length, 0);
+  assert.equal((await request(rosterPath, 'POST', {playerId: existing.id}, 'judge')).body.code, 'ALREADY_REGISTERED');
   const adminRead = await ok('/tournaments/management/legacy/' + event.id, 'GET', undefined, 'admin');
-  assert.equal(adminRead.clubRegistrations.length, 4);
+  assert.equal(adminRead.clubRegistrations.length, 3);
 
   const invalidResult = await request('/tournaments/' + event.id + '/results', 'POST', {
     results: [{ player: new mongoose.Types.ObjectId().toString(), playerModel: 'Player', playerName: 'Unregistered', points: 4, position: 1 }],
@@ -2181,7 +2120,7 @@ test('club-only QR flow registers Player records and keeps regular results linke
 
   const results = await ok('/tournaments/' + event.id + '/results', 'POST', {
     results: [
-      { player: created.player.id, playerModel: 'Player', playerName: 'QrFresh Participant', position: 1, points: 4, rawPoints: 9 },
+      { player: legacyQrPlayer.id, playerModel: 'Player', playerName: 'QrFresh Participant', position: 1, points: 4, rawPoints: 9 },
       { player: existing.id, playerModel: 'Player', playerName: 'QrExistingUpdated Club', position: 2, points: 3, rawPoints: 6 },
       { player: teamPlayer.id, playerModel: 'Player', playerName: 'Team Only', position: 3, points: 2, rawPoints: 3 },
     ],
@@ -2189,7 +2128,7 @@ test('club-only QR flow registers Player records and keeps regular results linke
   assert.equal(results.status, 'completed');
   assert.equal(results.results[0].playerModel, 'Player');
   const managed = await ok('/tournaments/management/legacy/' + event.id, 'GET', undefined, 'admin');
-  assert.equal(String(managed.results[0].player), created.player.id);
+  assert.equal(String(managed.results[0].player), legacyQrPlayer.id);
   const national = await ok('/rankings?search=QrFresh', 'GET', undefined, null);
   assert.ok(national.rankings.some(row => row.playerName === 'QrFresh Participant' && row.points >= 4));
 
@@ -2211,15 +2150,8 @@ test('club-only QR flow registers Player records and keeps regular results linke
   assert.equal(combined.rankings[0].points, 6);
   assert.equal(combined.rankings[0].tournaments, 2);
 
-  const noTeam = await Tournament.create({
-    title: 'not for clubs', description: 'Test', date: new Date(),
-    location: 'Hall', image: '/test.png', maxParticipants: 10,
-    registrationDeadline: new Date(), type: 'team_internal',
-  });
-  assert.equal((await request('/tournaments/' + noTeam.id + '/qr-registration')).status, 409);
-  assert.equal((await request(route)).status, 409); // Completed tournament.
-});
 
+});
 
 test('judge starts only a club event and reuses Swiss round workflow without touching teams', async () => {
   const date = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
@@ -2285,7 +2217,7 @@ test('judge starts only a club event and reuses Swiss round workflow without tou
   assert.equal((await ok(url + '/round-management', 'GET', undefined, 'judge')).revision,
     snapshot.revision, 'clock actions must not invalidate result revisions');
   assert.equal((await request('/internal-tournaments/' + tournament.id, 'GET')).status, 404);
-  assert.equal((await request(url + '/qr-registration', 'GET')).status, 409);
+  assert.equal((await request(url + '/qr-registration', 'GET')).status, 404);
   assert.equal((await request(url + '/register', 'POST', {}, 'player')).status, 404);
 
   const paired = snapshot.rounds[0].matches.find(m => m.player2);
