@@ -1,4 +1,3 @@
-import CopyPublicTournamentLink from '../../features/tournaments/components/CopyPublicTournamentLink';
 import type { RequestError } from '../../types/api';
 import { useEffect, useState } from 'react';
 import { useNavigate,useSearchParams } from 'react-router-dom';
@@ -588,7 +587,6 @@ export default function AdminTournaments({ embeddedCreate = false, eventContext 
                           )}
                         </div>
                           <h3 className="font-medium text-lg mb-2">{tournament.title}</h3>
-                          {tournament.type!=='team_internal'&&<CopyPublicTournamentLink id={tournament.id}/>}
                           <div className="flex flex-wrap gap-4 text-sm text-muted-foreground mb-4">
                             <div className="flex items-center gap-1">
                               <Calendar size={16} />
