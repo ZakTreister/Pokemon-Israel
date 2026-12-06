@@ -7,7 +7,7 @@ import { requestError } from '../../../utils/requestError';
 import { clubDateKey } from '../../../../shared/tournamentDomain';
 
 type EditableClubTournament = Pick<Tournament,
-  'id' | 'title' | 'description' | 'date' | 'location' | 'image' | 'doorsOpenTime' | 'gamesStartTime' | 'estimatedEndTime'>;
+  'id' | 'title' | 'description' | 'date' | 'location' | 'image' | 'type' | 'doorsOpenTime' | 'gamesStartTime' | 'estimatedEndTime'>;
 
 interface Props {
   tournament: EditableClubTournament;
@@ -15,11 +15,17 @@ interface Props {
   onSaved: () => void;
 }
 
+const localDateTime=(value:string)=>{
+ const date=new Date(value);
+ return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
+};
 export default function ClubTournamentEditDialog({ tournament, onClose, onSaved }: Props) {
+  const club=tournament.type==='quarterly'||tournament.type==null;
+  const originalDate=club?clubDateKey(tournament.date):localDateTime(tournament.date);
   const [values, setValues] = useState({
     title: tournament.title,
     description: tournament.description,
-    date: clubDateKey(tournament.date),
+    date: originalDate,
     location: tournament.location,
     doorsOpenTime: tournament.doorsOpenTime || '',
     gamesStartTime: tournament.gamesStartTime || '',
@@ -45,14 +51,12 @@ export default function ClubTournamentEditDialog({ tournament, onClose, onSaved 
     setSaving(true);
     setError('');
     try {
-      await api.put(`/api/tournaments/${tournament.id}`, {
+      await api.put(`/api/tournaments/management/${tournament.id}/details`, {
         title: values.title.trim(),
         description: values.description.trim(),
         location: values.location.trim(),
-        date: values.date,
-        doorsOpenTime: values.doorsOpenTime,
-        gamesStartTime: values.gamesStartTime,
-        estimatedEndTime: values.estimatedEndTime,
+        ...(values.date!==originalDate?{date:club?values.date:new Date(values.date).toISOString()}:{}),
+        ...(club?{doorsOpenTime: values.doorsOpenTime,gamesStartTime: values.gamesStartTime,estimatedEndTime: values.estimatedEndTime}:{}),
         image: values.image.trim(),
       });
       onSaved();
@@ -64,18 +68,18 @@ export default function ClubTournamentEditDialog({ tournament, onClose, onSaved 
   };
 
   return (
-    <Modal title="עריכת טורניר חוגים" onClose={onClose} panelClassName="max-w-lg">
+    <Modal title={club?"עריכת טורניר חוגים":"עריכת פרטי טורניר"} onClose={onClose} panelClassName="max-w-lg">
       <form className="space-y-4" dir="rtl" onSubmit={event => void submit(event)}>
         {([
           ['title', 'שם הטורניר', 'text'],
           ['description', 'תיאור', 'text'],
-          ['date', 'תאריך', 'date'],
+          ['date', club?'תאריך':'תאריך ושעה', club?'date':'datetime-local'],
           ['location', 'מיקום', 'text'],
           ['doorsOpenTime', 'פתיחת דלתות וקבלה', 'time'],
           ['gamesStartTime', 'תחילת המשחקים', 'time'],
           ['estimatedEndTime', 'סיום ואיסוף משוער', 'time'],
-          ['image', 'קישור לתמונה (רשות)', 'url'],
-        ] as const).map(([key, label, type]) => (
+          ['image', 'קישור לתמונה (רשות)', 'text'],
+        ] as const).filter(([key])=>club||!['doorsOpenTime','gamesStartTime','estimatedEndTime'].includes(key)).map(([key, label, type]) => (
           <label className="block space-y-1" key={key}>
             <span className="text-sm font-medium">{label}</span>
             <input
@@ -88,9 +92,9 @@ export default function ClubTournamentEditDialog({ tournament, onClose, onSaved 
             />
           </label>
         ))}
-        <p className="text-sm text-muted-foreground">
+        {club&&<p className="text-sm text-muted-foreground">
           הרישום לטורנירי חוגים אינו מוגבל במספר משתתפים. נבחרת אינה חלק מהטורניר הזה.
-        </p>
+        </p>}
         {error && <p role="alert" className="text-destructive text-sm">{error}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose} disabled={saving}>ביטול</Button>
