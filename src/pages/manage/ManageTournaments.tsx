@@ -65,7 +65,7 @@ export default function ManageTournaments() {
       <div className="flex flex-wrap gap-3">
         {user?.role === 'admin' && (
           <Button asChild>
-            <Link to="/manage/tournaments/regular">צור טורניר חוגים</Link>
+            <Link to={{pathname:"/manage/tournaments/regular",search:list.query}}>צור טורניר חוגים</Link>
           </Button>
         )}
         <Button asChild variant="outline">
@@ -94,7 +94,7 @@ export default function ManageTournaments() {
                   {t.eventId && <Button asChild size="sm" variant="outline"><Link to={`/manage/events/${t.eventId}`}>אירוע משויך</Link></Button>}
                   <Button asChild size="sm" variant="outline">
                     <Link
-                      to={
+                      to={{pathname:
                         t.canManage
                           ? t.type === 'inter_team' && t.engineVersion === 'swiss-v1'
                             ? `/manage/inter-team/${t.id}`
@@ -105,8 +105,9 @@ export default function ManageTournaments() {
                               : `/manage/tournaments/regular/${t.id}`
                           : t.type === 'inter_team' && t.engineVersion === 'swiss-v1'
                             ? `/manage/inter-team/${t.id}`
-                            : `/tournaments/${t.id}`
-                      }
+                            : `/tournaments/${t.id}`,
+                        search:t.canManage?list.query:undefined
+                      }}
                     >
                       {t.canManage ? 'ניהול טורניר' : 'פרטים ותוצאות'}
                     </Link>
