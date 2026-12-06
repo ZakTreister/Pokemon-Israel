@@ -28,6 +28,9 @@ interface StandingsRow {
 interface TournamentFormData {
   date: string;
   location: string;
+  doorsOpenTime: string;
+  gamesStartTime: string;
+  estimatedEndTime: string;
   image: string;
   isRecurring: boolean;
   lastTournamentDate: string;
@@ -59,6 +62,9 @@ export default function AdminTournaments({ embeddedCreate = false, eventContext 
   const [formData, setFormData] = useState<TournamentFormData>({
     date: '',
     location: '',
+    doorsOpenTime: '',
+    gamesStartTime: '',
+    estimatedEndTime: '',
     image: '',
     isRecurring: false,
     lastTournamentDate: '',
@@ -89,6 +95,9 @@ export default function AdminTournaments({ embeddedCreate = false, eventContext 
     setFormData({
       date: '',
       location: '',
+      doorsOpenTime: '',
+      gamesStartTime: '',
+      estimatedEndTime: '',
       image: '',
       isRecurring: false,
       lastTournamentDate: '',
@@ -114,6 +123,9 @@ export default function AdminTournaments({ embeddedCreate = false, eventContext 
     setFormData({
       date: formattedDate,
       location: tournament.location,
+      doorsOpenTime: tournament.doorsOpenTime || '',
+      gamesStartTime: tournament.gamesStartTime || '',
+      estimatedEndTime: tournament.estimatedEndTime || '',
       image: tournament.image,
       isRecurring: tournament.isRecurring || false,
       lastTournamentDate: '',
@@ -149,6 +161,9 @@ export default function AdminTournaments({ embeddedCreate = false, eventContext 
         const updateData = {
           date: formData.date,
           location: formData.location,
+          doorsOpenTime: formData.doorsOpenTime,
+          gamesStartTime: formData.gamesStartTime,
+          estimatedEndTime: formData.estimatedEndTime,
           image: formData.image
         };
         
@@ -682,6 +697,9 @@ export default function AdminTournaments({ embeddedCreate = false, eventContext 
                   onChange={(e) => setFormData({...formData, location: e.target.value})}
                 />
               </div>
+              <label className="block space-y-1"><span className="text-sm font-medium">פתיחת דלתות וקבלה</span><input type="time" dir="ltr" className="w-full px-3 py-2 border border-input rounded-md bg-background" value={formData.doorsOpenTime} onChange={e=>setFormData({...formData,doorsOpenTime:e.target.value})}/></label>
+              <label className="block space-y-1"><span className="text-sm font-medium">תחילת המשחקים</span><input type="time" dir="ltr" className="w-full px-3 py-2 border border-input rounded-md bg-background" value={formData.gamesStartTime} onChange={e=>setFormData({...formData,gamesStartTime:e.target.value})}/></label>
+              <label className="block space-y-1"><span className="text-sm font-medium">סיום ואיסוף משוער</span><input type="time" dir="ltr" className="w-full px-3 py-2 border border-input rounded-md bg-background" value={formData.estimatedEndTime} onChange={e=>setFormData({...formData,estimatedEndTime:e.target.value})}/></label>
               
               <div>
                 <label className="block text-sm font-medium mb-1">תמונת טורניר (URL)</label>
