@@ -102,29 +102,7 @@ export default function AdminTournaments({ embeddedCreate = false, eventContext 
     }
   };
 
-  const handleDeleteSeries = async (tournament: Tournament) => {
-    let permanent = false;
-    const confirmed = await showConfirm({
-      permanentDelete: checked => { permanent = checked; },
-      title: 'מחיקת סדרת טורנירים',
-      message: 'האם אתה בטוח שברצונך למחוק את כל הטורנירים העתידיים בסדרה?',
-      confirmText: 'מחק סדרה',
-      cancelText: 'ביטול',
-      variant: 'destructive',
-    });
-    if (!confirmed) return;
 
-    try {
-      // Now using id consistently
-      await api.delete(`/api/tournaments/${tournament.id}`, { params: { permanent, deleteSeries: true } });
-      if (!embeddedCreate) dispatch(fetchTournaments('management'));
-      showToast('כל הטורנירים העתידיים בסדרה נמחקו בהצלחה', 'success');
-    } catch (caughtError) {
-      const error = caughtError as RequestError;
-      console.error('Error deleting series:', error);
-      showToast(error.response?.data?.message || 'שגיאה במחיקת הסדרה', 'error');
-    }
-  };
 
   const handleSubmitResults = (tournamentId: string) => {
     // Find the tournament object to pass to the modal
@@ -460,11 +438,6 @@ export default function AdminTournaments({ embeddedCreate = false, eventContext 
                           >
                             {tournament.status === 'upcoming' ? 'קרוב' : 'הסתיים'}
                           </span>
-                          {tournament.seriesId && (
-                            <span className="px-2 py-1 rounded-full text-xs font-medium bg-secondary/10 text-secondary">
-                              שבועי
-                            </span>
-                          )}
                         </div>
                           <h3 className="font-medium text-lg mb-2">{tournament.title}</h3>
                           <div className="flex flex-wrap gap-4 text-sm text-muted-foreground mb-4">
@@ -524,16 +497,6 @@ export default function AdminTournaments({ embeddedCreate = false, eventContext 
                                 <span>מחק</span>
                               </Button>
                               
-                              {tournament.seriesId && (
-                                <Button contextual
-                                  variant="destructive" 
-                                  size="sm"
-                                  onClick={() => handleDeleteSeries(tournament)}
-                                >
-                                  <Trash2 size={16} className="ml-1" />
-                                  <span>מחק סדרה</span>
-                                </Button>
-                              )}
                             </>
                           )}
                         </div>
