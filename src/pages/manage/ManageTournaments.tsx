@@ -74,7 +74,7 @@ export default function ManageTournaments() {
 
       </div>
       {editing&&<ClubTournamentEditDialog key={editing.id} tournament={editing} onClose={()=>setEditing(null)} onSaved={()=>{setEditing(null);void list.reload();}}/>}
-      <TournamentFilters value={filters} onChange={setFilters} buttonMode hideSearch />
+      <TournamentFilters value={filters} onChange={setFilters} buttonMode />
       {(error || list.error) && (
         <p role="alert" className="text-destructive">
           {error || list.error}
