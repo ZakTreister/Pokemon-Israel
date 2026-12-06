@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams,useLocation } from 'react-router-dom';
-import {tournamentListReturn} from '../../../shared/tournamentListState.js';
+import { Link, useParams } from 'react-router-dom';
 import { publicTournaments, type PublicTournament } from '../../services/publicTournaments';
 import { requestError } from '../../utils/requestError';
 import ClubTournamentStartAction from '../../features/tournaments/components/ClubTournamentStartAction';
@@ -8,7 +7,6 @@ import Button from '../../components/ui/Button';
 import ClubParticipantsManager from '../../features/tournaments/components/ClubParticipantsManager';
 export default function ClubTournamentLaunchPage() {
   const { id = '' } = useParams();
-  const {search}=useLocation();
   const [tournament, setTournament] = useState<PublicTournament | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -26,7 +24,6 @@ export default function ClubTournamentLaunchPage() {
   }, [id]);
   return (
     <div className="space-y-4">
-      <Link className="text-blue-500" to={tournamentListReturn(search)}>← חזרה לטורנירים</Link>
       {error && <p role="alert" className="text-destructive">{error}</p>}
       {!tournament && !error && <p role="status">טוען טורניר חוגים…</p>}
       {tournament && <>
