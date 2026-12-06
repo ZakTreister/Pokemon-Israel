@@ -2680,24 +2680,32 @@ test('staff dashboard includes today before the first round and preserves runnin
   }
  }finally{await Tournament.deleteMany({_id:{$in:fixtures.map(t=>t._id)}});}
 });
-test('manual club registration can atomically mark arrival without changing check-in policy',async()=>{
+test('manual club registration marks arrival only on the Israel event day, regardless of client flags',async()=>{
  const {clubDateKey}=await import('../../shared/tournamentDomain.js');
  const date=clubDateKey(new Date());
- const event=await ok('/tournaments','POST',{date,location:'Manual arrival test',type:'quarterly'},'admin',201);
+ const tomorrow=clubDateKey(new Date(Date.now()+86400000));
+ const event=await ok('/tournaments','POST',{date,location:'Manual arrival today',type:'quarterly'},'admin',201);
+ const future=await ok('/tournaments','POST',{date:tomorrow,location:'Manual arrival tomorrow',type:'quarterly'},'admin',201);
  const players=await Player.create([
    {firstName:'Arrival',lastName:'Present',playerType:'quarterly'},
-   {firstName:'Arrival',lastName:'Not present',playerType:'quarterly'},
+   {firstName:'Arrival',lastName:'Advance',playerType:'quarterly'},
  ]);
  const base='/tournaments/'+event.id+'/club-participants';
+ const futureBase='/tournaments/'+future.id+'/club-participants';
  try{
-  assert.equal((await request(base,'POST',{playerId:players[0].id,arrived:'true'},'judge')).status,400);
-  await ok(base,'POST',{playerId:players[0].id,arrived:true},'judge',201);
-  await ok(base,'POST',{playerId:players[1].id},'admin',201);
+  assert.equal((await ok(base,'POST',{playerId:players[0].id},'judge',201)).arrived,true);
+  assert.equal((await ok(base,'POST',{playerId:players[1].id,arrived:false},'admin',201)).arrived,true);
+  assert.equal((await ok(futureBase,'POST',{playerId:players[0].id,arrived:true},'judge',201)).arrived,false);
   const roster=await ok(base,'GET',undefined,'judge');
-  assert.ok(roster.registered.find(p=>p.playerId===players[0].id).checkedInAt);
-  assert.equal(roster.registered.find(p=>p.playerId===players[1].id).checkedInAt,null);
+  assert.equal(roster.isEventDay,true);
+  assert.ok(roster.registered.every(p=>p.checkedInAt));
   assert.equal(roster.requireCheckIn,false);
+  const advance=await ok(futureBase,'GET',undefined,'judge');
+  assert.equal(advance.isEventDay,false);
+  assert.equal(advance.registered[0].checkedInAt,null);
   const saved=await Tournament.findById(event.id);
   assert.equal(String(saved.clubRegistrations.find(p=>String(p.player)===players[0].id).checkedInBy),staffIds.judge);
- }finally{await Tournament.deleteOne({_id:event.id});await Player.deleteMany({_id:{$in:players.map(p=>p._id)}});}
+  await ok(base+'/player/'+players[0].id+'/check-in','PUT',{arrived:false},'judge');
+  assert.equal((await ok(base,'GET',undefined,'judge')).registered.find(p=>p.playerId===players[0].id).checkedInAt,null);
+ }finally{await Tournament.deleteMany({_id:{$in:[event.id,future.id]}});await Player.deleteMany({_id:{$in:players.map(p=>p._id)}});}
 });
