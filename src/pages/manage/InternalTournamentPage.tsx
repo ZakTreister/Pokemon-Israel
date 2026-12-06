@@ -2,7 +2,7 @@ import { isAxiosError } from 'axios';
 import TournamentDetailsEditButton from '../../features/tournaments/components/TournamentDetailsEditButton';
 import { subscribeTournament } from '../../services/tournamentLive';
 import { useCallback, useEffect, useState, useRef } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams,useLocation } from 'react-router-dom';
 import { internalTournaments } from '../../services/internalTournaments';
 import { clubTournamentRounds } from '../../services/clubTournamentRounds';
 import teamsService from '../../features/teams/teamsService';
@@ -37,6 +37,7 @@ export default function InternalTournamentPage({ mode = 'team' }: { mode?: 'team
   const role = useAppSelector((state) => state.auth.user?.role);
   const judge = role === 'judge';
   const { id = '' } = useParams();
+  const {search}=useLocation();
   const { showConfirm } = useConfirm();
   const [tournament, setTournament] = useState<InternalTournament | null>(null);
   const [timerEvent, setTimerEvent] = useState<RoundTimerNotification | null>(null);
@@ -423,7 +424,7 @@ export default function InternalTournamentPage({ mode = 'team' }: { mode?: 'team
             )}
           </div>
           {club ? (
-            <Link to={`/manage/tournaments/regular/${id}`} className="text-blue-500">
+            <Link to={`/manage/tournaments/regular/${id}${search}`} className="text-blue-500">
               ← פרטי טורניר חוגים
             </Link>
           ) : (
