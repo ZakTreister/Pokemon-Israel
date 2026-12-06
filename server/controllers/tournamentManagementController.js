@@ -53,20 +53,6 @@ export const deleteTournament = asyncHandler(async (req, res) => {
     res.status(404);
     throw new Error('Tournament not found');
   }
-  if (req.query.deleteSeries === 'true' && tournament.seriesId) {
-    const siblings = await Tournament.find({
-      seriesId: tournament.seriesId,
-      date: { $gte: new Date() },
-    }).select('_id revision');
-    const filter = { _id: { $in: siblings.map((row) => row._id) } };
-    if (permanent) await Tournament.deleteMany(filter);
-    else
-      await Tournament.updateMany(filter, {
-        $set: { deletedAt: new Date(), deletedBy: req.user._id },
-        $inc: { revision: 1, __v: 1 },
-      });
-    for (const sibling of siblings) notifyTournament(req, sibling, true);
-  }
   notifyTournament(req, tournament, true);
   res.json({
     message: permanent
