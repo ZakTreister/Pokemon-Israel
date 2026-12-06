@@ -8,7 +8,7 @@ const integrationSchema=new mongoose.Schema({
  filterColumns:[String],mappings:[mappingSchema],enabled:{type:Boolean,default:false},draft:{type:Boolean,default:false},
  deletedAt:Date,emailEnabled:{type:Boolean,default:false},emailSenderName:{type:String,default:''},emailSubject:{type:String,default:''},emailHtml:{type:String,default:''},
  syncTime:{type:String,default:DEFAULT_SYNC_TIME,validate:{validator:validSyncTime,message:'שעת סנכרון אינה תקינה'}},
- lastScheduledDay:String,lastScheduledAttemptAt:Date,lastScheduledRunAt:Date,
+ scheduleConfiguredAt:Date,lastScheduledDay:String,lastScheduledAttemptAt:Date,lastScheduledRunAt:Date,
  lastRunAt:Date,lastSummary:{type:mongoose.Schema.Types.Mixed,default:null},
 },{timestamps:true});
 const registrationSchema=new mongoose.Schema({
