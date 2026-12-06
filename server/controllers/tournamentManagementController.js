@@ -11,7 +11,7 @@ export const getManagedTournaments = asyncHandler(async (req, res) => {
     (q) =>
       q
         .select(
-          'title date location type status phase engineVersion team teamNameSnapshot currentParticipants source revision eventId',
+          'title date location type status phase engineVersion team teamNameSnapshot currentParticipants source revision eventId'+(req.user.role==='admin'?' description image doorsOpenTime gamesStartTime estimatedEndTime':''),
         )
         .sort({ date: -1, _id: -1 }),
   );
