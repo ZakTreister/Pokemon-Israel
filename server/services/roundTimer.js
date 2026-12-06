@@ -73,3 +73,17 @@ export function stopRoundTimer(timer, now = new Date()) {
     version: (timer.version ?? 0) + 1,
   };
 }
+
+/** Compare actual clocks, not their independent optimistic concurrency versions. */
+export function sameRoundClock(a,b){
+ return a.durationSeconds===b.durationSeconds&&a.remainingSeconds===b.remainingSeconds&&a.status===b.status&&
+   (a.startedAt?+new Date(a.startedAt):null)===(b.startedAt?+new Date(b.startedAt):null);
+}
+export function changeSharedRoundTimers(timers,action,durationSeconds,now=new Date()){
+ if(!timers.length)throw new Error('לא נבחרו טורנירים');
+ const leader=timers[0];
+ if(action!=='synchronize'&&!timers.every(timer=>sameRoundClock(leader,timer)))
+   throw new Error('הטיימרים שונים. יש לאחד אותם תחילה');
+ const next=action==='synchronize'?leader:changeRoundTimer(leader,action,durationSeconds,now);
+ return timers.map(timer=>({...next,version:timer.version+1}));
+}
