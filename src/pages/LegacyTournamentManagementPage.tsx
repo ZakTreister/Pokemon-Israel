@@ -1,3 +1,4 @@
+import CopyPublicTournamentLink from '../features/tournaments/components/CopyPublicTournamentLink';
 import { requestError } from '../utils/requestError';
 import type { Tournament } from '../types/tournament';
 import { useEffect, useState } from 'react';
@@ -231,6 +232,7 @@ export default function LegacyTournamentManagementPage() {
           <div className="border-b border-border pb-6">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
               <h1 className="text-3xl font-extrabold text-foreground">{activeTournament.title}</h1>
+              {activeTournament.type!=='team_internal'&&<CopyPublicTournamentLink id={activeTournament.id}/>}
               {clubTournament && <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setEditingTournament(true)}>עריכת טורניר</Button><Button variant="outline" onClick={()=>navigate(`/manage/main-screen/${id}`)}>פתיחת מסך ראשי</Button></div>}
             </div>
             <p className="text-muted-foreground mb-4">{activeTournament.description}</p>
