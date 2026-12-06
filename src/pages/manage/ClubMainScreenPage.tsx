@@ -1,5 +1,6 @@
+import PageBackButton from '../../components/ui/PageBackButton';
 import {useEffect,useRef,useState} from 'react';
-import {Link,useParams,useSearchParams} from 'react-router-dom';
+import {useParams,useSearchParams} from 'react-router-dom';
 import {Maximize2,Minimize2} from 'lucide-react';
 import Button from '../../components/ui/Button';
 import PublicMatchCard from '../../components/tournaments/PublicMatchCard';
@@ -142,7 +143,7 @@ export default function ClubMainScreenPage(){
  return <main className="w-full px-3 py-5 space-y-4" dir="rtl">
    <div className="flex flex-wrap justify-between items-center gap-3">
      <h1 className="text-2xl font-bold">מסך ראשי – טורנירי חוגים</h1>
-     <Button asChild variant="outline"><Link to={back}>חזור לטורניר</Link></Button>
+     <PageBackButton to={back} label={params.get('from')==='rounds'?'חזרה לניהול הסבבים':'חזרה לפרטי הטורניר'}/>
    </div>
    <fieldset className="border rounded-lg p-3 space-y-2">
      <legend className="font-bold px-2">בחר טורנירים פעילים (עד 4)</legend>
