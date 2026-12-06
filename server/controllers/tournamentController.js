@@ -1,6 +1,7 @@
 import { paginate, tournamentQuery } from '../services/pagination.js';
 import { publicTournament } from '../services/publicTournament.js';
 import { tournamentImage } from '../services/tournamentImage.js';
+import { notifyTournament } from '../services/tournamentLive.js';
 import asyncHandler from 'express-async-handler';
 import Event from '../models/eventModel.js';
 import { publicMediaUrl } from '../services/storage/mediaMetadata.js';
@@ -214,18 +215,7 @@ export const createTournament = asyncHandler(async (req, res) => {
 // @desc    Update a tournament
 // @route   PUT /api/tournaments/:id
 // @access  Private/Admin
-export const updateTournament = asyncHandler(async (req, res) => {
-  const tournament = await Tournament.findOne({
-    _id: req.params.id,
-    $or: [
-      { engineVersion: { $ne: 'swiss-v1' } },
-      { type: 'quarterly' },
-    ],
-  });
-  if (!tournament) {
-    res.status(404);
-    throw new Error('Tournament not found');
-  }
+function applyTournamentDetails(tournament,req,res){
   const club = isClubTournament(tournament);
   if(club)Object.assign(tournament,clubTimes(req.body,res));
   if (req.body.date !== undefined) {
@@ -257,6 +247,22 @@ export const updateTournament = asyncHandler(async (req, res) => {
     }
     tournament.image = tournamentImage(req.body.image);
   }
+  return club;
+}
+
+export const updateTournament = asyncHandler(async (req, res) => {
+  const tournament = await Tournament.findOne({
+    _id: req.params.id,
+    $or: [
+      { engineVersion: { $ne: 'swiss-v1' } },
+      { type: 'quarterly' },
+    ],
+  });
+  if (!tournament) {
+    res.status(404);
+    throw new Error('Tournament not found');
+  }
+  const club=applyTournamentDetails(tournament,req,res);
   // Existing team/encounter behavior remains unchanged. Club events are unlimited.
   if (club) tournament.maxParticipants = null;
   else if (req.body.maxParticipants !== undefined)
@@ -264,6 +270,18 @@ export const updateTournament = asyncHandler(async (req, res) => {
   if (req.body.status !== undefined) tournament.status = req.body.status;
   const saved = await tournament.save();
   res.json(saved);
+});
+
+// Admin-only metadata editor for all tournament engines, including completed competitions.
+export const updateTournamentDetails=asyncHandler(async(req,res)=>{
+ if(!/^[a-f\d]{24}$/i.test(req.params.id)){res.status(404);throw new Error('הטורניר לא נמצא');}
+ const tournament=await Tournament.findById(req.params.id);
+ if(!tournament){res.status(404);throw new Error('הטורניר לא נמצא');}
+ applyTournamentDetails(tournament,req,res);
+ const saved=await tournament.save();
+ notifyTournament(req,saved);
+ res.json({id:saved.id,title:saved.title,description:saved.description,date:saved.date,location:saved.location,image:saved.image,type:saved.type||'quarterly',
+   doorsOpenTime:saved.doorsOpenTime,gamesStartTime:saved.gamesStartTime,estimatedEndTime:saved.estimatedEndTime});
 });
 
 // @desc    Get tournaments by series
