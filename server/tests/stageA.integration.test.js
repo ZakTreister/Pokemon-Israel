@@ -2656,3 +2656,48 @@ test('admin can attach a teacher profile and All-Stars exposes only its public f
   await ok(path, 'PUT', { description: '', photoUploadId: null }, 'admin');
   assert.deepEqual(await publicProfile(), { name: 'Profile Teacher', description: '', photoUrl: '' });
 });
+
+test('staff dashboard includes today before the first round and preserves running and completed status',async()=>{
+ const {clubDateKey}=await import('../../shared/tournamentDomain.js');
+ const now=new Date(),today=clubDateKey(now);
+ const day=new Date(today+'T12:00:00Z');
+ const tomorrow=new Date(+day+86400000);
+ const fixtures=await Tournament.create([
+  {title:'Dashboard today upcoming',description:'Test',date:day,location:'Test hall',registrationDeadline:day,type:'quarterly',status:'upcoming'},
+  {title:'Dashboard today running',description:'Test',date:day,location:'Test hall',registrationDeadline:day,type:'quarterly',status:'upcoming',phase:'running'},
+  {title:'Dashboard today completed',description:'Test',date:day,location:'Test hall',registrationDeadline:day,type:'quarterly',status:'completed'},
+  {title:'Dashboard tomorrow',description:'Test',date:tomorrow,location:'Test hall',registrationDeadline:tomorrow,type:'quarterly',status:'upcoming'},
+ ]);
+ const path='/tournaments/management/club-dashboard';
+ try{
+  assert.equal((await request(path,'GET',undefined,'player')).status,403);
+  for(const role of ['admin','judge']){
+   const rows=await ok(path,'GET',undefined,role);
+   assert.ok(rows.some(t=>t.id===fixtures[0].id&&t.lifecycle==='upcoming'));
+   assert.ok(rows.some(t=>t.id===fixtures[1].id&&t.lifecycle==='active'));
+   assert.ok(rows.some(t=>t.id===fixtures[2].id&&t.lifecycle==='completed'));
+   assert.ok(!rows.some(t=>t.id===fixtures[3].id));
+  }
+ }finally{await Tournament.deleteMany({_id:{$in:fixtures.map(t=>t._id)}});}
+});
+test('manual club registration can atomically mark arrival without changing check-in policy',async()=>{
+ const {clubDateKey}=await import('../../shared/tournamentDomain.js');
+ const date=clubDateKey(new Date());
+ const event=await ok('/tournaments','POST',{date,location:'Manual arrival test',type:'quarterly'},'admin',201);
+ const players=await Player.create([
+   {firstName:'Arrival',lastName:'Present',playerType:'quarterly'},
+   {firstName:'Arrival',lastName:'Not present',playerType:'quarterly'},
+ ]);
+ const base='/tournaments/'+event.id+'/club-participants';
+ try{
+  assert.equal((await request(base,'POST',{playerId:players[0].id,arrived:'true'},'judge')).status,400);
+  await ok(base,'POST',{playerId:players[0].id,arrived:true},'judge',201);
+  await ok(base,'POST',{playerId:players[1].id},'admin',201);
+  const roster=await ok(base,'GET',undefined,'judge');
+  assert.ok(roster.registered.find(p=>p.playerId===players[0].id).checkedInAt);
+  assert.equal(roster.registered.find(p=>p.playerId===players[1].id).checkedInAt,null);
+  assert.equal(roster.requireCheckIn,false);
+  const saved=await Tournament.findById(event.id);
+  assert.equal(String(saved.clubRegistrations.find(p=>String(p.player)===players[0].id).checkedInBy),staffIds.judge);
+ }finally{await Tournament.deleteOne({_id:event.id});await Player.deleteMany({_id:{$in:players.map(p=>p._id)}});}
+});
