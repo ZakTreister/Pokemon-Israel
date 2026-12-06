@@ -150,7 +150,7 @@ function IntegrationEditor({id}:{id:string}){
  <Button variant="outline" onClick={()=>patch({mappings:[...form.mappings,{tournamentId:'',rules:[]}]})}>הוסף מיפוי לטורניר</Button>
  <label className="flex items-center gap-2"><input type="checkbox" checked={ready&&form.enabled} disabled={!ready} onChange={e=>patch({enabled:e.target.checked})}/>סנכרון יומי אוטומטי</label>
  <label className="block space-y-1"><span className="font-medium">שעת הסנכרון היומית (שעון ישראל)</span><input aria-label="שעת הסנכרון היומית" type="time" step={60} required dir="ltr" value={form.syncTime??'03:00'} onChange={e=>patch({syncTime:e.target.value})} className="block border rounded-md p-2 bg-background"/></label>
- <p className="text-sm text-muted-foreground">השעה נשמרת לכל אינטגרציה בנפרד, לפי שעון ישראל כולל שעון קיץ. שינוי שעה ושמירה מאפשרים סנכרון נוסף היום; אם השעה החדשה כבר חלפה, הסנכרון יתבצע בבדיקה הקרובה. שמירה ללא שינוי שעה אינה מפעילה סנכרון נוסף.</p>
+ <p className="text-sm text-muted-foreground">השעה נשמרת לכל אינטגרציה בנפרד, לפי שעון ישראל כולל שעון קיץ. בהפעלה ראשונה או שינוי שעה, הסנכרון האוטומטי יחכה למועד העתידי הקרוב. אם השעה כבר חלפה, הסנכרון יתבצע מחר. ניתן לסנכרן ידנית בכל עת לאחר השמירה.</p>
  </Card>
  <Card className="p-4 space-y-3">
  <h3 className="font-bold">הגדרות מייל וכרטיס כניסה</h3>
