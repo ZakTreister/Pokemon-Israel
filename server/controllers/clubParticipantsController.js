@@ -107,7 +107,8 @@ export const getClubParticipants = asyncHandler(async (req, res) => {
 export const addClubParticipant = asyncHandler(async (req, res) => {
   const tournament = await getClub(req.params.id);
   if (!clubRegistrationOpen(tournament)) fail(409, 'ההרשמה לטורניר נסגרה');
-  const { playerId } = req.body;
+  const { playerId, arrived=false } = req.body;
+  if(typeof arrived!=='boolean')fail(400,'נתוני הגעה לא תקינים');
   if (!isId(playerId)) fail(400, 'מזהה שחקן לא תקין');
   const player = await Player.findById(playerId);
   if (!player || !player.isActive || !['quarterly', 'team'].includes(player.playerType))
@@ -134,6 +135,7 @@ export const addClubParticipant = asyncHandler(async (req, res) => {
       player: player._id,
       nameSnapshot: (player.firstName + ' ' + player.lastName).trim(),
       citySnapshot: player.city || '', registeredAt: new Date(),
+      ...(arrived?{checkedInAt:new Date(),checkedInBy:req.user._id}:{}),
     } },
     $inc: { currentParticipants: 1, revision: 1, __v: 1 },
   }, { new: true, runValidators: true });
