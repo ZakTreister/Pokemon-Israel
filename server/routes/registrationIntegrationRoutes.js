@@ -86,14 +86,16 @@ async function config(body){
  if(!draft&&body.emailEnabled===true&&!fields.email)throw new Error('email column required');
  return {name,spreadsheetId:id,tab,fields,filterColumns,mappings,draft,...(body.syncTime!==undefined?{syncTime:body.syncTime}:{}),enabled:!draft&&body.enabled===true,emailEnabled:!draft&&body.emailEnabled===true,emailSubject:override.subject,emailHtml:override.html,...(body.emailSenderName!==undefined?{emailSenderName:validateSenderName(body.emailSenderName)}:{})};
 }
-router.post('/',safe(async(req,res)=>res.status(201).json(await RegistrationIntegration.create(await config(req.body)))));
+router.post('/',safe(async(req,res)=>res.status(201).json(await RegistrationIntegration.create({...await config(req.body),scheduleConfiguredAt:new Date()}))));
 router.put('/:id',safe(async(req,res)=>{
  const next=await config(req.body);
  await withRegistrationLock(async()=>{
  const current=await get(req.params.id);
  if(await ExternalRegistration.exists({integrationId:current._id})&&(current.spreadsheetId!==next.spreadsheetId||current.tab!==next.tab||['fullName','city','externalId'].some(k=>(current.fields[k]||'')!==next.fields[k])))throw new Error('cannot replace imported source identity');
  // Re-arm under the same lock used by the scheduler; ordinary saves do not reset it.
- applySyncTimeChange(current,next.syncTime);
+ const now=new Date();
+  applySyncTimeChange(current,next.syncTime,now);
+  if(next.enabled&&(!current.enabled||current.draft))current.scheduleConfiguredAt=now;
  Object.assign(current,next);res.json(await current.save());
  });
 }));
