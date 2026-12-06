@@ -48,3 +48,9 @@ The integrations list displays the configured Google service-account email above
 
 ## Email sender display name
 The general ticket template stores a sender display name (default CardSchool). Each integration may override it independently of its subject/body override; blank inherits the general name. Preview and test send use the same resolved name as actual ticket sending. The verified mailbox remains AWS_SES_FROM_EMAIL; names are validated to reject control characters and encoded as RFC 2047 MIME words when non-ASCII. No new environment variable or SES identity is needed.
+
+## Future schedule and tournament hours
+A newly created or newly enabled integration, or one with a changed scheduled time, waits until the next future Israel-local daily occurrence. Saving after today's scheduled minute does not immediately catch up. An explicit manual sync remains available; an already-active schedule may retry a due failed run. The optional club tournament time fields `doorsOpenTime`, `gamesStartTime`, `estimatedEndTime` are local HH:MM strings and can be inserted as matching email template variables. Missing hours resolve to empty text; existing templates and tournaments remain unchanged.
+
+## Club tournament main display
+Staff can open the main display from club setup or round management. It lists running club tournaments, preselects the originating tournament if active, preserves selection order, and allows up to four tournaments. It uses the public match cards and read-only server-synchronized timer, with a public socket per selected tournament and HTTP reconciliation. Fullscreen hides selection and navigation; Escape or the exit control restores them. The return link uses the originating setup or rounds route. Two tournaments get two match columns each; three or four get one each.
