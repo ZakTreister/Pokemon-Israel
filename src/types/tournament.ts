@@ -22,8 +22,6 @@ export interface Tournament {
   participants: TournamentParticipant[];
   results: TournamentResult[];
   clubRegistrations?: ClubTournamentRegistration[];
-  seriesId?: string; // For recurring tournaments
-  isRecurring: boolean;
   type?: 'team_internal' | 'inter_team' | 'quarterly' | null;
   season?: string | null; // Season ID reference
 }
