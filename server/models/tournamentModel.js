@@ -93,15 +93,6 @@ const tournamentSchema = new mongoose.Schema({
     default: '',
     set: tournamentImage,
   },
-  // New fields for recurring tournaments
-  seriesId: {
-    type: String,
-    default: null, // Will be set for recurring tournaments
-  },
-  isRecurring: {
-    type: Boolean,
-    default: false,
-  },
   // Tournament type — optional for backward compatibility with existing data
   type: {
     type: String,
