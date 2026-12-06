@@ -1,3 +1,4 @@
+import {tournamentListReturn} from '../../../shared/tournamentListState.js';
 import ManageCheckInPage from './ManageCheckInPage';
 import ManageRegistrationEmailTemplate from './ManageRegistrationEmailTemplate';
 import ManageRegistrationIntegrationsList from './ManageRegistrationIntegrationsList';
@@ -110,6 +111,8 @@ export default function ManageDashboardPage() {
       location.pathname,
     );
   const nested = location.pathname.split('/').filter(Boolean).length > 2;
+  const listReturn=tournamentListReturn(location.search);
+  const fromFilteredList=listReturn!=='/manage/tournaments';
   return (
     <div className="cs-workspace cs-management">
       <div className="container py-6">
@@ -125,8 +128,8 @@ export default function ManageDashboardPage() {
           </h1>
           {tournamentOperation && (
             <Button asChild variant="outline">
-              <Link to={interTeamOperation ? '/manage' : '/manage/tournaments'}>
-                {interTeamOperation ? '→ חזרה לדשבורד' : '→ חזרה לטורנירים'}
+              <Link to={interTeamOperation&&!fromFilteredList ? '/manage' : listReturn}>
+                {interTeamOperation&&!fromFilteredList ? '→ חזרה לדשבורד' : '→ חזרה לטורנירים'}
               </Link>
             </Button>
           )}
@@ -193,7 +196,7 @@ export default function ManageDashboardPage() {
                       ? location.pathname.split('/').filter(Boolean).length > 3
                         ? `/${teamParent}`
                         : '/manage/teams'
-                      : location.pathname.startsWith('/manage/events/') ? '/manage/events' : location.pathname.startsWith('/manage/content-pages/') ? '/manage/content-pages' : location.pathname.startsWith('/manage/texts/') ? '/manage/texts' : location.pathname.startsWith('/manage/integrations/') ? '/manage/integrations' : '/manage/tournaments'
+                      : location.pathname.startsWith('/manage/events/') ? '/manage/events' : location.pathname.startsWith('/manage/content-pages/') ? '/manage/content-pages' : location.pathname.startsWith('/manage/texts/') ? '/manage/texts' : location.pathname.startsWith('/manage/integrations/') ? '/manage/integrations' : listReturn
                   }
                 >
                   → חזרה ל
