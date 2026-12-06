@@ -1,3 +1,4 @@
+import CopyPublicTournamentLink from '../../features/tournaments/components/CopyPublicTournamentLink';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useAppSelector } from '../../hooks/redux';
@@ -193,7 +194,7 @@ export default function InterTeamManagePage(){
  return <FullscreenPairings title={`ניהול מפגש · ${data.title}`}>
    <section className="space-y-5" dir="rtl">
    <header className="flex flex-wrap items-center justify-between gap-3">
-     <div><h2 className="text-2xl font-extrabold">{data.title}</h2><p>{data.phase==='completed'?'הסתיים':data.phase==='running'?'🔴 LIVE':'בהכנה'}</p></div>
+     <div><h2 className="text-2xl font-extrabold">{data.title}</h2><CopyPublicTournamentLink id={id}/><p>{data.phase==='completed'?'הסתיים':data.phase==='running'?'🔴 LIVE':'בהכנה'}</p></div>
    </header>
    {error&&<p role="alert" className="text-destructive">{error}</p>}
    <InterTeamScoreboard sides={sides.map(team=>{
