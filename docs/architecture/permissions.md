@@ -40,7 +40,6 @@ A judge may be assigned as the teacher of one or more teams. This relationship d
 | Soft-delete tournament | Yes | No |
 | Permanently hard-delete tournament | Yes | No |
 | Manual historical internal-team tournament entry | Yes | No |
-| Historical regular/club Excel import | Yes | No |
 | Manage badge definitions, including badge image | Yes | No |
 | Award/manage badges | Yes | No |
 | Remove/revoke awarded badge | Yes | No |
@@ -71,7 +70,7 @@ Any later administrative correction, soft/permanent deletion or historical opera
 
 For judges:
 - hide or disable team/player configuration controls
-- do not show historical manual-entry or Excel-import actions
+- do not show historical manual-entry actions
 - do not show tournament deletion controls
 - do not show badges/Season administration
 - show only controls required to open and operate a tournament
@@ -91,14 +90,9 @@ Admin may soft-delete/archive players. Judge may not.
 Player deletion must preserve historical tournament/results integrity; do not hard-delete referenced historical Player records as part of the normal UI flow.
 
 
-## QR-intake exception (new)
+## Club attendance and registration
 
-A judge or admin may use the guarded QR intake flow for an **upcoming regular/club tournament**:
-- review a supplied player ID or candidate identity, edit proposed details and choose an existing player or create a new record
-- register an eligible regular/club Player in the club tournament's registration list (newly created players are `quarterly`; team/All Stars players are never eligible)
-- explicitly confirm a global player-profile edit
-
-This QR-specific privilege is an intentional exception to the ordinary judge prohibition on player mutations. It must not grant access to the general Player management endpoints, team transfer/deletion, All Stars tournament participant changes or historical tournament editing. Judges still cannot mutate completed tournaments.
+Judges and administrators may enroll existing eligible Players into open club tournaments and mark attendance using the current ticket scanner. The retired QR profile-creation flow is no longer available. General Player mutations remain admin-only, except for the separately scoped trial-player intake below.
 
 ## November 2026 — trial-player intake exception
 
