@@ -8,6 +8,7 @@ interface Props {
   value: TournamentFiltersValue;
   onChange: (value: TournamentFiltersValue) => void;
   hideType?: boolean;
+  hideSearch?: boolean;
   buttonMode?: boolean;
 }
 
@@ -15,6 +16,7 @@ export default function TournamentFilters({
   value,
   onChange,
   hideType = false,
+  hideSearch = false,
   buttonMode = false,
 }: Props) {
   const filterButtons = (
@@ -41,7 +43,7 @@ export default function TournamentFilters({
   );
   return (
     <div className={buttonMode ? 'space-y-4' : `grid gap-3 ${hideType ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
-      <label className="block">
+      {!hideSearch&&<label className="block">
         חיפוש טורנירים
         <input
           aria-label="חיפוש טורנירים"
@@ -49,7 +51,7 @@ export default function TournamentFilters({
           value={value.search}
           onChange={(e) => onChange({ ...value, search: e.target.value })}
         />
-      </label>
+      </label>}
       {buttonMode ? (
         <>
           <div className="space-y-2">
