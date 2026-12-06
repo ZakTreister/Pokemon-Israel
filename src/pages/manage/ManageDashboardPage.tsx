@@ -1,3 +1,5 @@
+import PageBackButton from '../../components/ui/PageBackButton';
+import {tournamentListReturn} from '../../../shared/tournamentListState.js';
 import ManageCheckInPage from './ManageCheckInPage';
 import ManageRegistrationEmailTemplate from './ManageRegistrationEmailTemplate';
 import ManageRegistrationIntegrationsList from './ManageRegistrationIntegrationsList';
@@ -84,7 +86,6 @@ export default function ManageDashboardPage() {
     ['', 'סקירה כללית'],
     ['teams', 'נבחרות All-Stars'],
     ['tournaments', 'טורנירים'],
-    ['check-in', 'קליטת משתתפים'],
     ...(admin ? [['events', 'אירועים'],['content-pages','עמודי תוכן'],['texts','ניהול טקסטים'],['gallery','גלריה'],['site-settings','הגדרות האתר']] : []),
     ...(admin
       ? [
@@ -111,6 +112,9 @@ export default function ManageDashboardPage() {
       location.pathname,
     );
   const nested = location.pathname.split('/').filter(Boolean).length > 2;
+  const clubRoundsParent=location.pathname.match(/^(\/manage\/tournaments\/regular\/[^/]+)\/rounds\/?$/)?.[1];
+  const listReturn=tournamentListReturn(location.search);
+  const fromFilteredList=listReturn!=='/manage/tournaments';
   return (
     <div className="cs-workspace cs-management">
       <div className="container py-6">
@@ -125,11 +129,8 @@ export default function ManageDashboardPage() {
             ניהול
           </h1>
           {tournamentOperation && (
-            <Button asChild variant="outline">
-              <Link to={interTeamOperation ? '/manage' : '/manage/tournaments'}>
-                {interTeamOperation ? '→ חזרה לדשבורד' : '→ חזרה לטורנירים'}
-              </Link>
-            </Button>
+            <PageBackButton to={interTeamOperation&&!fromFilteredList ? '/manage' : listReturn}
+              label={interTeamOperation&&!fromFilteredList ? 'חזרה לדשבורד' : 'חזרה לטורנירים'}/>
           )}
           <Button
             contextual
@@ -187,24 +188,24 @@ export default function ManageDashboardPage() {
             }
           >
             {nested && !tournamentOperation && (
-              <Button asChild variant="outline" className="mb-5">
-                <Link
-                  to={
-                    location.pathname.startsWith('/manage/teams/')
-                      ? location.pathname.split('/').filter(Boolean).length > 3
-                        ? `/${teamParent}`
-                        : '/manage/teams'
-                      : location.pathname.startsWith('/manage/events/') ? '/manage/events' : location.pathname.startsWith('/manage/content-pages/') ? '/manage/content-pages' : location.pathname.startsWith('/manage/texts/') ? '/manage/texts' : location.pathname.startsWith('/manage/integrations/') ? '/manage/integrations' : '/manage/tournaments'
-                  }
-                >
-                  → חזרה ל
-                  {location.pathname.startsWith('/manage/teams/')
+              <PageBackButton className="mb-5"
+                to={
+                  clubRoundsParent ? clubRoundsParent+location.search :
+                  location.pathname.startsWith('/manage/teams/')
+                    ? location.pathname.split('/').filter(Boolean).length > 3
+                      ? `/${teamParent}`
+                      : '/manage/teams'
+                    : location.pathname.startsWith('/manage/events/') ? '/manage/events' : location.pathname.startsWith('/manage/content-pages/') ? '/manage/content-pages' : location.pathname.startsWith('/manage/texts/') ? '/manage/texts' : location.pathname.startsWith('/manage/integrations/') ? '/manage/integrations' : listReturn
+                }
+                label={
+                  clubRoundsParent ? 'חזרה לפרטי הטורניר' :
+                  'חזרה ל'+(location.pathname.startsWith('/manage/teams/')
                     ? location.pathname.split('/').filter(Boolean).length > 3
                       ? 'נבחרת'
                       : 'נבחרות All-Stars'
-                    : location.pathname.startsWith('/manage/events/') ? 'אירועים' : location.pathname.startsWith('/manage/content-pages/') ? 'עמודי תוכן' : location.pathname.startsWith('/manage/texts/') ? 'ניהול טקסטים' : location.pathname.startsWith('/manage/integrations/') ? 'אינטגרציות' : 'טורנירים'}
-                </Link>
-              </Button>
+                    : location.pathname.startsWith('/manage/events/') ? 'אירועים' : location.pathname.startsWith('/manage/content-pages/') ? 'עמודי תוכן' : location.pathname.startsWith('/manage/texts/') ? 'ניהול טקסטים' : location.pathname.startsWith('/manage/integrations/') ? 'אינטגרציות' : 'טורנירים')
+                }
+              />
             )}
             <Routes>
               <Route

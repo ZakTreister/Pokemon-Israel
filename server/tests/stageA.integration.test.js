@@ -2656,3 +2656,116 @@ test('admin can attach a teacher profile and All-Stars exposes only its public f
   await ok(path, 'PUT', { description: '', photoUploadId: null }, 'admin');
   assert.deepEqual(await publicProfile(), { name: 'Profile Teacher', description: '', photoUrl: '' });
 });
+
+test('staff dashboard includes today before the first round and preserves running and completed status',async()=>{
+ const {clubDateKey}=await import('../../shared/tournamentDomain.js');
+ const now=new Date(),today=clubDateKey(now);
+ const day=new Date(today+'T12:00:00Z');
+ const tomorrow=new Date(+day+86400000);
+ const fixtures=await Tournament.create([
+  {title:'Dashboard today upcoming',description:'Test',date:day,location:'Test hall',registrationDeadline:day,type:'quarterly',status:'upcoming'},
+  {title:'Dashboard today running',description:'Test',date:day,location:'Test hall',registrationDeadline:day,type:'quarterly',status:'upcoming',phase:'running'},
+  {title:'Dashboard today completed',description:'Test',date:day,location:'Test hall',registrationDeadline:day,type:'quarterly',status:'completed'},
+  {title:'Dashboard tomorrow',description:'Test',date:tomorrow,location:'Test hall',registrationDeadline:tomorrow,type:'quarterly',status:'upcoming'},
+ ]);
+ const path='/tournaments/management/club-dashboard';
+ try{
+  assert.equal((await request(path,'GET',undefined,'player')).status,403);
+  for(const role of ['admin','judge']){
+   const rows=await ok(path,'GET',undefined,role);
+   assert.ok(rows.some(t=>t.id===fixtures[0].id&&t.lifecycle==='upcoming'));
+   assert.ok(rows.some(t=>t.id===fixtures[1].id&&t.lifecycle==='active'));
+   assert.ok(rows.some(t=>t.id===fixtures[2].id&&t.lifecycle==='completed'));
+   assert.ok(!rows.some(t=>t.id===fixtures[3].id));
+  }
+ }finally{await Tournament.deleteMany({_id:{$in:fixtures.map(t=>t._id)}});}
+});
+test('manual club registration marks arrival only on the Israel event day, regardless of client flags',async()=>{
+ const {clubDateKey}=await import('../../shared/tournamentDomain.js');
+ const date=clubDateKey(new Date());
+ const tomorrow=clubDateKey(new Date(Date.now()+86400000));
+ const event=await ok('/tournaments','POST',{date,location:'Manual arrival today',type:'quarterly'},'admin',201);
+ const future=await ok('/tournaments','POST',{date:tomorrow,location:'Manual arrival tomorrow',type:'quarterly'},'admin',201);
+ const players=await Player.create([
+   {firstName:'Arrival',lastName:'Present',playerType:'quarterly'},
+   {firstName:'Arrival',lastName:'Advance',playerType:'quarterly'},
+ ]);
+ const base='/tournaments/'+event.id+'/club-participants';
+ const futureBase='/tournaments/'+future.id+'/club-participants';
+ try{
+  assert.equal((await ok(base,'POST',{playerId:players[0].id},'judge',201)).arrived,true);
+  assert.equal((await ok(base,'POST',{playerId:players[1].id,arrived:false},'admin',201)).arrived,true);
+  assert.equal((await ok(futureBase,'POST',{playerId:players[0].id,arrived:true},'judge',201)).arrived,false);
+  const roster=await ok(base,'GET',undefined,'judge');
+  assert.equal(roster.isEventDay,true);
+  assert.ok(roster.registered.every(p=>p.checkedInAt));
+  assert.equal(roster.requireCheckIn,false);
+  const advance=await ok(futureBase,'GET',undefined,'judge');
+  assert.equal(advance.isEventDay,false);
+  assert.equal(advance.registered[0].checkedInAt,null);
+  const saved=await Tournament.findById(event.id);
+  assert.equal(String(saved.clubRegistrations.find(p=>String(p.player)===players[0].id).checkedInBy),staffIds.judge);
+  await ok(base+'/player/'+players[0].id+'/check-in','PUT',{arrived:false},'judge');
+  assert.equal((await ok(base,'GET',undefined,'judge')).registered.find(p=>p.playerId===players[0].id).checkedInAt,null);
+ }finally{await Tournament.deleteMany({_id:{$in:[event.id,future.id]}});await Player.deleteMany({_id:{$in:players.map(p=>p._id)}});}
+});
+
+test('admin tournament list exposes editable details and metadata edit supports all tournament types without mutating competition state',async()=>{
+ const date=new Date('2026-12-08T12:15:30Z');
+ const fixtures=await Tournament.create(['quarterly','inter_team','team_internal'].map(type=>({
+   title:'Details editor '+type,description:'Original description',date,location:'Original hall',
+   registrationDeadline:date,type,status:'completed',phase:'completed',engineVersion:'swiss-v1',
+   maxParticipants:type==='quarterly'?null:128,currentParticipants:1,revision:4,
+   results:[{playerName:'Existing player',position:1,points:3}],
+ })));
+ try{
+   const listed=await ok('/tournaments/management?search=Details%20editor','GET',undefined,'admin');
+   for(const row of fixtures){
+     const entry=listed.items.find(item=>item.id===row.id);
+     assert.equal(entry.description,'Original description');
+     const path='/tournaments/management/'+row.id+'/details';
+     assert.equal((await request(path,'PUT',{title:'Forbidden'},'judge')).status,403);
+     assert.equal((await request(path,'PUT',{title:' '},'admin')).status,400);
+     const result=await ok(path,'PUT',{title:'Updated '+row.type,location:'New hall',status:'upcoming',currentParticipants:0,results:[],
+       ...(row.type==='quarterly'?{date:'2026-12-09',doorsOpenTime:'14:00'}:{})},'admin');
+     assert.equal(result.location,'New hall');
+     const saved=await Tournament.findById(row.id);
+     assert.equal(saved.status,'completed');assert.equal(saved.phase,'completed');
+     assert.equal(saved.currentParticipants,1);assert.equal(saved.results[0].points,3);
+     assert.equal(saved.revision,4);
+     assert.equal(saved.date.toISOString(),row.type==='quarterly'?'2026-12-09T12:00:00.000Z':date.toISOString());
+     if(row.type==='quarterly')assert.equal(saved.doorsOpenTime,'14:00');
+   }
+ }finally{await Tournament.deleteMany({_id:{$in:fixtures.map(row=>row._id)}});}
+});
+
+test('club creation accepts the same editable details as the metadata form',async()=>{
+ const date=new Date(Date.now()+10*86400000).toISOString().slice(0,10);
+ const fields={title:'Unified form club',description:'Custom description',date,location:'Test hall',image:'https://example.com/club.png',doorsOpenTime:'14:00',gamesStartTime:'14:30',estimatedEndTime:'17:00'};
+ assert.equal((await request('/tournaments','POST',{...fields,title:' '},'admin')).status,400);
+ const created=await ok('/tournaments','POST',fields,'admin',201);
+ try{
+  const path='/tournaments/management/'+created.id+'/details';
+  assert.equal((await request(path,'GET',undefined,'judge')).status,403);
+  const editable=await ok(path,'GET',undefined,'admin');
+  for(const key of ['title','description','location','image','doorsOpenTime','gamesStartTime','estimatedEndTime'])assert.equal(editable[key],fields[key],key);
+  assert.ok(editable.date.startsWith(date));
+  const changed=await ok(path,'PUT',{...fields,title:'Edited unified form'},'admin');
+  assert.equal(changed.title,'Edited unified form');
+ }finally{await Tournament.deleteOne({_id:created.id});}
+});
+
+test('obsolete weekly-series parameters cannot create or delete multiple tournaments',async()=>{
+ const date=new Date(Date.now()+10*86400000).toISOString().slice(0,10);
+ const lastTournamentDate=new Date(Date.now()+24*86400000).toISOString().slice(0,10);
+ const title='Single club '+randomUUID();
+ const created=await ok('/tournaments','POST',{title,date,location:'Single club hall',type:'quarterly',isRecurring:true,lastTournamentDate},'admin',201);
+ try{
+  assert.ok(created.id);
+  assert.equal(await Tournament.countDocuments({title}),1);
+  const other=await Tournament.create({title,description:'Existing competition',date:new Date(date+'T12:00:00Z'),registrationDeadline:new Date(date+'T23:59:59Z'),location:'Single club hall',type:'quarterly'});
+  await Tournament.collection.updateMany({_id:{$in:[new mongoose.Types.ObjectId(created.id),other._id]}},{$set:{seriesId:'legacy-series-'+title,isRecurring:true}});
+  await ok('/tournaments/'+created.id+'?permanent=true&deleteSeries=true','DELETE',undefined,'admin');
+  assert.ok(await Tournament.findById(other.id));
+ }finally{await Tournament.deleteMany({title});}
+});

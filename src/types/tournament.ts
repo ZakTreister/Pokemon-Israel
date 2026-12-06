@@ -6,6 +6,9 @@ export interface Tournament {
   description: string;
   date: string;
   location: string;
+  doorsOpenTime?: string;
+  gamesStartTime?: string;
+  estimatedEndTime?: string;
   maxParticipants: number | null;
   currentParticipants: number;
   format: string;
@@ -19,8 +22,6 @@ export interface Tournament {
   participants: TournamentParticipant[];
   results: TournamentResult[];
   clubRegistrations?: ClubTournamentRegistration[];
-  seriesId?: string; // For recurring tournaments
-  isRecurring: boolean;
   type?: 'team_internal' | 'inter_team' | 'quarterly' | null;
   season?: string | null; // Season ID reference
 }

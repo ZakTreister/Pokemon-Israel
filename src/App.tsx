@@ -28,6 +28,7 @@ import QrTournamentRegistrationPage from './pages/manage/QrTournamentRegistratio
 import { ToastProvider } from './components/ui/ToastProvider';
 import { ConfirmProvider } from './components/ui/ConfirmProvider';
 import ManageDashboardPage from './pages/manage/ManageDashboardPage';
+import ClubMainScreenPage from './pages/manage/ClubMainScreenPage';
 
 function App() {
   const dispatch = useAppDispatch();
@@ -71,6 +72,7 @@ function App() {
           </Route>
 
           <Route element={<StaffRoute />}>
+            <Route path="/manage/main-screen/:id" element={<ClubMainScreenPage />} />
             <Route path="/manage/*" element={<ManageDashboardPage />} />
           </Route>
           

@@ -1,6 +1,7 @@
 import { paginate, tournamentQuery } from '../services/pagination.js';
 import { publicTournament } from '../services/publicTournament.js';
 import { tournamentImage } from '../services/tournamentImage.js';
+import { notifyTournament } from '../services/tournamentLive.js';
 import asyncHandler from 'express-async-handler';
 import Event from '../models/eventModel.js';
 import { publicMediaUrl } from '../services/storage/mediaMetadata.js';
@@ -9,7 +10,6 @@ import ClubParticipantRemoval from '../models/clubParticipantRemovalModel.js';
 import Tournament from '../models/tournamentModel.js';
 import User from '../models/userModel.js';
 import { clubDateKey, clubRegistrationOpen, isClubTournament } from '../../shared/tournamentDomain.js';
-import { v4 as uuidv4 } from 'uuid';
 
 
 // A regular/club event is a calendar day. Store it at UTC noon so Israel
@@ -113,11 +113,23 @@ export const getLegacyManagedTournament = asyncHandler(async (req, res) => {
   res.json(t);
 });
 
-// @desc    Create a tournament (single or recurring)
+// @desc    Create a tournament
 // @route   POST /api/tournaments
 // @access  Private/Admin
+const clubTimeFields=['doorsOpenTime','gamesStartTime','estimatedEndTime'];
+function clubTimes(body,res){
+ const values={};
+ for(const key of clubTimeFields){
+   if(body[key]===undefined)continue;
+   if(typeof body[key]!=='string'||! /^(?:$|(?:[01]\d|2[0-3]):[0-5]\d)$/.test(body[key])){
+     res.status(400);throw new Error('יש להזין שעה תקינה בפורמט HH:MM');
+   }
+   values[key]=body[key];
+ }
+ return values;
+}
 export const createTournament = asyncHandler(async (req, res) => {
-  const { date, location, isRecurring = false, lastTournamentDate } = req.body;
+  const { date, location } = req.body;
   if (typeof location !== 'string' || !location.trim() || !date) {
     res.status(400);
     throw new Error('תאריך ומיקום הם שדות חובה');
@@ -134,19 +146,9 @@ export const createTournament = asyncHandler(async (req, res) => {
     res.status(400);
     throw new Error('תאריך לא תקין');
   }
-  if (isRecurring && !lastTournamentDate) {
-    res.status(400);
-    throw new Error('יש לבחור תאריך אחרון לטורניר שבועי');
-  }
-  const lastDay = isRecurring && club ? calendarInput(lastTournamentDate) : null;
-  const lastDate = isRecurring ? (club ? clubEventDay(lastDay) : new Date(lastTournamentDate)) : null;
-  if (isRecurring && (Number.isNaN(lastDate.getTime()) || lastDate < tournamentDate)) {
-    res.status(400);
-    throw new Error('התאריך האחרון חייב להיות בתאריך הטורניר הראשון או אחריו');
-  }
   const eventId = req.body.eventId;
   if (eventId != null) {
-    if (!club || isRecurring || typeof eventId !== 'string' || !/^[a-f\d]{24}$/i.test(eventId) || !(await Event.exists({_id:eventId,category:'club'}))) {
+    if (!club || typeof eventId !== 'string' || !/^[a-f\d]{24}$/i.test(eventId) || !(await Event.exists({_id:eventId,category:'club'}))) {
       res.status(400);
       throw new Error('יש לבחור אירוע חוגים תקין לטורניר יחיד');
     }
@@ -155,43 +157,23 @@ export const createTournament = asyncHandler(async (req, res) => {
       throw new Error('יש לבחור תאריך עתידי');
     }
   }
+  for(const key of ['title','description']){
+    if(req.body[key]!==undefined&&(typeof req.body[key]!=='string'||!req.body[key].trim())){res.status(400);throw new Error('יש להזין שם ותיאור תקינים');}
+  }
+  const customTitle=req.body.title?.trim();
+  const customDescription=req.body.description?.trim();
   const baseTournamentData = {
     ...(eventId != null ? {eventId} : {}),
-    title: `טורניר פוקימון - ${location.trim()}`,
-    description: `טורניר פוקימון ב${location.trim()}`,
+    title: customTitle||`טורניר פוקימון - ${location.trim()}`,
+    description: customDescription||`טורניר פוקימון ב${location.trim()}`,
     location: location.trim(),
+    ...(club?clubTimes(req.body,res):{}),
     type,
     // A club event has no participant limit. Preserve legacy caps for other event types.
     maxParticipants: club ? null : (req.body.maxParticipants ?? 32),
     registrationDeadline: club ? clubEndDay(firstDay) : new Date(tournamentDate),
     image: tournamentImage(req.body.image),
-    isRecurring: Boolean(isRecurring),
   };
-  if (isRecurring) {
-    const seriesId = uuidv4();
-    const createdTournaments = [];
-    let currentDate = new Date(tournamentDate);
-    let weekNumber = 1;
-    while (currentDate <= lastDate) {
-      const day = currentDate.toISOString().slice(0, 10);
-      const saved = await Tournament.create({
-        ...baseTournamentData,
-        title: `טורניר פוקימון שבועי - ${location.trim()} (שבוע ${weekNumber})`,
-        description: `טורניר פוקימון שבועי ב${location.trim()} - שבוע ${weekNumber}`,
-        date: new Date(currentDate),
-        registrationDeadline: club ? clubEndDay(day) : new Date(currentDate),
-        seriesId,
-      });
-      createdTournaments.push(saved);
-      currentDate.setUTCDate(currentDate.getUTCDate() + 7);
-      weekNumber++;
-    }
-    return res.status(201).json({
-      message: `Created ${createdTournaments.length} recurring tournaments`,
-      tournaments: createdTournaments,
-      seriesId,
-    });
-  }
   return res.status(201).json(await Tournament.create({
     ...baseTournamentData,
     date: tournamentDate,
@@ -201,19 +183,9 @@ export const createTournament = asyncHandler(async (req, res) => {
 // @desc    Update a tournament
 // @route   PUT /api/tournaments/:id
 // @access  Private/Admin
-export const updateTournament = asyncHandler(async (req, res) => {
-  const tournament = await Tournament.findOne({
-    _id: req.params.id,
-    $or: [
-      { engineVersion: { $ne: 'swiss-v1' } },
-      { type: 'quarterly' },
-    ],
-  });
-  if (!tournament) {
-    res.status(404);
-    throw new Error('Tournament not found');
-  }
+function applyTournamentDetails(tournament,req,res){
   const club = isClubTournament(tournament);
+  if(club)Object.assign(tournament,clubTimes(req.body,res));
   if (req.body.date !== undefined) {
     if (club) {
       const day = calendarInput(req.body.date);
@@ -243,6 +215,22 @@ export const updateTournament = asyncHandler(async (req, res) => {
     }
     tournament.image = tournamentImage(req.body.image);
   }
+  return club;
+}
+
+export const updateTournament = asyncHandler(async (req, res) => {
+  const tournament = await Tournament.findOne({
+    _id: req.params.id,
+    $or: [
+      { engineVersion: { $ne: 'swiss-v1' } },
+      { type: 'quarterly' },
+    ],
+  });
+  if (!tournament) {
+    res.status(404);
+    throw new Error('Tournament not found');
+  }
+  const club=applyTournamentDetails(tournament,req,res);
   // Existing team/encounter behavior remains unchanged. Club events are unlimited.
   if (club) tournament.maxParticipants = null;
   else if (req.body.maxParticipants !== undefined)
@@ -252,17 +240,25 @@ export const updateTournament = asyncHandler(async (req, res) => {
   res.json(saved);
 });
 
-// @desc    Get tournaments by series
-// @route   GET /api/tournaments/series/:seriesId
-// @access  Public
-export const getTournamentsBySeries = asyncHandler(async (req, res) => {
-  const tournaments = await Tournament.find({ seriesId: req.params.seriesId, engineVersion: { $ne: 'swiss-v1' } })
-    .populate('results.deck', 'archetype image iconImage1 iconImage2 attackerImage1 attackerImage2')
-    .sort({ date: 1 });
-  const covers=await eventCoverMap(tournaments);
-  res.json(tournaments.map(t=>publicTournament(t,false,coverFor(t,covers))));
+// Admin-only raw metadata (not the public DTO's inherited event cover).
+export const getTournamentDetailsForEdit=asyncHandler(async(req,res)=>{
+ if(!/^[a-f\d]{24}$/i.test(req.params.id)){res.status(404);throw new Error('הטורניר לא נמצא');}
+ const t=await Tournament.findById(req.params.id).select('title description date location image type doorsOpenTime gamesStartTime estimatedEndTime');
+ if(!t){res.status(404);throw new Error('הטורניר לא נמצא');}
+ res.set('Cache-Control','no-store').json(t);
 });
 
+// Admin-only metadata editor for all tournament engines, including completed competitions.
+export const updateTournamentDetails=asyncHandler(async(req,res)=>{
+ if(!/^[a-f\d]{24}$/i.test(req.params.id)){res.status(404);throw new Error('הטורניר לא נמצא');}
+ const tournament=await Tournament.findById(req.params.id);
+ if(!tournament){res.status(404);throw new Error('הטורניר לא נמצא');}
+ applyTournamentDetails(tournament,req,res);
+ const saved=await tournament.save();
+ notifyTournament(req,saved);
+ res.json({id:saved.id,title:saved.title,description:saved.description,date:saved.date,location:saved.location,image:saved.image,type:saved.type||'quarterly',
+   doorsOpenTime:saved.doorsOpenTime,gamesStartTime:saved.gamesStartTime,estimatedEndTime:saved.estimatedEndTime});
+});
 
 // @desc    Register for tournament
 // @route   POST /api/tournaments/:id/register

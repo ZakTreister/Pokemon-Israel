@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import TournamentDetailsEditButton from '../../features/tournaments/components/TournamentDetailsEditButton';
 import { useParams } from 'react-router-dom';
 import { useAppSelector } from '../../hooks/redux';
 import api from '../../services/api';
@@ -194,6 +195,7 @@ export default function InterTeamManagePage(){
    <section className="space-y-5" dir="rtl">
    <header className="flex flex-wrap items-center justify-between gap-3">
      <div><h2 className="text-2xl font-extrabold">{data.title}</h2><p>{data.phase==='completed'?'הסתיים':data.phase==='running'?'🔴 LIVE':'בהכנה'}</p></div>
+     {user?.role==='admin'&&<TournamentDetailsEditButton id={id} onSaved={()=>{void reload().catch(e=>setError(requestError(e)));}}/>}
    </header>
    {error&&<p role="alert" className="text-destructive">{error}</p>}
    <InterTeamScoreboard sides={sides.map(team=>{

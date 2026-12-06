@@ -6,9 +6,9 @@ const integrationSchema=new mongoose.Schema({
  name:{type:String,required:true,trim:true},spreadsheetId:{type:String,default:''},tab:{type:String,default:''},
  fields:{fullName:{type:String,default:''},city:String,externalId:String,email:String},
  filterColumns:[String],mappings:[mappingSchema],enabled:{type:Boolean,default:false},draft:{type:Boolean,default:false},
- deletedAt:Date,emailEnabled:{type:Boolean,default:false},emailSubject:{type:String,default:''},emailHtml:{type:String,default:''},
+ deletedAt:Date,emailEnabled:{type:Boolean,default:false},emailSenderName:{type:String,default:''},emailSubject:{type:String,default:''},emailHtml:{type:String,default:''},
  syncTime:{type:String,default:DEFAULT_SYNC_TIME,validate:{validator:validSyncTime,message:'שעת סנכרון אינה תקינה'}},
- lastScheduledDay:String,lastScheduledAttemptAt:Date,lastScheduledRunAt:Date,
+ scheduleConfiguredAt:Date,lastScheduledDay:String,lastScheduledAttemptAt:Date,lastScheduledRunAt:Date,
  lastRunAt:Date,lastSummary:{type:mongoose.Schema.Types.Mixed,default:null},
 },{timestamps:true});
 const registrationSchema=new mongoose.Schema({
@@ -26,7 +26,7 @@ const registrationSchema=new mongoose.Schema({
 registrationSchema.index({integrationId:1,sourceKey:1},{unique:true});
 registrationSchema.index({playerId:1,sourceTournamentId:1});
 registrationSchema.index({playerId:1,'transfers.from':1});
-const emailTemplateSchema=new mongoose.Schema({key:{type:String,unique:true},subject:String,html:String});
+const emailTemplateSchema=new mongoose.Schema({key:{type:String,unique:true},subject:String,html:String,senderName:{type:String,default:''}});
 export const RegistrationEmailTemplate=mongoose.model('RegistrationEmailTemplate',emailTemplateSchema);
 export const RegistrationIntegration=mongoose.model('RegistrationIntegration',integrationSchema);
 export const ExternalRegistration=mongoose.model('ExternalRegistration',registrationSchema);

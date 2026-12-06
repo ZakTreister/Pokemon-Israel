@@ -9,6 +9,8 @@ import { useAppSelector } from '../../hooks/redux';
 import { requestError } from '../../utils/requestError';
 import { useConfirm } from '../../components/ui/ConfirmProvider';
 import Button from '../../components/ui/Button';
+import ClubTournamentEditDialog from '../../features/tournaments/components/ClubTournamentEditDialog';
+import type {TournamentEntry} from '../../features/tournaments/hooks/useTournamentList';
 interface Entry {
   id: string;
   title: string;
@@ -29,6 +31,7 @@ export default function ManageTournaments() {
   const { filters, setFilters } = list;
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [editing,setEditing]=useState<TournamentEntry|null>(null);
   const remove = async (entry: Entry) => {
     let permanent = false;
     if (
@@ -62,27 +65,15 @@ export default function ManageTournaments() {
       <div className="flex flex-wrap gap-3">
         {user?.role === 'admin' && (
           <Button asChild>
-            <Link to="/manage/tournaments/regular">צור טורניר חוגים</Link>
+            <Link to={{pathname:"/manage/tournaments/regular",search:list.query}}>צור טורניר חוגים</Link>
           </Button>
         )}
         <Button asChild variant="outline">
           <Link to="/manage/teams">פתח טורניר מעמוד נבחרת</Link>
         </Button>
-        {user?.role === 'admin' && (
-          <details>
-            <summary className="cursor-pointer font-bold p-2">
-              עוד פעולות
-            </summary>
-            <Button contextual disabled variant="outline">
-              ייבוא היסטוריית חוגים מ־Excel · בקרוב
-            </Button>
-            <p className="text-sm text-muted-foreground p-2">
-              ייבוא כחמש שנות תוצאות חוגים ייפתח לאחר קבלת הקובץ. טורניר פנימי
-              היסטורי מזינים מעמוד הנבחרת.
-            </p>
-          </details>
-        )}
+
       </div>
+      {editing&&<ClubTournamentEditDialog key={editing.id} tournament={editing} onClose={()=>setEditing(null)} onSaved={()=>{setEditing(null);void list.reload();}}/>}
       <TournamentFilters value={filters} onChange={setFilters} buttonMode />
       {(error || list.error) && (
         <p role="alert" className="text-destructive">
@@ -99,10 +90,11 @@ export default function ManageTournaments() {
               tournament={t}
               actions={
                 <>
+                  {user?.role==='admin'&&<Button size="sm" variant="outline" onClick={()=>setEditing(t)}>ערוך פרטים</Button>}
                   {t.eventId && <Button asChild size="sm" variant="outline"><Link to={`/manage/events/${t.eventId}`}>אירוע משויך</Link></Button>}
                   <Button asChild size="sm" variant="outline">
                     <Link
-                      to={
+                      to={{pathname:
                         t.canManage
                           ? t.type === 'inter_team' && t.engineVersion === 'swiss-v1'
                             ? `/manage/inter-team/${t.id}`
@@ -113,8 +105,9 @@ export default function ManageTournaments() {
                               : `/manage/tournaments/regular/${t.id}`
                           : t.type === 'inter_team' && t.engineVersion === 'swiss-v1'
                             ? `/manage/inter-team/${t.id}`
-                            : `/tournaments/${t.id}`
-                      }
+                            : `/tournaments/${t.id}`,
+                        search:t.canManage?list.query:undefined
+                      }}
                     >
                       {t.canManage ? 'ניהול טורניר' : 'פרטים ותוצאות'}
                     </Link>

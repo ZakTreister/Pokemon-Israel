@@ -16,6 +16,7 @@ interface RoundTimerProps {
   endpoint: string;
   notification?: RoundTimerNotification | null;
   readOnly?: boolean;
+  compact?: boolean;
   publicSnapshot?: RoundTimerSnapshot;
   receivedAt?: number;
 }
@@ -32,7 +33,7 @@ const formatTime = (seconds: number) => {
 };
 
 export default function RoundTimer({
-  tournamentId, roundNumber, endpoint, notification, readOnly = false, publicSnapshot, receivedAt,
+  tournamentId, roundNumber, endpoint, notification, readOnly = false, compact = false, publicSnapshot, receivedAt,
 }: RoundTimerProps) {
   const [snapshot, setSnapshot] = useState<SyncedSnapshot | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -146,24 +147,24 @@ export default function RoundTimer({
       aria-label={`טיימר סבב ${roundNumber}`}
       className={full
         ? 'fixed inset-0 z-[70] flex flex-col items-center justify-center gap-6 overflow-y-auto bg-slate-950 p-5 text-white sm:p-8'
-        : 'space-y-3 rounded-xl border border-slate-200 bg-white p-4 text-slate-900 shadow-sm'}
+        : (compact?'space-y-1 rounded-lg border border-slate-200 bg-white p-2 text-slate-900':'space-y-3 rounded-xl border border-slate-200 bg-white p-4 text-slate-900 shadow-sm')}
     >
       <div className={full ? 'flex w-full max-w-6xl items-center justify-between' : 'flex items-center justify-between gap-3'}>
         <h3 className={full ? 'flex items-center gap-2 text-xl font-bold sm:text-3xl' : 'flex items-center gap-2 font-bold'}>
           <Timer aria-hidden="true" /> טיימר סבב {roundNumber}
         </h3>
-        <Button type="button" variant="outline" size="icon"
+        {!compact&&<Button type="button" variant="outline" size="icon"
           className={full ? 'border-slate-400 bg-slate-900 text-white hover:bg-slate-800' : ''}
           title={full ? 'צא ממסך מלא' : 'הגדל טיימר למסך מלא'}
           aria-label={full ? 'צמצם טיימר' : 'הגדל טיימר למסך מלא'}
           onClick={() => setFull(value => !value)}>
           {full ? <Minimize2 aria-hidden="true" size={20} /> : <Maximize2 aria-hidden="true" size={20} />}
-        </Button>
+        </Button>}
       </div>
 
       <div className={full ? 'w-full max-w-6xl text-center' : 'text-center'}>
         <div dir="ltr" role="timer"
-          className={`font-mono font-extrabold tracking-tight tabular-nums ${full ? 'text-[clamp(4.5rem,18vw,17rem)]' : 'text-5xl sm:text-7xl'} ${color}`}>
+          className={`font-mono font-extrabold tracking-tight tabular-nums ${full ? 'text-[clamp(4.5rem,18vw,17rem)]' : compact?'text-4xl sm:text-5xl':'text-5xl sm:text-7xl'} ${color}`}>
           {timer ? formatTime(remaining) : '—:—'}
         </div>
         <p className={full ? 'mt-2 text-xl font-bold sm:text-3xl' : 'text-sm font-semibold'}>{timer ? status : 'טוען טיימר…'}</p>

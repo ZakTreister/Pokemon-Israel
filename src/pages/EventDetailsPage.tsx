@@ -1,3 +1,4 @@
+import PageBackButton from '../components/ui/PageBackButton';
 import { Card } from '../components/ui/Card';
 import { useEffect,useState } from 'react';
 import { Link,useParams } from 'react-router-dom';
@@ -26,7 +27,7 @@ function EventDetails({id}:{id:string}){
  <p className="text-sm font-bold text-white/90" aria-label="סוג ותאריך האירוע">{event.category==='club'?'אירוע חוגים':'אירוע אולסטארז'} {event.startDate&&'· '+new Date(event.startDate).toLocaleDateString('he-IL')}</p>
  </PageHero>
  <div className="container py-8 space-y-8">
- <Link className="font-bold text-blue-500" to="/tournaments">→ לכל האירועים</Link>
+ <PageBackButton to="/tournaments" label="חזרה לאירועים"/>
  <>
  {(event.bodyHtml||event.mobileEnabled&&event.mobileHtml)&&<Card variant="public" className="p-5" role="article" aria-label="תוכן האירוע"><SafeHtml html={event.bodyHtml||''} mobileHtml={event.mobileHtml} mobileEnabled={event.mobileEnabled}/></Card>}
  {!!event.updates?.length&&<section className="space-y-4" aria-label="עדכונים"><h2 className="text-2xl font-extrabold">עדכונים</h2>

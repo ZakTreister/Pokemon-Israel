@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { isAxiosError } from 'axios';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate,useLocation } from 'react-router-dom';
 import Button from '../../../components/ui/Button';
 import { useConfirm } from '../../../components/ui/ConfirmProvider';
 import { clubTournamentRounds } from '../../../services/clubTournamentRounds';
@@ -16,12 +16,13 @@ interface ClubTournamentInfo {
 }
 export default function ClubTournamentStartAction({ tournament }: { tournament: ClubTournamentInfo }) {
   const navigate = useNavigate();
+  const {search}=useLocation();
   const { showConfirm } = useConfirm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const started = tournament.engineVersion === 'swiss-v1';
   if (tournament.type && tournament.type !== 'quarterly') return null;
-  const roundsUrl = `/manage/tournaments/regular/${tournament.id}/rounds`;
+  const roundsUrl = `/manage/tournaments/regular/${tournament.id}/rounds${search}`;
   const start = async () => {
     if (busy) return;
     if (!(await showConfirm({

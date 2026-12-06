@@ -18,20 +18,23 @@ import {
   getTournamentById,
   createTournament,
   updateTournament,
+  updateTournamentDetails,
+  getTournamentDetailsForEdit,
   registerForTournament,
   unregisterFromTournament,
   addParticipant,
   removeParticipant,
   submitTournamentResults,
   getTournamentResults,
-  getTournamentsBySeries,
 } from '../controllers/tournamentController.js';
 
 import {
   getManagedTournaments,
+  getDashboardClubTournaments,
   deleteTournament,
 } from '../controllers/tournamentManagementController.js';
 const router = express.Router();
+router.get('/management/club-dashboard', protect, authorize('admin','judge'), getDashboardClubTournaments);
 router.get('/management/legacy', protect, admin, getLegacyManagedTournaments);
 router.get(
   '/management/legacy/:id',
@@ -46,6 +49,8 @@ router.get(
   getManagedTournaments,
 );
 
+router.get('/management/:id/details', protect, admin, getTournamentDetailsForEdit);
+router.put('/management/:id/details', protect, admin, updateTournamentDetails);
 router.get('/summary', getTournamentSummary);
 router.get('/live', getLiveClubTournaments);
 const clubRoundScope = (req, res, next) => { req.clubSwiss = true; next(); };
@@ -80,8 +85,6 @@ router
   .get(getTournamentById)
   .put(protect, admin, updateTournament)
   .delete(protect, admin, deleteTournament);
-
-router.get('/series/:seriesId', getTournamentsBySeries);
 
 router
   .route('/:id/register')

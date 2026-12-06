@@ -8,7 +8,7 @@ import {RegistrationIntegration,ExternalRegistration,RegistrationEmailTemplate} 
 import {readSheet,spreadsheetId,sharingAccountInfo} from '../services/googleRegistrationSheets.js';
 import {syncRegistrationIntegration,resolveRegistration,withRegistrationLock} from '../services/registrationSync.js';
 import {getDefaultTemplate,validateTemplate,renderTicket,testValues,newTicket,sendRegistrationTickets,ticketSendQuery} from '../services/registrationEmail.js';
-import {sendEmail,validAddress,emailErrorDescription} from '../services/emailService.js';
+import {sendEmail,validAddress,emailErrorDescription,validateSenderName} from '../services/emailService.js';
 const router=express.Router();
 router.use(protect,admin,(_req,res,next)=>{res.set('Cache-Control','no-store');next();});
 const safe=fn=>asyncHandler(async(req,res)=>{try{await fn(req,res);}catch(error){res.status(400).json({message:error?.code==='INVALID_SYNC_TIME'?'יש לבחור שעת סנכרון תקינה בפורמט HH:MM':'הפעולה נכשלה. בדקו את החיבור, הגדרות המיפוי וסטטוס הטורניר.'});}});
@@ -20,19 +20,19 @@ router.get('/google-account',safe(async(_req,res)=>{
 }));
 router.get('/email-template',safe(async(_req,res)=>res.json(await getDefaultTemplate())));
 router.put('/email-template',safe(async(req,res)=>{
- const template=validateTemplate(req.body.subject,req.body.html);
+ const template=validateTemplate(req.body.subject,req.body.html,req.body.senderName);
  await RegistrationEmailTemplate.updateOne({key:'registration'},{$set:template},{upsert:true});
  res.json(template);
 }));
 router.post('/email-preview',safe(async(req,res)=>{
- const template=validateTemplate(req.body.subject,req.body.html);
- const {subject,html}=renderTicket(template,testValues,newTicket(),{preview:true});
- res.json({subject,html});
+ const template=validateTemplate(req.body.subject,req.body.html,req.body.senderName);
+ const {subject,html,senderName}=renderTicket(template,testValues,newTicket(),{preview:true});
+ res.json({subject,html,senderName});
 }));
 router.post('/email-test',safe(async(req,res)=>{
  if(!validAddress(req.body.to))return res.status(400).json({message:'כתובת בדיקה אינה תקינה'});
  let template;
- try{template=validateTemplate(req.body.subject,req.body.html);}catch{return res.status(400).json({message:'תבנית המייל אינה תקינה. בדקו את הנושא, משתני התבנית וקוד ה-QR. [INVALID_TEMPLATE]'});}
+ try{template=validateTemplate(req.body.subject,req.body.html,req.body.senderName);}catch{return res.status(400).json({message:'תבנית המייל אינה תקינה. בדקו את הנושא, משתני התבנית וקוד ה-QR. [INVALID_TEMPLATE]'});}
  let message;
  try{message=renderTicket(template,testValues,newTicket());}catch{return res.status(400).json({message:'יצירת כרטיס הבדיקה נכשלה. בדקו את תבנית המייל. [TICKET_RENDER_FAILED]'});}
  try{
@@ -84,16 +84,18 @@ async function config(body){
  const emailSubject=String(body.emailSubject||''),emailHtml=String(body.emailHtml||'');
  const override=emailSubject||emailHtml?validateTemplate(emailSubject,emailHtml):{subject:'',html:''};
  if(!draft&&body.emailEnabled===true&&!fields.email)throw new Error('email column required');
- return {name,spreadsheetId:id,tab,fields,filterColumns,mappings,draft,...(body.syncTime!==undefined?{syncTime:body.syncTime}:{}),enabled:!draft&&body.enabled===true,emailEnabled:!draft&&body.emailEnabled===true,emailSubject:override.subject,emailHtml:override.html};
+ return {name,spreadsheetId:id,tab,fields,filterColumns,mappings,draft,...(body.syncTime!==undefined?{syncTime:body.syncTime}:{}),enabled:!draft&&body.enabled===true,emailEnabled:!draft&&body.emailEnabled===true,emailSubject:override.subject,emailHtml:override.html,...(body.emailSenderName!==undefined?{emailSenderName:validateSenderName(body.emailSenderName)}:{})};
 }
-router.post('/',safe(async(req,res)=>res.status(201).json(await RegistrationIntegration.create(await config(req.body)))));
+router.post('/',safe(async(req,res)=>res.status(201).json(await RegistrationIntegration.create({...await config(req.body),scheduleConfiguredAt:new Date()}))));
 router.put('/:id',safe(async(req,res)=>{
  const next=await config(req.body);
  await withRegistrationLock(async()=>{
  const current=await get(req.params.id);
  if(await ExternalRegistration.exists({integrationId:current._id})&&(current.spreadsheetId!==next.spreadsheetId||current.tab!==next.tab||['fullName','city','externalId'].some(k=>(current.fields[k]||'')!==next.fields[k])))throw new Error('cannot replace imported source identity');
  // Re-arm under the same lock used by the scheduler; ordinary saves do not reset it.
- applySyncTimeChange(current,next.syncTime);
+ const now=new Date();
+  applySyncTimeChange(current,next.syncTime,now);
+  current.scheduleConfiguredAt=now;
  Object.assign(current,next);res.json(await current.save());
  });
 }));

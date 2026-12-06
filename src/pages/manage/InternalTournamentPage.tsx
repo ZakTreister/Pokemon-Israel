@@ -1,4 +1,5 @@
 import { isAxiosError } from 'axios';
+import TournamentDetailsEditButton from '../../features/tournaments/components/TournamentDetailsEditButton';
 import { subscribeTournament } from '../../services/tournamentLive';
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -411,6 +412,8 @@ export default function InternalTournamentPage({ mode = 'team' }: { mode?: 'team
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-xl sm:text-2xl font-bold">{tournament.title}</h2>
+            {role==='admin'&&<TournamentDetailsEditButton id={id} onSaved={()=>{void reload();}}/>}
+            {club&&<Button asChild variant="outline"><Link to={`/manage/main-screen/${id}?from=rounds`}>פתיחת מסך ראשי</Link></Button>}
             {!club && (
               <Badge variant={tournament.practiceOnly ? 'warning' : 'info'}>
                 {tournament.practiceOnly
@@ -419,11 +422,7 @@ export default function InternalTournamentPage({ mode = 'team' }: { mode?: 'team
               </Badge>
             )}
           </div>
-          {club ? (
-            <Link to={`/manage/tournaments/regular/${id}`} className="text-blue-500">
-              ← פרטי טורניר חוגים
-            </Link>
-          ) : (
+          {!club && (
             <Link to={`/manage/teams/${tournament.team}`} className="text-blue-500">
               {tournament.teamNameSnapshot}
             </Link>

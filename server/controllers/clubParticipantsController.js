@@ -93,6 +93,7 @@ export const getClubParticipants = asyncHandler(async (req, res) => {
     registered,
     removed:removed.map(row=>({id:String(row._id),source:row.source,registrationId:String(row.registrationId),playerId:row.playerId?String(row.playerId):null,name:row.name,city:row.city,removedAt:row.removedAt})),
     requireCheckIn: !!tournament.requireCheckIn,
+    isEventDay: clubDateKey(tournament.date)===clubDateKey(new Date()),
     available: clubRegistrationOpen(tournament) ? availablePlayers
       .filter(player => !player.user || !excludedUsers.has(String(player.user)))
       .map(player => ({
@@ -106,8 +107,11 @@ export const getClubParticipants = asyncHandler(async (req, res) => {
 
 export const addClubParticipant = asyncHandler(async (req, res) => {
   const tournament = await getClub(req.params.id);
-  if (!clubRegistrationOpen(tournament)) fail(409, 'ההרשמה לטורניר נסגרה');
+  const now=new Date();
+  if (!clubRegistrationOpen(tournament,now)) fail(409, 'ההרשמה לטורניר נסגרה');
   const { playerId } = req.body;
+  // Staff walk-ins on the event day arrive immediately; advance signups do not.
+  const arrived=clubDateKey(tournament.date)===clubDateKey(now);
   if (!isId(playerId)) fail(400, 'מזהה שחקן לא תקין');
   const player = await Player.findById(playerId);
   if (!player || !player.isActive || !['quarterly', 'team'].includes(player.playerType))
@@ -133,13 +137,14 @@ export const addClubParticipant = asyncHandler(async (req, res) => {
     $push: { clubRegistrations: {
       player: player._id,
       nameSnapshot: (player.firstName + ' ' + player.lastName).trim(),
-      citySnapshot: player.city || '', registeredAt: new Date(),
+      citySnapshot: player.city || '', registeredAt: now,
+      checkedInAt: arrived?now:null, checkedInBy: arrived?req.user._id:null,
     } },
     $inc: { currentParticipants: 1, revision: 1, __v: 1 },
   }, { new: true, runValidators: true });
   if (!updated) fail(409, 'רשימת המשתתפים השתנתה. רעננו ונסו שוב', 'STALE_REVISION');
   notifyTournament(req, updated);
-  res.status(201).json({ message: 'השחקן צורף לטורניר' });
+  res.status(201).json({ message: 'השחקן צורף לטורניר',arrived });
 });
 
 // Serialize staff membership changes with import and email jobs, and commit roster,

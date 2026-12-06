@@ -1,10 +1,11 @@
 import type { RequestError } from '../../types/api';
 import { useEffect, useState } from 'react';
 import { useNavigate,useSearchParams } from 'react-router-dom';
+import {tournamentListReturn} from '../../../shared/tournamentListState.js';
 import { useAppDispatch, useAppSelector } from '../../hooks/redux';
 import { fetchTournaments } from '../../features/tournaments/tournamentsSlice';
 import { fetchDecks } from '../../features/decks/decksSlice';
-import { Plus, Calendar, MapPin, User, Search, X, Trash2, Edit, Eye } from 'lucide-react';
+import { Plus, Calendar, MapPin, User, Search, Trash2, Edit, Eye } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
 import { selectLegacyTournamentList } from '../../features/tournaments/utils/legacyTournamentList';
@@ -13,7 +14,7 @@ import { Tournament } from '../../types/tournament';
 import api from '../../services/api';
 import { useToast } from '../../components/ui/ToastProvider';
 import { useConfirm } from '../../components/ui/ConfirmProvider';
-import { clubDateKey } from '../../../shared/tournamentDomain';
+import ClubTournamentEditDialog from '../../features/tournaments/components/ClubTournamentEditDialog';
 
 interface StandingsRow {
   position: number;
@@ -25,14 +26,6 @@ interface StandingsRow {
   needsPlayerSelection?: boolean;
 }
 
-interface TournamentFormData {
-  date: string;
-  location: string;
-  image: string;
-  isRecurring: boolean;
-  lastTournamentDate: string;
-}
-
 interface DeckSuggestion {
   id: string;
   archetype: string;
@@ -41,6 +34,7 @@ interface DeckSuggestion {
 export default function AdminTournaments({ embeddedCreate = false, eventContext }: { embeddedCreate?: boolean; eventContext?: { id: string; onClose: () => void; onSaved: () => void } }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const returnUrl=tournamentListReturn(searchParams.toString());
   const eventId = eventContext?.id || searchParams.get('eventId');
   const dispatch = useAppDispatch();
   const { showToast } = useToast();
@@ -55,18 +49,10 @@ export default function AdminTournaments({ embeddedCreate = false, eventContext 
   const [isEditing, setIsEditing] = useState(false);
   const [standingsInput, setStandingsInput] = useState('');
   const [parsedStandings, setParsedStandings] = useState<StandingsRow[]>([]);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [formData, setFormData] = useState<TournamentFormData>({
-    date: '',
-    location: '',
-    image: '',
-    isRecurring: false,
-    lastTournamentDate: '',
-  });
 
   useEffect(() => {
-    if (embeddedCreate && !showTournamentModal && !eventContext) navigate('/manage/tournaments');
-  }, [embeddedCreate, showTournamentModal, navigate, eventContext]);
+    if (embeddedCreate && !showTournamentModal && !eventContext) navigate(returnUrl);
+  }, [embeddedCreate, showTournamentModal, navigate, eventContext,returnUrl]);
 
   // Deck autocomplete states
   const [deckInputs, setDeckInputs] = useState<Record<number, string>>({});
@@ -85,102 +71,13 @@ export default function AdminTournaments({ embeddedCreate = false, eventContext 
     filterStatus,
   );
 
-  const resetForm = () => {
-    setFormData({
-      date: '',
-      location: '',
-      image: '',
-      isRecurring: false,
-      lastTournamentDate: '',
-    });
-  };
-
-  const formatDateForInput = (dateString: string) => clubDateKey(dateString);
-
-  const handleCreateTournament = () => {
-    setIsEditing(false);
-    setSelectedTournament(null);
-    resetForm();
-    setShowTournamentModal(true);
-  };
-
-  const handleEditTournament = (tournament: Tournament) => {
-    setIsEditing(true);
-    setSelectedTournament(tournament);
-    
-    // Club tournaments use an Israel calendar date, never a time of day.
-    const formattedDate = formatDateForInput(tournament.date);
-    
-    setFormData({
-      date: formattedDate,
-      location: tournament.location,
-      image: tournament.image,
-      isRecurring: tournament.isRecurring || false,
-      lastTournamentDate: '',
-    });
-    setShowTournamentModal(true);
-  };
-
-  const closeTournamentModal = () => {
-    if (isSubmitting) return;
-    if (eventContext) eventContext.onClose();
-    else setShowTournamentModal(false);
-  };
-
-  const handleSubmitTournament = async () => {
-    if (isSubmitting) return;
-    try {
-      setIsSubmitting(true);
-      
-      // Validate required fields
-      if (!formData.date || !formData.location) {
-        showToast('אנא מלא את כל השדות הנדרשים', 'warning');
-        return;
-      }
-
-      // If recurring is selected for new tournament, validate last tournament date
-      if (!isEditing && formData.isRecurring && !formData.lastTournamentDate) {
-        showToast('אנא הזן תאריך טורניר אחרון עבור טורניר שבועי', 'warning');
-        return;
-      }
-
-      if (isEditing && selectedTournament) {
-        // Update existing tournament - now using id consistently
-        const updateData = {
-          date: formData.date,
-          location: formData.location,
-          image: formData.image
-        };
-        
-        await api.put(`/api/tournaments/${selectedTournament.id}`, updateData);
-        showToast('הטורניר עודכן בהצלחה!', 'success');
-      } else {
-        // Create new tournament(s)
-        const response = await api.post('/api/tournaments', { ...formData, ...(eventId ? { eventId } : {}) });
-        
-        if (formData.isRecurring) {
-          showToast(`נוצרו ${response.data.tournaments?.length || 'מספר'} טורנירים שבועיים בהצלחה!`, 'success');
-        } else {
-          showToast('הטורניר נוצר בהצלחה!', 'success');
-        }
-      }
-      
-      // Refresh tournaments list
-      if (!embeddedCreate) dispatch(fetchTournaments('management'));
-      
-      // Reset form and close modal
-      resetForm();
-      setShowTournamentModal(false);
-      setSelectedTournament(null);
-      eventContext?.onSaved();
-      
-    } catch (caughtError) {
-      const error = caughtError as RequestError;
-      console.error('Error with tournament:', error);
-      showToast(error.response?.data?.message || 'שגיאה בעיבוד הטורניר', 'error');
-    } finally {
-      setIsSubmitting(false);
-    }
+  const handleCreateTournament=()=>{setIsEditing(false);setSelectedTournament(null);setShowTournamentModal(true);};
+  const handleEditTournament=(tournament:Tournament)=>{setIsEditing(true);setSelectedTournament(tournament);setShowTournamentModal(true);};
+  const closeTournamentModal=()=>{if(eventContext)eventContext.onClose();else setShowTournamentModal(false);};
+  const tournamentSaved=()=>{
+    if(!embeddedCreate)dispatch(fetchTournaments('management'));
+    showToast(isEditing?'הטורניר עודכן בהצלחה!':'הטורניר נוצר בהצלחה!','success');
+    setShowTournamentModal(false);setSelectedTournament(null);eventContext?.onSaved();
   };
 
   const handleDeleteSingleTournament = async (tournament: Tournament) => {
@@ -207,29 +104,7 @@ export default function AdminTournaments({ embeddedCreate = false, eventContext 
     }
   };
 
-  const handleDeleteSeries = async (tournament: Tournament) => {
-    let permanent = false;
-    const confirmed = await showConfirm({
-      permanentDelete: checked => { permanent = checked; },
-      title: 'מחיקת סדרת טורנירים',
-      message: 'האם אתה בטוח שברצונך למחוק את כל הטורנירים העתידיים בסדרה?',
-      confirmText: 'מחק סדרה',
-      cancelText: 'ביטול',
-      variant: 'destructive',
-    });
-    if (!confirmed) return;
 
-    try {
-      // Now using id consistently
-      await api.delete(`/api/tournaments/${tournament.id}`, { params: { permanent, deleteSeries: true } });
-      if (!embeddedCreate) dispatch(fetchTournaments('management'));
-      showToast('כל הטורנירים העתידיים בסדרה נמחקו בהצלחה', 'success');
-    } catch (caughtError) {
-      const error = caughtError as RequestError;
-      console.error('Error deleting series:', error);
-      showToast(error.response?.data?.message || 'שגיאה במחיקת הסדרה', 'error');
-    }
-  };
 
   const handleSubmitResults = (tournamentId: string) => {
     // Find the tournament object to pass to the modal
@@ -565,11 +440,6 @@ export default function AdminTournaments({ embeddedCreate = false, eventContext 
                           >
                             {tournament.status === 'upcoming' ? 'קרוב' : 'הסתיים'}
                           </span>
-                          {tournament.seriesId && (
-                            <span className="px-2 py-1 rounded-full text-xs font-medium bg-secondary/10 text-secondary">
-                              שבועי
-                            </span>
-                          )}
                         </div>
                           <h3 className="font-medium text-lg mb-2">{tournament.title}</h3>
                           <div className="flex flex-wrap gap-4 text-sm text-muted-foreground mb-4">
@@ -629,16 +499,6 @@ export default function AdminTournaments({ embeddedCreate = false, eventContext 
                                 <span>מחק</span>
                               </Button>
                               
-                              {tournament.seriesId && (
-                                <Button contextual
-                                  variant="destructive" 
-                                  size="sm"
-                                  onClick={() => handleDeleteSeries(tournament)}
-                                >
-                                  <Trash2 size={16} className="ml-1" />
-                                  <span>מחק סדרה</span>
-                                </Button>
-                              )}
                             </>
                           )}
                         </div>
@@ -653,118 +513,7 @@ export default function AdminTournaments({ embeddedCreate = false, eventContext 
       )}
 
       </>}
-      {/* Tournament Modal (Create/Edit) */}
-      {showTournamentModal && (
-        <Modal
-          title={isEditing ? 'עריכת טורניר' : 'יצירת טורניר חדש'}
-          onClose={closeTournamentModal}
-          closeVariant="ghost"
-        >
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium mb-1">תאריך *</label>
-                <input
-                  type="date"
-                  min={eventId ? clubDateKey(new Date()) : undefined}
-                  className="w-full px-3 py-2 border border-input rounded-md"
-                  value={formData.date}
-                  onChange={(e) => setFormData({...formData, date: e.target.value})}
-                />
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium mb-1">מיקום *</label>
-                <input
-                  type="text"
-                  className="w-full px-3 py-2 border border-input rounded-md"
-                  placeholder="מיקום הטורניר"
-                  value={formData.location}
-                  onChange={(e) => setFormData({...formData, location: e.target.value})}
-                />
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium mb-1">תמונת טורניר (URL)</label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    className="w-full px-3 py-2 border border-input rounded-md pr-10"
-                    placeholder="קישור לתמונת הטורניר (אופציונלי)"
-                    value={formData.image}
-                    onChange={(e) => setFormData({...formData, image: e.target.value})}
-                  />
-                  {formData.image && (
-                    <Button variant="outline" size="icon"
-                      type="button"
-                      className="absolute top-1/2 left-3 transform -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                      onClick={() => setFormData({...formData, image: ''})}
-                    >
-                      <X size={16} />
-                    </Button>
-                  )}
-                </div>
-                {formData.image && (
-                  <div className="mt-2">
-                    <img
-                      src={formData.image}
-                      alt="Tournament Preview"
-                      className="h-20 object-cover rounded-md border border-border"
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                      }}
-                    />
-                  </div>
-                )}
-              </div>
-              
-              {!isEditing && !eventId && (
-                <div className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    id="isRecurring"
-                    className="rounded border-input"
-                    checked={formData.isRecurring}
-                    onChange={(e) => setFormData({...formData, isRecurring: e.target.checked})}
-                  />
-                  <label htmlFor="isRecurring" className="text-sm font-medium">
-                    טורניר שבועי
-                  </label>
-                </div>
-              )}
-              
-              {!isEditing && formData.isRecurring && (
-                <div>
-                  <label className="block text-sm font-medium mb-1">תאריך טורניר אחרון *</label>
-                  <input
-                    type="date"
-                    className="w-full px-3 py-2 border border-input rounded-md"
-                    value={formData.lastTournamentDate}
-                    onChange={(e) => setFormData({...formData, lastTournamentDate: e.target.value})}
-                  />
-                </div>
-              )}
-              
-              <div className="flex justify-end gap-2 mt-6">
-                <Button
-                  variant="outline"
-                  onClick={closeTournamentModal}
-                  disabled={isSubmitting}
-                >
-                  ביטול
-                </Button>
-                <Button
-                  onClick={handleSubmitTournament}
-                  disabled={isSubmitting}
-                >
-                  {isSubmitting 
-                    ? (isEditing ? 'מעדכן...' : 'יוצר טורניר...') 
-                    : (isEditing ? 'עדכן טורניר' : 'צור טורניר')
-                  }
-                </Button>
-              </div>
-            </div>
-        </Modal>
-      )}
+      {showTournamentModal&&<ClubTournamentEditDialog key={isEditing?selectedTournament?.id:'create'} tournament={isEditing?selectedTournament||undefined:undefined} eventId={eventId||undefined} onClose={closeTournamentModal} onSaved={tournamentSaved}/>}
 
       {/* Results Modal */}
       {showResultsModal && selectedTournament && (

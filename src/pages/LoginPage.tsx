@@ -1,5 +1,6 @@
+import PageBackButton from '../components/ui/PageBackButton';
 import { useState } from 'react';
-import { useNavigate, Link, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -124,9 +125,7 @@ export default function LoginPage() {
               </Button>
             </form>
             <div className="mt-6 text-center">
-              <Link to="/" className="text-sm text-muted-foreground hover:text-blue-500 transition-colors">
-                חזרה לדף הבית
-              </Link>
+              <PageBackButton to="/" label="חזרה לדף הבית"/>
             </div>
           </CardContent>
         </Card>

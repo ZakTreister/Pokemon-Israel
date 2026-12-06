@@ -66,6 +66,9 @@ const tournamentSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+  doorsOpenTime: { type: String, default: '', match: /^(?:$|(?:[01]\d|2[0-3]):[0-5]\d)$/ },
+  gamesStartTime: { type: String, default: '', match: /^(?:$|(?:[01]\d|2[0-3]):[0-5]\d)$/ },
+  estimatedEndTime: { type: String, default: '', match: /^(?:$|(?:[01]\d|2[0-3]):[0-5]\d)$/ },
   maxParticipants: {
     // Club tournaments have no participant limit. Internal/team competitions retain theirs.
     type: Number,
@@ -89,15 +92,6 @@ const tournamentSchema = new mongoose.Schema({
     type: String,
     default: '',
     set: tournamentImage,
-  },
-  // New fields for recurring tournaments
-  seriesId: {
-    type: String,
-    default: null, // Will be set for recurring tournaments
-  },
-  isRecurring: {
-    type: Boolean,
-    default: false,
   },
   // Tournament type — optional for backward compatibility with existing data
   type: {

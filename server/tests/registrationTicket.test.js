@@ -150,3 +150,33 @@ test('transfer history retains original mapping and delivery state',async()=>{
  assert.equal(String(entry.sourceTournamentId),from);assert.equal(String(entry.tournamentId),to);
  assert.equal(entry.transfers.length,1);assert.equal(entry.emailStatus,'sent');
 });
+
+import {formatSenderAddress,validateSenderName} from '../services/emailService.js';
+import {resolveEmailTemplate} from '../services/registrationEmail.js';
+test('sender display name inherits independently of custom subject and body',()=>{
+ const general={...defaultTemplate,senderName:'קארדסקול'};
+ assert.equal(resolveEmailTemplate({},general).senderName,'קארדסקול');
+ assert.equal(resolveEmailTemplate({emailSubject:'custom',emailHtml:'<p>{{qrCode}}</p>'},general).senderName,'קארדסקול');
+ assert.equal(resolveEmailTemplate({emailSenderName:'Club'},general).senderName,'Club');
+ assert.equal(resolveEmailTemplate({}, {...general,senderName:''}).senderName,'CardSchool');
+ assert.equal(renderTicket(general,testValues,token).senderName,'קארדסקול');
+});
+test('SES display name encoding preserves verified mailbox and supports Hebrew',()=>{
+ const email='tickets@example.com',name='קארדסקול – הליגה הישראלית לילדים';
+ const formatted=formatSenderAddress(email,name);
+ assert.ok(formatted.endsWith(' <'+email+'>'));
+ const words=[...formatted.matchAll(/=\?UTF-8\?B\?([^?]+)\?=/g)];
+ assert.equal(words.map(m=>Buffer.from(m[1],'base64').toString('utf8')).join(''),name);
+ assert.ok(words.every(m=>m[0].length<=75));
+ assert.equal(formatSenderAddress(email,'CardSchool'),'"CardSchool" <tickets@example.com>');
+ assert.throws(()=>validateSenderName('name\r\nBcc: attacker@example.com'));
+ const env={AWS_SES_REGION:'eu-west-1',AWS_SES_FROM_EMAIL:email,AWS_ACCESS_KEY_ID:'key',AWS_SECRET_ACCESS_KEY:'secret'};
+ assert.equal(JSON.parse(signedSesRequest({},env,new Date(),name).body).FromEmailAddress,formatted);
+});
+
+test('tournament schedule hours can be used in subject and body without affecting tickets',()=>{
+ const template={subject:'משחקים {{gamesStartTime}}',html:'<p>{{doorsOpenTime}} | {{gamesStartTime}} | {{estimatedEndTime}}</p><p>{{qrCode}}</p>'};
+ const rendered=renderTicket(template,{...testValues,doorsOpenTime:'13:00',gamesStartTime:'13:30',estimatedEndTime:'17:00'},token);
+ assert.equal(rendered.subject,'משחקים 13:30');
+ assert.match(rendered.html,/13:00 \| 13:30 \| 17:00/);
+});
