@@ -8,7 +8,7 @@ import {publicTournaments,type PublicTournament,type LiveTournamentSummary} from
 import {subscribePublicTournament} from '../../services/tournamentLive';
 import {requestError} from '../../utils/requestError';
 
-function LiveTournamentPanel({id,columns}:{id:string;columns:number}){
+function LiveTournamentPanel({id,columns,full}:{id:string;columns:number;full:boolean}){
  const [data,setData]=useState<PublicTournament|null>(null);
  const [receivedAt,setReceivedAt]=useState(Date.now);
  const [error,setError]=useState('');
@@ -34,7 +34,7 @@ function LiveTournamentPanel({id,columns}:{id:string;columns:number}){
    {data&&<>
      <div className="flex flex-wrap items-center justify-between gap-1">
        <h2 className="font-bold text-lg break-words">{data.title}</h2>
-       <span title={connected?'מחובר לעדכונים חיים':'מתחבר מחדש'} className={connected?'text-green-600':'text-amber-600'} aria-label={connected?'מחובר לעדכונים חיים':'מתחבר מחדש'}>●</span>
+       {!full&&<span title={connected?'מחובר לעדכונים חיים':'מתחבר מחדש'} className={connected?'text-green-600':'text-amber-600'} aria-label={connected?'מחובר לעדכונים חיים':'מתחבר מחדש'}>●</span>}
      </div>
      {data.phase!=='running'?<p>הטורניר אינו פעיל כעת.</p>:round?<>
        {round.timer&&data.serverTime?<RoundTimer key={id+':'+round.number} tournamentId={id} roundNumber={round.number} endpoint="" readOnly compact receivedAt={receivedAt} publicSnapshot={{roundNumber:round.number,timer:round.timer,serverTime:data.serverTime}}/>:<p className="text-center font-semibold">סבב {round.number} · טרם הוגדר טיימר</p>}
@@ -111,7 +111,7 @@ export default function ClubMainScreenPage(){
      </div>
      {!selected.length&&<p>בחר טורניר להצגת השולחנות.</p>}
      <div className={'grid items-start gap-3 '+(full?'pt-9':'')} style={{gridTemplateColumns:'repeat('+Math.max(1,selected.length)+', minmax(0, 1fr))'}}>
-       {selected.map((v,index)=><div key={v} className={'min-w-0 '+(index?'border-s border-border ps-3':'')}><LiveTournamentPanel id={v} columns={selected.length<=2?2:1}/></div>)}
+       {selected.map((v,index)=><div key={v} className={'min-w-0 '+(index?'border-s border-border ps-3':'')}><LiveTournamentPanel id={v} columns={selected.length<=2?2:1} full={full}/></div>)}
      </div>
    </div>
  </main>;
