@@ -173,3 +173,10 @@ test('SES display name encoding preserves verified mailbox and supports Hebrew',
  const env={AWS_SES_REGION:'eu-west-1',AWS_SES_FROM_EMAIL:email,AWS_ACCESS_KEY_ID:'key',AWS_SECRET_ACCESS_KEY:'secret'};
  assert.equal(JSON.parse(signedSesRequest({},env,new Date(),name).body).FromEmailAddress,formatted);
 });
+
+test('tournament schedule hours can be used in subject and body without affecting tickets',()=>{
+ const template={subject:'משחקים {{gamesStartTime}}',html:'<p>{{doorsOpenTime}} | {{gamesStartTime}} | {{estimatedEndTime}}</p><p>{{qrCode}}</p>'};
+ const rendered=renderTicket(template,{...testValues,doorsOpenTime:'13:00',gamesStartTime:'13:30',estimatedEndTime:'17:00'},token);
+ assert.equal(rendered.subject,'משחקים 13:30');
+ assert.match(rendered.html,/13:00 \| 13:30 \| 17:00/);
+});
