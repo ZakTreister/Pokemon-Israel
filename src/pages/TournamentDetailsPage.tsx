@@ -1,7 +1,8 @@
+import PageBackButton from '../components/ui/PageBackButton';
 import {LeagueLogo} from '../features/siteSettings/LeagueLogo';
 import { useCallback, useEffect, useState } from 'react';
 import { isAxiosError } from 'axios';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { publicTournaments, type PublicTournament } from '../services/publicTournaments';
 import { subscribePublicTournament } from '../services/tournamentLive';
 import { tournamentTypes, tournamentStatuses } from '../../shared/tournamentDomain';
@@ -65,7 +66,7 @@ export default function TournamentDetailsPage() {
 
   return (
     <div className="container py-12 space-y-5">
-      <Link className="text-blue-500" to={t?.eventId ? `/events/${t.eventId}` : "/tournaments"}>→ חזרה לאירועים</Link>
+      <PageBackButton to={t?.eventId ? `/events/${t.eventId}` : "/tournaments"} label={t?.eventId?"חזרה לאירוע":"חזרה לאירועים"}/>
       {error && <p role="alert">{error}</p>}
       {!t && !error && <p role="status">טוען טורניר...</p>}
       {t && <>
