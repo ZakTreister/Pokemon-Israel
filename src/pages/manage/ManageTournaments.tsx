@@ -71,23 +71,10 @@ export default function ManageTournaments() {
         <Button asChild variant="outline">
           <Link to="/manage/teams">פתח טורניר מעמוד נבחרת</Link>
         </Button>
-        {user?.role === 'admin' && (
-          <details>
-            <summary className="cursor-pointer font-bold p-2">
-              עוד פעולות
-            </summary>
-            <Button contextual disabled variant="outline">
-              ייבוא היסטוריית חוגים מ־Excel · בקרוב
-            </Button>
-            <p className="text-sm text-muted-foreground p-2">
-              ייבוא כחמש שנות תוצאות חוגים ייפתח לאחר קבלת הקובץ. טורניר פנימי
-              היסטורי מזינים מעמוד הנבחרת.
-            </p>
-          </details>
-        )}
+
       </div>
       {editing&&<ClubTournamentEditDialog key={editing.id} tournament={editing} onClose={()=>setEditing(null)} onSaved={()=>{setEditing(null);void list.reload();}}/>}
-      <TournamentFilters value={filters} onChange={setFilters} buttonMode />
+      <TournamentFilters value={filters} onChange={setFilters} buttonMode hideSearch />
       {(error || list.error) && (
         <p role="alert" className="text-destructive">
           {error || list.error}
