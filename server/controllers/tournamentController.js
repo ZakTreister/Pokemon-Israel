@@ -116,6 +116,18 @@ export const getLegacyManagedTournament = asyncHandler(async (req, res) => {
 // @desc    Create a tournament (single or recurring)
 // @route   POST /api/tournaments
 // @access  Private/Admin
+const clubTimeFields=['doorsOpenTime','gamesStartTime','estimatedEndTime'];
+function clubTimes(body,res){
+ const values={};
+ for(const key of clubTimeFields){
+   if(body[key]===undefined)continue;
+   if(typeof body[key]!=='string'||! /^(?:$|(?:[01]\d|2[0-3]):[0-5]\d)$/.test(body[key])){
+     res.status(400);throw new Error('יש להזין שעה תקינה בפורמט HH:MM');
+   }
+   values[key]=body[key];
+ }
+ return values;
+}
 export const createTournament = asyncHandler(async (req, res) => {
   const { date, location, isRecurring = false, lastTournamentDate } = req.body;
   if (typeof location !== 'string' || !location.trim() || !date) {
@@ -160,6 +172,7 @@ export const createTournament = asyncHandler(async (req, res) => {
     title: `טורניר פוקימון - ${location.trim()}`,
     description: `טורניר פוקימון ב${location.trim()}`,
     location: location.trim(),
+    ...(club?clubTimes(req.body,res):{}),
     type,
     // A club event has no participant limit. Preserve legacy caps for other event types.
     maxParticipants: club ? null : (req.body.maxParticipants ?? 32),
@@ -214,6 +227,7 @@ export const updateTournament = asyncHandler(async (req, res) => {
     throw new Error('Tournament not found');
   }
   const club = isClubTournament(tournament);
+  if(club)Object.assign(tournament,clubTimes(req.body,res));
   if (req.body.date !== undefined) {
     if (club) {
       const day = calendarInput(req.body.date);
