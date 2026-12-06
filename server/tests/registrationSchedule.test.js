@@ -81,3 +81,9 @@ test('new or newly enabled integration skips a scheduled time already passed tod
  assert.equal(scheduledSyncDue(settings,new Date('2026-12-07T01:00:00Z')),true);
  assert.equal(scheduledSyncDue({...settings,syncTime:'17:00'},new Date('2026-12-06T15:00:00Z')),true);
 });
+
+test('ordinary configuration save after the scheduled minute does not start overdue automation',()=>{
+ const settings={enabled:true,syncTime:'03:00',createdAt:new Date('2026-12-01T12:00:00Z'),scheduleConfiguredAt:new Date('2026-12-06T13:00:00Z')};
+ assert.equal(scheduledSyncDue(settings,new Date('2026-12-06T14:00:00Z')),false);
+ assert.equal(scheduledSyncDue(settings,new Date('2026-12-07T01:00:00Z')),true);
+});
