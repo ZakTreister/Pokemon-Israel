@@ -19,6 +19,7 @@ import {
   createTournament,
   updateTournament,
   updateTournamentDetails,
+  getTournamentDetailsForEdit,
   registerForTournament,
   unregisterFromTournament,
   addParticipant,
@@ -49,6 +50,7 @@ router.get(
   getManagedTournaments,
 );
 
+router.get('/management/:id/details', protect, admin, getTournamentDetailsForEdit);
 router.put('/management/:id/details', protect, admin, updateTournamentDetails);
 router.get('/summary', getTournamentSummary);
 router.get('/live', getLiveClubTournaments);
