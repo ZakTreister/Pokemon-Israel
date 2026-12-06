@@ -23,7 +23,6 @@ const localDateTime=(value:string)=>{
 export default function ClubTournamentEditDialog({ tournament, eventId, onClose, onSaved }: Props) {
   const club=tournament?.type==='quarterly'||tournament?.type==null;
   const originalDate=tournament?(club?clubDateKey(tournament.date):localDateTime(tournament.date)):'';
-  const allowRecurring=!tournament&&!eventId;
   const [values, setValues] = useState({
     title: tournament?.title || '',
     description: tournament?.description || '',
@@ -34,8 +33,6 @@ export default function ClubTournamentEditDialog({ tournament, eventId, onClose,
     estimatedEndTime: tournament?.estimatedEndTime || '',
     image: tournament?.image || '',
   });
-  const [recurring,setRecurring]=useState(false);
-  const [lastDate,setLastDate]=useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -52,7 +49,6 @@ export default function ClubTournamentEditDialog({ tournament, eventId, onClose,
       setError('יש למלא שם, תיאור, מיקום ותאריך.');
       return;
     }
-    if(allowRecurring&&recurring&&(!lastDate||lastDate<values.date)){setError('יש לבחור תאריך אחרון שאינו מוקדם מתאריך הטורניר.');return;}
     setSaving(true);
     setError('');
     try {
@@ -65,7 +61,7 @@ export default function ClubTournamentEditDialog({ tournament, eventId, onClose,
         image: values.image.trim(),
       };
       if(tournament)await api.put(`/api/tournaments/management/${tournament.id}/details`,payload);
-      else await api.post('/api/tournaments',{...payload,type:'quarterly',...(eventId?{eventId}:{}),...(allowRecurring&&recurring?{isRecurring:true,lastTournamentDate:lastDate}:{})});
+      else await api.post('/api/tournaments',{...payload,type:'quarterly',...(eventId?{eventId}:{})});
       onSaved();
     } catch (caught) {
       setError(requestError(caught));
@@ -102,8 +98,6 @@ export default function ClubTournamentEditDialog({ tournament, eventId, onClose,
           </label>
         ))}
         {values.image&&<div className="flex items-center gap-3"><img key={values.image} src={values.image} alt="תצוגה מקדימה" className="h-20 max-w-full object-cover rounded-md" onError={e=>{e.currentTarget.style.display='none';}}/><Button type="button" variant="outline" disabled={saving} onClick={()=>update('image','')}>הסר תמונה</Button></div>}
-        {allowRecurring&&<label className="flex items-center gap-2"><input type="checkbox" checked={recurring} disabled={saving} onChange={e=>setRecurring(e.target.checked)}/>טורניר שבועי</label>}
-        {allowRecurring&&recurring&&<label className="block space-y-1"><span>תאריך טורניר אחרון</span><input type="date" required min={values.date||undefined} value={lastDate} disabled={saving} onChange={e=>setLastDate(e.target.value)} className="w-full rounded-md border border-input bg-background px-3 py-2"/></label>}
         {club&&<p className="text-sm text-muted-foreground">
           הרישום לטורנירי חוגים אינו מוגבל במספר משתתפים. נבחרת אינה חלק מהטורניר הזה.
         </p>}
