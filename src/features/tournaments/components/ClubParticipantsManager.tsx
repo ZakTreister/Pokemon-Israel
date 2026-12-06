@@ -34,6 +34,7 @@ export interface ClubParticipantsResponse {
   available: AvailableClubPlayer[];
   canAdd: boolean;
   requireCheckIn?: boolean;
+  isEventDay?: boolean;
 }
 
 export default function ClubParticipantsManager({
@@ -52,7 +53,6 @@ export default function ClubParticipantsManager({
   const [error, setError] = useState('');
   const navigate=useNavigate();
   const [showPicker, setShowPicker] = useState(false);
-  const [arrived,setArrived]=useState(false);
   const [search, setSearch] = useState('');
   const [rosterSearch,setRosterSearch]=useState('');
   const [pending, setPending] = useState<string | null>(null);
@@ -91,11 +91,11 @@ export default function ClubParticipantsManager({
     setPending(player.id);
     setError('');
     try {
-      await api.post(`/api/tournaments/${tournamentId}/club-participants`, {
-        playerId: player.id,arrived,
+      const {data:result}=await api.post<{arrived:boolean}>(`/api/tournaments/${tournamentId}/club-participants`, {
+        playerId: player.id,
       });
       await reload();
-      showToast(player.name+(arrived?' נוסף לטורניר וסומן שהגיע':' נוסף לטורניר'), 'success');
+      showToast(player.name+(result.arrived?' נוסף לטורניר וסומן שהגיע':' נוסף לטורניר'), 'success');
       onChanged?.();
     } catch (caught) {
       setError(requestError(caught));
@@ -145,7 +145,7 @@ export default function ClubParticipantsManager({
         {startAction}
         {data?.canAdd&&<Button variant="outline" disabled={pending!==null} onClick={()=>navigate('/manage/check-in',{state:{openScanner:true}})}>סרוק QR להגעה</Button>}
         {data?.canAdd && (
-          <Button onClick={() => { setSearch(''); setArrived(false); setShowPicker(true); }}>
+          <Button onClick={() => { setSearch(''); setShowPicker(true); }}>
             <UserPlus size={16} className="ml-1" /> הוסף משתתף
           </Button>
         )}
@@ -155,13 +155,13 @@ export default function ClubParticipantsManager({
           <CardTitle>רשימת משתתפים ({data?.registered.length ?? 0})</CardTitle>
         </CardHeader>
         <CardContent>
-          {data?.requireCheckIn&&<div className="space-y-2 mb-3"><p>הגיעו: {data.registered.filter(r=>r.checkedInAt).length} מתוך {data.registered.length} · רק מי שהגיע ייכלל בהגרלה</p><input className="border rounded-md p-2 w-full bg-background" aria-label="חפש ברשימת נרשמים" placeholder="חפש ילד לפי שם או עיר" value={rosterSearch} onChange={e=>setRosterSearch(e.target.value)}/></div>}
+          {data&&<div className="space-y-2 mb-3"><p>הגיעו: {data.registered.filter(r=>r.checkedInAt).length} מתוך {data.registered.length}{data.requireCheckIn&&" · רק מי שהגיע ייכלל בהגרלה"}</p><input className="border rounded-md p-2 w-full bg-background" aria-label="חפש ברשימת נרשמים" placeholder="חפש ילד לפי שם או עיר" value={rosterSearch} onChange={e=>setRosterSearch(e.target.value)}/></div>}
           {loading && <p role="status">טוען משתתפים…</p>}
           {error && <p role="alert" className="text-destructive">{error}</p>}
           {!loading && data && (!data.registered.length
             ? <p className="text-muted-foreground">אין משתתפים רשומים עדיין</p>
             : <div className="space-y-2">
-                {data.registered.filter(person=>!data.requireCheckIn||!rosterSearch||person.name.includes(rosterSearch)||person.city.includes(rosterSearch)).map((person, index) => (
+                {data.registered.filter(person=>!rosterSearch||person.name.includes(rosterSearch)||person.city.includes(rosterSearch)).map((person, index) => (
                   <div key={person.key} className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-md border border-border">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm text-muted-foreground">#{index + 1}</span>
@@ -173,7 +173,7 @@ export default function ClubParticipantsManager({
                       {person.needsPlayerLink &&
                         <span className="text-sm text-amber-700">· נדרש שיוך לפרופיל שחקן לפני הגרלת סבבים</span>}
                     </div>
-                    {(data.canAdd||data.requireCheckIn||person.checkedInAt)&&<label className="flex items-center gap-2"><input type="checkbox" checked={!!person.checkedInAt} disabled={!data.canAdd||pending!==null} onChange={e=>void checkIn(person,e.target.checked)}/>הגיע</label>}
+                    <label className="flex items-center gap-2"><input type="checkbox" aria-label={`הגיע: ${person.name}`} checked={!!person.checkedInAt} disabled={!data.canAdd||pending!==null} onChange={e=>void checkIn(person,e.target.checked)}/>הגיע</label>
                     {data.canAdd && (
                       <Button contextual variant="destructive" size="sm"
                         disabled={pending !== null}
@@ -204,7 +204,7 @@ export default function ClubParticipantsManager({
           panelClassName="max-w-2xl">
           <div className="space-y-4">
             {error&&<p role="alert" className="text-destructive">{error}</p>}
-            <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={arrived} disabled={pending!==null} onChange={event=>setArrived(event.target.checked)}/>סמן שהמשתתף הגיע בעת ההוספה</label>
+            {data.isEventDay&&<p className="text-sm text-muted-foreground">הוספה ידנית ביום הטורניר מסמנת הגעה אוטומטית.</p>}
             <label className="block relative">
               <span className="sr-only">חיפוש שחקן</span>
               <Search className="absolute right-3 top-3 text-muted-foreground" size={19}/>
