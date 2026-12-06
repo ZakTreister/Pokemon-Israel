@@ -1,6 +1,7 @@
+import mongoose from 'mongoose';
 import asyncHandler from 'express-async-handler';
 import Tournament from '../models/tournamentModel.js';
-import { changeRoundTimer, readRoundTimer } from '../services/roundTimer.js';
+import { changeRoundTimer, readRoundTimer, changeSharedRoundTimers } from '../services/roundTimer.js';
 import { notifyRoundTimer } from '../services/tournamentLive.js';
 
 const validId = value => typeof value === 'string' && /^[a-f\d]{24}$/i.test(value);
@@ -79,4 +80,47 @@ export const updateRoundTimer = asyncHandler(async (req, res) => {
   const payload = dto(number, updated.roundTimers?.get(String(number)), new Date());
   notifyRoundTimer(req, updated, payload);
   res.json(payload);
+});
+
+/** Update all selected current round clocks in one transaction; no partial timer starts. */
+export const updateSharedClubTimer=asyncHandler(async(req,res)=>{
+ const {targets,action,durationSeconds}=req.body;
+ if(!Array.isArray(targets)||targets.length<1||targets.length>4||
+   targets.some(t=>!t||!validId(t.id)||!Number.isInteger(t.roundNumber)||t.roundNumber<1||!Number.isInteger(t.expectedTimerVersion)||t.expectedTimerVersion<0)||
+   new Set(targets.map(t=>t.id.toLowerCase())).size!==targets.length)fail(400,'יש לבחור טורנירים וסבבים תקינים');
+ const updated=await mongoose.connection.transaction(async session=>{
+   const rows=[];
+   for(const target of targets){
+     const tournament=await Tournament.findOne({_id:target.id,type:'quarterly',engineVersion:'swiss-v1',source:'live',phase:'running',status:'upcoming'}).session(session);
+     const index=(tournament?.rounds.length??0)-1;
+     if(!tournament||index<0||tournament.rounds[index].number!==target.roundNumber)fail(409,'אחד הסבבים השתנה. יש לרענן את המסך');
+     const stored=tournament.roundTimers?.get(String(target.roundNumber));
+     const timer=readRoundTimer(stored);
+     if(timer.version!==target.expectedTimerVersion)fail(409,'אחד הטיימרים השתנה. יש לרענן את המסך');
+     rows.push({tournament,index,number:target.roundNumber,stored,timer});
+   }
+   const now=new Date();
+   let next;
+   try{next=changeSharedRoundTimers(rows.map(row=>row.timer),action,durationSeconds,now);}
+   catch(error){fail(400,error.message);}
+   const results=[];
+   for(const [i,row] of rows.entries()){
+     const {tournament,index,number,stored}=row;
+     const timerPath='roundTimers.'+number;
+     const saved=await Tournament.findOneAndUpdate({_id:tournament._id,type:'quarterly',source:'live',engineVersion:'swiss-v1',phase:'running',status:'upcoming',
+       ['rounds.'+index+'.number']:number,['rounds.'+(index+1)]:{$exists:false},
+       [timerPath+'.version']:stored?.version==null?{$exists:false}:stored.version},
+       {$set:{[timerPath]:next[i]}},{new:true,runValidators:true,session});
+     if(!saved)fail(409,'אחד הסבבים או הטיימרים השתנה. יש לרענן את המסך');
+     results.push({tournament:saved,number});
+   }
+   return results;
+ });
+ const now=new Date();
+ const result=updated.map(({tournament,number})=>{
+   const payload=dto(number,tournament.roundTimers?.get(String(number)),now);
+   notifyRoundTimer(req,tournament,payload);
+   return {id:tournament.id,...payload};
+ });
+ res.json(result);
 });
