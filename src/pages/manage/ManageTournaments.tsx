@@ -1,4 +1,3 @@
-import CopyPublicTournamentLink from '../../features/tournaments/components/CopyPublicTournamentLink';
 import { useTournamentList } from '../../features/tournaments/hooks/useTournamentList';
 import Pagination from '../../components/ui/Pagination';
 import TournamentSummaryRow from '../../features/tournaments/components/TournamentSummaryRow';
@@ -100,7 +99,6 @@ export default function ManageTournaments() {
               tournament={t}
               actions={
                 <>
-                  {t.type!=='team_internal'&&<CopyPublicTournamentLink id={t.id}/>}
                   {t.eventId && <Button asChild size="sm" variant="outline"><Link to={`/manage/events/${t.eventId}`}>אירוע משויך</Link></Button>}
                   <Button asChild size="sm" variant="outline">
                     <Link
