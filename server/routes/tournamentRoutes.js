@@ -26,7 +26,6 @@ import {
   removeParticipant,
   submitTournamentResults,
   getTournamentResults,
-  getTournamentsBySeries,
 } from '../controllers/tournamentController.js';
 
 import {
@@ -86,8 +85,6 @@ router
   .get(getTournamentById)
   .put(protect, admin, updateTournament)
   .delete(protect, admin, deleteTournament);
-
-router.get('/series/:seriesId', getTournamentsBySeries);
 
 router
   .route('/:id/register')
