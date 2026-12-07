@@ -38,7 +38,7 @@ export async function readSheet(id, tab) {
   const token=await accessToken();
   const root='https://sheets.googleapis.com/v4/spreadsheets/'+spreadsheetId(id);
   const headers={Authorization:'Bearer '+token};
-  const metadata=await request(root+'?fields=sheets.properties(sheetId,title,gridProperties(columnCount))',{headers});
+  const metadata=await request(root+'?fields=sheets(properties(sheetId,title,gridProperties(columnCount)))',{headers});
   const tabs=(metadata.sheets||[]).map(s=>s.properties.title);
   if(!tab) return {tabs,columns:[],rows:[]};
   if(!tabs.includes(tab)) throw new Error('הלשונית אינה קיימת');
