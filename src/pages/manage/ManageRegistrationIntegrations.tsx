@@ -5,22 +5,21 @@ import {requestError} from '../../utils/requestError';
 import Button from '../../components/ui/Button';
 import {Card} from '../../components/ui/Card';
 import {useConfirm} from '../../components/ui/ConfirmProvider';
-import RegistrationCorrection,{type CorrectionRequest} from '../../features/registration/components/RegistrationCorrection';
+import RegistrationCorrection from '../../features/registration/components/RegistrationCorrection';
 import RegistrationEmailTemplateFields,{type EmailTemplate} from '../../features/registration/components/RegistrationEmailTemplateFields';
 
 type Fields={fullName:string;city:string;email:string;phone:string};
 type Rule={column:string;values:string[]};
 type Mapping={tournamentId:string|null;rules:Rule[]};
-export type Integration={_id?:string;name:string;spreadsheetId:string;tab:string;fields:Fields;filterColumns:string[];mappings:Mapping[];enabled:boolean;syncTime?:string;lastScheduledRunAt?:string;identityMigrated?:boolean;smsEnabled?:boolean;smsMode?:'manual'|'fallback'|'both';smsTemplate?:string;smsSenderId?:string;emailEnabled?:boolean;emailSenderName?:string;emailSubject?:string;emailHtml?:string;draft?:boolean;lastRunAt?:string;lastSummary?:Record<string,number>};
+export type Integration={_id?:string;name:string;spreadsheetId:string;tab:string;fields:Fields;filterColumns:string[];mappings:Mapping[];enabled:boolean;syncTime?:string;lastScheduledRunAt?:string;smsEnabled?:boolean;smsMode?:'manual'|'fallback'|'both';smsTemplate?:string;smsSenderId?:string;emailEnabled?:boolean;emailSenderName?:string;emailSubject?:string;emailHtml?:string;draft?:boolean;lastRunAt?:string;lastSummary?:Record<string,number>};
 type Inspection={tabs:string[];columns:string[];values:Record<string,string[]>;canEdit?:boolean|null};
 type Tournament={_id:string;title:string;date:string};
 type TicketCursor={through:string;after:string};
 type TicketResult={sent:number;failed:number;uncertain:number;skipped:number;remaining:number;nextCursor?:TicketCursor|null};
 type TicketCounts={pending:number;sent:number;failed:number;uncertain:number;retryable:number;smsPending:number;smsSent:number;smsFailed:number;smsUncertain:number;smsFallbackPending:number;review:number;history:number};
-type MigrationPreview={matched:number;assigned:number;archived:number;blockers:{row?:number;name?:string;reason:string}[];unmatched:number[];applied?:boolean;alreadyMigrated?:boolean};
-type Registration={_id:string;fullName:string;city:string;state:string;reason:string;playerId?:{_id:string;firstName:string;lastName:string;city?:string}|null;tournamentId?:{_id:string;title:string;date:string}|null;sourceNeedsReview?:boolean;sourceMissing?:boolean;proposedName?:string;proposedCity?:string;proposedTournamentId?:{_id:string;title:string};rememberAlias?:boolean;approvedAlias?:boolean;smsStatus?:string;smsSentAt?:string;smsError?:string;emailStatus:string;emailSentAt?:string;emailError?:string;candidates:{id:string;name:string;city:string}[]};
+type Registration={_id:string;emailMissing?:boolean;whatsappAvailable?:boolean;fullName:string;city:string;state:string;reason:string;playerId?:{_id:string;firstName:string;lastName:string;city?:string}|null;tournamentId?:{_id:string;title:string;date:string}|null;sourceNeedsReview?:boolean;sourceMissing?:boolean;proposedName?:string;proposedCity?:string;proposedTournamentId?:{_id:string;title:string};smsStatus?:string;smsSentAt?:string;smsError?:string;emailStatus:string;emailSentAt?:string;emailError?:string;candidates:{id:string;name:string;city:string;active?:boolean}[]};
 const base='/api/registration-integrations';
-const empty=():Integration=>({name:'',spreadsheetId:'',tab:'',fields:{fullName:'',city:'',email:'',phone:''},filterColumns:[],mappings:[],enabled:false,identityMigrated:true,smsEnabled:false,smsMode:'manual',smsTemplate:'כרטיס הכניסה של {{playerName}} לטורניר: {{ticketUrl}}',smsSenderId:'',syncTime:'03:00',emailEnabled:false,emailSenderName:'',emailSubject:'',emailHtml:'',draft:true});
+const empty=():Integration=>({name:'',spreadsheetId:'',tab:'',fields:{fullName:'',city:'',email:'',phone:''},filterColumns:[],mappings:[],enabled:false,smsEnabled:false,smsMode:'manual',smsTemplate:'כרטיס הכניסה של {{playerName}} לטורניר: {{ticketUrl}}',smsSenderId:'',syncTime:'03:00',emailEnabled:false,emailSenderName:'',emailSubject:'',emailHtml:'',draft:true});
 const inputClass='w-full border rounded-md p-2 bg-background';
 const labels:Record<string,string>={read:'שורות שנקראו',registered:'רישומים חדשים',existing:'כבר רשומים',review:'דורשים בדיקה',unmapped:'ללא מיפוי',failed:'נכשלו',removed:'הוסרו ידנית',emailsSent:'מיילים שנשלחו',emailsFailed:'מיילים שלא נשלחו',emailsPending:'מיילים ממתינים',citiesFilled:'ערים שהושלמו',smsSent:'SMS התקבלו בשירות',smsFailed:'SMS נכשלו'};
 const listPath='/manage/integrations';
@@ -34,8 +33,10 @@ function IntegrationEditor({id}:{id:string}){
  const {showConfirm}=useConfirm();
  const [defaultTemplate,setDefaultTemplate]=useState<EmailTemplate|null>(null),[emailBusy,setEmailBusy]=useState(false);
  const [tournaments,setTournaments]=useState<Tournament[]>([]),[form,setForm]=useState<Integration>(empty),[inspection,setInspection]=useState<Inspection>({tabs:[],columns:[],values:{}}),[registrations,setRegistrations]=useState<Registration[]>([]),[summary,setSummary]=useState<Record<string,number>|null>(null),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[loaded,setLoaded]=useState(creating),[dirty,setDirty]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
+ const [smsAvailable,setSmsAvailable]=useState(false);
  const [ticketCounts,setTicketCounts]=useState<TicketCounts|null>(null);
- const [migration,setMigration]=useState<MigrationPreview|null>(null),[correction,setCorrection]=useState<Registration|null>(null),[search,setSearch]=useState(''),[filterTournament,setFilterTournament]=useState(''),[filterStatus,setFilterStatus]=useState(''),[testPhone,setTestPhone]=useState('');
+ const [search,setSearch]=useState(''),[filterTournament,setFilterTournament]=useState(''),[filterStatus,setFilterStatus]=useState(''),[testPhone,setTestPhone]=useState('');
+ const [whatsappLink,setWhatsAppLink]=useState<{registrationId:string;url:string}|null>(null);
  const [ticketProgress,setTicketProgress]=useState<{processed:number;total:number}|null>(null);
  const requestInspection=async(f:Integration)=>(await api.post<Inspection>(base+'/inspect',{spreadsheet:f.spreadsheetId,tab:f.tab,filterColumns:f.filterColumns,privateColumns:[f.fields.fullName,f.fields.email,f.fields.phone]},{timeout:60000})).data;
  const inspect=async(f:Integration)=>setInspection(await requestInspection(f));
@@ -47,6 +48,7 @@ function IntegrationEditor({id}:{id:string}){
    let active=true;
    async function load(){
      try{
+       try{const {data}=await api.get<{smsAvailable:boolean}>(base+'/capabilities');if(active)setSmsAvailable(data.smsAvailable===true);}catch{/* Fail closed without blocking email or WhatsApp. */}
        if(!creating){
          const {data:f}=await api.get<Integration>(base+'/'+id);
          if(!active)return;
@@ -76,9 +78,9 @@ function IntegrationEditor({id}:{id:string}){
    if(close){navigate(listPath);return;}
    if(creating)navigate(listPath+'/'+response.data._id,{replace:true});
  };
- const sync=async(dryRun:boolean,sendNewEmails=false)=>{if(!form._id||form.draft||dirty||!form.identityMigrated)return;const r=await api.post<Record<string,number>>(base+'/'+form._id+'/sync',{dryRun,sendNewEmails},{timeout:sendNewEmails?900000:300000});setSummary(r.data);await loadRecords(form._id);setMessage(dryRun?'בדיקה בלבד — לא נרשמו שחקנים':'הסנכרון הסתיים');};
+ const sync=async(dryRun:boolean,sendNewEmails=false)=>{if(!form._id||form.draft||dirty)return;const r=await api.post<Record<string,number>>(base+'/'+form._id+'/sync',{dryRun,sendNewEmails},{timeout:sendNewEmails?900000:300000});setSummary(r.data);await loadRecords(form._id);setMessage(dryRun?'בדיקה בלבד — לא נרשמו שחקנים':'הסנכרון הסתיים');};
  const sendTickets=async(record?:Registration,mode:'pending'|'failed'='pending')=>{
-   if(!form._id||form.draft||dirty||!form.identityMigrated||!form.fields.email)return;
+   if(!form._id||form.draft||dirty||!form.fields.email)return;
    const message=record?'לשלוח כרטיס עבור '+record.fullName+'? אם כבר נשלח כרטיס או שתוצאת השליחה אינה ודאית, עלול להישלח מייל נוסף.':mode==='failed'?'לנסות שוב לשלוח את כל הכרטיסים שנכשלו בוודאות? כרטיסים שנשלחו או שתוצאתם אינה ודאית לא ייכללו.':'לשלוח כרטיסים לכל הנרשמים שממתינים? הכתובות ייקראו מהגיליון בעת השליחה.';
    if(!await showConfirm({title:record?'שליחת כרטיס כניסה':mode==='failed'?'שליחה חוזרת של כרטיסים שנכשלו':'שליחת כרטיסים לנרשמים',message,confirmText:'שלח'}))return;
    await run(async()=>{
@@ -107,18 +109,42 @@ function IntegrationEditor({id}:{id:string}){
      }
    });
  };
- const mailActionsDisabled=!!form.draft||dirty||emailBusy||busy||!form.fields.email||!form.identityMigrated||inspection.canEdit!==true;
- const smsActionsDisabled=!!form.draft||dirty||emailBusy||busy||!form.smsEnabled||!form.fields.phone||!form.identityMigrated||inspection.canEdit!==true;
- const migrate=async(apply=false)=>{
-  if(!form._id||dirty||form.draft)return;
-  if(apply&&!await showConfirm({title:'מעבר למזהי CardSchool',message:'ודאו גיבוי ושאין כרגע עריכה, מיון או כתיבה של Grow לגיליון. הפעולה אינה שולחת מיילים ואינה משנה משתתפים.',confirmText:'בצע מעבר'}))return;
-  await run(async()=>{const {data}=await api.post<MigrationPreview>(base+'/'+form._id+'/migrate-identity',{apply,confirm:apply},{timeout:300000});setMigration(data);if(data.applied||data.alreadyMigrated){const {data:updated}=await api.get<Integration>(base+'/'+form._id);setForm(updated);await loadRecords(form._id!);setMessage('מעבר המזהים הסתיים');}});
+ const mailActionsDisabled=!!form.draft||dirty||emailBusy||busy||!form.fields.email||inspection.canEdit!==true;
+ const smsActionsDisabled=!smsAvailable||!!form.draft||dirty||emailBusy||busy||!form.smsEnabled||!form.fields.phone||inspection.canEdit!==true;
+ const applyChoice=async(r:Registration,choice:string,rotateTicket=false)=>{
+  if(!form._id||dirty||form.draft||busy||emailBusy||r.sourceMissing)return;
+  const release=choice==='review',create=choice==='new',mappingChanged=!!r.proposedTournamentId;
+  const title=release?'ביטול שיוך':create?'יצירת שחקן חדש':'בחירת שחקן';
+  const message=release?'ההרשמה תחזור לרשימת הרישומים הדורשים טיפול. השחקן לא יימחק מהמאגר, וניתן יהיה לבחור אותו או שחקן אחר מחדש.':create?'ליצור שחקן חדש לפי שם ועיר בגיליון? ודאו שלא מדובר בשחקן קיים.':'לשייך את ההרשמה לשחקן שבחרת?';
+  if(!await showConfirm({title,message:message+(mappingChanged?' הפעולה תאשר גם את שינוי הטורניר לפי הגיליון.':'')+(rotateTicket?' הכרטיס הקודם יבוטל.':'')+' לא יישלחו הודעות.',confirmText:release?'בטל שיוך':create?'צור שחקן':'בחר שחקן'}))return;
+  await run(async()=>{
+   const url=base+'/'+form._id+'/correct/'+r._id;
+   const payload={choice,confirm:true,rotateTicket,approveMapping:mappingChanged,expectedName:r.proposedName??r.fullName,expectedCity:r.proposedCity??r.city};
+   try{await api.post(url,payload);}
+   catch(e){
+    if(!requestError(e).includes('ARRIVAL_RESET_REQUIRED'))throw e;
+    if(!await showConfirm({title:'כבר סומנה הגעה',message:'איפוס ההגעה של השחקן הקודם נדרש לביטול השיוך. להמשיך?',confirmText:'אפס הגעה והמשך'}))return;
+    await api.post(url,{...payload,resetArrival:true});
+   }
+   await loadRecords(form._id!);setMessage(release?'השיוך בוטל. ניתן לבחור שחקן ברישומים הדורשים טיפול.':'ההרשמה שויכה בהצלחה');
+  });
  };
- const applyCorrection=async(value:CorrectionRequest)=>{
-  if(!form._id||!correction)return;
-  if(!await showConfirm({title:'תיקון שיוך',message:'השינוי יעדכן את שיוך ההרשמה ואת המשתתפים. אין למחוק את השחקן המקורי. להמשיך?',confirmText:'אשר'}))return;
-  await api.post(base+'/'+form._id+'/correct/'+correction._id,{...value,confirm:true});
-  setCorrection(null);await loadRecords(form._id);setMessage('שיוך ההרשמה עודכן');
+ const missingEmail=(r:Registration)=>r.emailMissing??(!form.fields.email||r.emailError?.includes('[EMAIL_MISSING]')===true);
+ const openWhatsApp=async(r:Registration)=>{
+  if(!form._id||form.draft||dirty||busy||emailBusy||!form.fields.phone||!missingEmail(r)||r.whatsappAvailable===false)return;
+  // Open synchronously during the user gesture; mobile browsers may block a later popup.
+  const tab=window.open('about:blank','_blank');
+  if(tab)tab.opener=null;
+  setWhatsAppLink(null);
+  await run(async()=>{
+   try{
+    const {data}=await api.post<{url:string}>(base+'/'+form._id+'/whatsapp-ticket/'+r._id,{});
+    const url=new URL(data.url);
+    if(url.origin!=='https://wa.me'||!/^\/[1-9]\d{7,14}$/.test(url.pathname)||!url.searchParams.has('text'))throw new Error('קישור WhatsApp אינו תקין');
+    if(tab&&!tab.closed){tab.location.replace(url.href);setMessage('ההודעה הוכנה ב-WhatsApp. יש ללחוץ על שליחה שם.');}
+    else {setWhatsAppLink({registrationId:r._id,url:url.href});setMessage('ההודעה מוכנה. לחצו על פתיחת WhatsApp בכרטיס.');}
+   }catch(e){if(tab&&!tab.closed)tab.close();throw e;}
+  });
  };
  const sendSms=async(record?:Registration,mode:'pending'|'failed'|'fallback'='pending')=>{
   if(!form._id||smsActionsDisabled)return;
@@ -129,6 +155,7 @@ function IntegrationEditor({id}:{id:string}){
   }while(!record&&cursor);await loadRecords(form._id!);setMessage('SMS התקבלו בשירות: '+sent+'; לא הושלמו: '+failed);});
  };
  const testSms=async()=>{
+  if(!smsAvailable)return;
   if(!await showConfirm({title:'SMS לבדיקה',message:'לשלוח הודעת בדיקה למספר שהזנת? ההודעה עשויה להיות כרוכה בעלות.',confirmText:'שלח'}))return;
   await run(async()=>{await api.post(base+'/sms-test',{to:testPhone,template:form.smsTemplate,senderId:form.smsSenderId,confirm:true});setMessage('SMS בדיקה התקבל בשירות AWS');});
  };
@@ -194,7 +221,7 @@ function IntegrationEditor({id}:{id:string}){
  <label className="flex gap-2 items-center"><input type="checkbox" checked={override} disabled={!defaultTemplate} onChange={e=>patch(e.target.checked?{emailSubject:defaultTemplate?.subject||'',emailHtml:defaultTemplate?.html||''}:{emailSubject:'',emailHtml:''})}/>השתמש בתבנית מותאמת לאינטגרציה</label>
  {emailTemplate&&<RegistrationEmailTemplateFields template={emailTemplate} readOnly={!override} inheritedSenderName={defaultTemplate?.senderName||'CardSchool'} onChange={template=>patch(override?{emailSubject:template.subject,emailHtml:template.html,emailSenderName:template.senderName||''}:{emailSenderName:template.senderName||''})} onBusyChange={setEmailBusy}/>}
  </Card>
- <Card className="p-4 space-y-3">
+ {smsAvailable&&<Card className="p-4 space-y-3">
  <h3 className="font-bold">שליחת כרטיס ב-SMS</h3>
  <label className="flex gap-2"><input type="checkbox" checked={!!form.smsEnabled} disabled={!form.fields.phone} onChange={e=>patch({smsEnabled:e.target.checked})}/>הפעל SMS</label>
  {form.smsEnabled&&<>
@@ -204,14 +231,10 @@ function IntegrationEditor({id}:{id:string}){
   <p className="text-xs text-muted-foreground">משתנים: {'{{playerName}}, {{tournamentName}}, {{tournamentDate}}, {{tournamentLocation}}, {{ticketUrl}}'}. חובה לכלול קישור לכרטיס. מספרי הטלפון אינם נשמרים בשרת.</p>
   <label className="block">טלפון לבדיקה<input className={inputClass} dir="ltr" type="tel" value={testPhone} onChange={e=>setTestPhone(e.target.value)}/></label><Button variant="outline" disabled={busy||!testPhone.trim()} onClick={()=>void testSms()}>שלח SMS לבדיקה</Button>
  </>}
- </Card>
- {form._id&&!form.identityMigrated&&<Card className="p-4 space-y-3"><h3 className="font-bold">מעבר חד פעמי למזהי CardSchool</h3><p>סנכרון ושליחה מושבתים עד להשלמת המעבר. יש לגבות נתונים, להעניק הרשאת עריכה ולהימנע משינוי שורות בזמן הפעולה.</p>
- <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={dirty||!!form.draft||busy} onClick={()=>void migrate()}>בדיקת מעבר ללא שמירה</Button><Button disabled={dirty||!!form.draft||busy||inspection.canEdit!==true||!migration||migration.blockers.length>0} onClick={()=>void migrate(true)}>בצע מעבר מזהים</Button></div>
- {migration&&<div className="space-y-1"><p>תואמו: {migration.matched} · מזהים לכתיבה: {migration.assigned} · רשומות ישנות להחלפה: {migration.archived}</p><p>שורות חדשות ללא רישום קיים: {migration.unmatched.length}</p>{migration.blockers.map((b,i)=><p key={i} className="text-destructive">{b.name||('שורה '+b.row)}: {b.reason}</p>)}</div>}
  </Card>}
  {form._id&&<Card className="p-4 space-y-3"><h3 className="font-bold">סנכרון וסטטוס</h3>
- <div className="flex flex-wrap gap-2"><Button disabled={!!form.draft||dirty||!form.identityMigrated} variant="outline" onClick={()=>void run(()=>sync(true))}>בדיקה ללא שמירה</Button><Button disabled={!!form.draft||dirty||!form.identityMigrated||inspection.canEdit!==true} onClick={()=>void run(()=>sync(false))}>סנכרן ללא מיילים</Button><Button disabled={!!form.draft||dirty||emailBusy||busy||(!form.fields.email&&!form.smsEnabled)||!form.identityMigrated||inspection.canEdit!==true} onClick={()=>void run(()=>sync(false,true))}>סנכרן ושלח לחדשים</Button></div>
- {summary&&<div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{Object.entries(summary).map(([k,v])=><div key={k} className="border rounded p-2">{labels[k]||k}<p className="text-xl font-bold">{v}</p></div>)}</div>}
+ <div className="flex flex-wrap gap-2"><Button disabled={!!form.draft||dirty} variant="outline" onClick={()=>void run(()=>sync(true))}>בדיקה ללא שמירה</Button><Button disabled={!!form.draft||dirty||inspection.canEdit!==true} onClick={()=>void run(()=>sync(false))}>סנכרן ללא מיילים</Button><Button disabled={!!form.draft||dirty||emailBusy||busy||(!form.fields.email&&!(smsAvailable&&form.smsEnabled))||inspection.canEdit!==true} onClick={()=>void run(()=>sync(false,true))}>סנכרן ושלח לחדשים</Button></div>
+ {summary&&<div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{Object.entries(summary).filter(([k])=>smsAvailable||!k.startsWith('sms')).map(([k,v])=><div key={k} className="border rounded p-2">{labels[k]||k}<p className="text-xl font-bold">{v}</p></div>)}</div>}
  {(form.draft||dirty)&&<p className="text-sm text-muted-foreground">יש להשלים ולשמור את ההגדרות לפני סנכרון.</p>}
  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
  {([['pending','ממתינים'],['sent','התקבלו ב-SES'],['failed','נכשלו'],['uncertain','לא ודאי']] as const).map(([key,label])=><div key={key} className="border rounded-md p-3"><p className="text-sm text-muted-foreground">{label}</p><p className="font-bold text-xl">{ticketCounts?.[key]??'—'}</p></div>)}
@@ -222,21 +245,41 @@ function IntegrationEditor({id}:{id:string}){
  </div>
  <p className="text-xs text-muted-foreground">שליחה חוזרת מרוכזת אינה כוללת מיילים שכבר התקבלו ב-SES או שתוצאתם אינה ודאית. השליחה מתבצעת בקבוצות של עד 50, ברצף, ללא לחיצה נוספת.</p>
  {ticketProgress&&<div role="status" className="space-y-1"><p>כרטיסים שטופלו: {ticketProgress.processed} מתוך {ticketProgress.total}</p><progress className="w-full" value={ticketProgress.processed} max={Math.max(1,ticketProgress.total)}/></div>}
- {form.smsEnabled&&<div className="space-y-2"><h4 className="font-bold">סטטוס SMS</h4><p>ממתינים: {ticketCounts?.smsPending??'—'} · התקבלו בשירות: {ticketCounts?.smsSent??'—'} · נכשלו: {ticketCounts?.smsFailed??'—'} · לא ודאי: {ticketCounts?.smsUncertain??'—'}</p><div className="flex flex-wrap gap-2"><Button disabled={smsActionsDisabled||!ticketCounts?.smsPending} onClick={()=>void sendSms()}>שלח SMS לממתינים</Button><Button variant="outline" disabled={smsActionsDisabled||!ticketCounts?.smsFallbackPending} onClick={()=>void sendSms(undefined,'fallback')}>שלח SMS לממתינים ללא מייל ({ticketCounts?.smsFallbackPending??0})</Button><Button variant="outline" disabled={smsActionsDisabled||!ticketCounts?.smsFailed} onClick={()=>void sendSms(undefined,'failed')}>שלח SMS חוזר לנכשלים</Button></div></div>}
+ {smsAvailable&&form.smsEnabled&&<div className="space-y-2"><h4 className="font-bold">סטטוס SMS</h4><p>ממתינים: {ticketCounts?.smsPending??'—'} · התקבלו בשירות: {ticketCounts?.smsSent??'—'} · נכשלו: {ticketCounts?.smsFailed??'—'} · לא ודאי: {ticketCounts?.smsUncertain??'—'}</p><div className="flex flex-wrap gap-2"><Button disabled={smsActionsDisabled||!ticketCounts?.smsPending} onClick={()=>void sendSms()}>שלח SMS לממתינים</Button><Button variant="outline" disabled={smsActionsDisabled||!ticketCounts?.smsFallbackPending} onClick={()=>void sendSms(undefined,'fallback')}>שלח SMS לממתינים ללא מייל ({ticketCounts?.smsFallbackPending??0})</Button><Button variant="outline" disabled={smsActionsDisabled||!ticketCounts?.smsFailed} onClick={()=>void sendSms(undefined,'failed')}>שלח SMS חוזר לנכשלים</Button></div></div>}
  <h4 className="font-bold">סטטוס כרטיסים – הרשמות פעילות</h4>
  <div className="grid sm:grid-cols-3 gap-2">
  <input className={inputClass} placeholder="חפש שם או עיר" value={search} onChange={e=>setSearch(e.target.value)}/>
  <select className={inputClass} aria-label="סינון טורניר" value={filterTournament} onChange={e=>setFilterTournament(e.target.value)}><option value="">כל הטורנירים</option>{Array.from(new Map(registrations.filter(r=>r.tournamentId).map(r=>[r.tournamentId!._id,r.tournamentId!.title])).entries()).map(([id,title])=><option key={id} value={id}>{title}</option>)}</select>
  <select className={inputClass} aria-label="סינון סטטוס מייל" value={filterStatus} onChange={e=>setFilterStatus(e.target.value)}><option value="">כל סטטוסי המייל</option>{['pending','sent','failed','uncertain','sending'].map(v=><option key={v} value={v}>{statusText(v)}</option>)}</select>
  </div>
- <div className="overflow-x-auto max-h-96 overflow-y-auto"><table className="w-full text-sm"><thead><tr className="border-b">{['שם בגיליון ועיר','שחקן משויך','טורניר','מייל',...(form.smsEnabled?['SMS']:[]),'פעולות'].map(h=><th key={h} className="p-2 text-start">{h}</th>)}</tr></thead><tbody>
- {shownRecords.map(r=><tr key={r._id} className="border-b"><td className="p-2">{r.fullName}<div className="text-xs">{r.city}</div></td><td className="p-2">{assigned(r)}{assigned(r)!==r.fullName&&<p className="text-amber-700 text-xs">שם שונה מהמקור</p>}</td><td className="p-2">{r.tournamentId?.title||'—'}</td><td className="p-2">{r.emailStatus==='sent'?'התקבל ב-SES':statusText(r.emailStatus)}{r.emailSentAt&&<div className="text-xs">{new Date(r.emailSentAt).toLocaleString('he-IL')}</div>}{r.emailError&&<div className="text-xs text-destructive">{r.emailError}</div>}</td>
- {form.smsEnabled&&<td className="p-2">{statusText(r.smsStatus)}{r.smsSentAt&&<div className="text-xs">{new Date(r.smsSentAt).toLocaleString('he-IL')}</div>}{r.smsError&&<div className="text-xs text-destructive">{r.smsError}</div>}</td>}
- <td className="p-2"><div className="flex flex-col gap-1"><Button size="sm" variant="outline" disabled={mailActionsDisabled} onClick={()=>void sendTickets(r)}>{r.emailStatus==='pending'?'שלח מייל':'שלח מייל שוב'}</Button>{form.smsEnabled&&<Button size="sm" variant="outline" disabled={smsActionsDisabled} onClick={()=>void sendSms(r)}>שלח SMS</Button>}<Button size="sm" variant="outline" disabled={dirty||!!form.draft||!form.identityMigrated} onClick={()=>setCorrection(r)}>תיקון שיוך</Button>{(r.rememberAlias||r.approvedAlias)&&<Button size="sm" variant="outline" disabled={dirty} onClick={()=>void run(async()=>{await api.post(base+'/'+form._id+'/revoke-alias/'+r._id);await loadRecords(form._id!);})}>בטל התאמה שמורה</Button>}</div></td></tr>)}
+ <div className="md:overflow-auto md:max-h-96">
+ <table className="block md:table w-full text-sm">
+ <thead className="hidden md:table-header-group"><tr className="border-b"><th className="p-2 text-start">שם</th><th className="p-2 text-start">סטטוס</th><th className="p-2 text-start">פעולות</th></tr></thead>
+ <tbody className="grid gap-3 md:table-row-group">
+ {shownRecords.map(r=><tr key={r._id} className="block border rounded-lg p-3 space-y-3 md:table-row md:rounded-none md:border-0 md:border-b md:p-0 md:space-y-0">
+  <td className="block md:table-cell md:p-2 align-top min-w-0 break-words"><p className="font-bold md:font-medium">{r.fullName}</p><p className="text-xs text-muted-foreground">{r.city}{r.city&&r.tournamentId?' · ':''}{r.tournamentId?.title}</p>{assigned(r)!==r.fullName&&<p className="text-amber-700 text-xs mt-1">משויך ל: {assigned(r)}</p>}</td>
+  <td className="block md:table-cell md:p-2 align-top min-w-0 break-words"><div><span className="text-xs text-muted-foreground">מייל: </span>{r.emailStatus==='sent'?'התקבל ב-SES':statusText(r.emailStatus)}{r.emailSentAt&&<div className="text-xs">{new Date(r.emailSentAt).toLocaleString('he-IL')}</div>}{r.emailError&&<div className="text-xs text-destructive break-words">{r.emailError}</div>}</div>
+  {smsAvailable&&form.smsEnabled&&<div className="mt-2"><span className="text-xs text-muted-foreground">SMS: </span>{statusText(r.smsStatus)}{r.smsSentAt&&<div className="text-xs">{new Date(r.smsSentAt).toLocaleString('he-IL')}</div>}{r.smsError&&<div className="text-xs text-destructive break-words">{r.smsError}</div>}</div>}</td>
+  <td className="block md:table-cell md:p-2 align-top"><div className="flex flex-wrap gap-2 md:gap-1">
+   {missingEmail(r)?<Button size="sm" variant="outline" disabled={!!form.draft||dirty||busy||emailBusy||!form.fields.phone||r.whatsappAvailable===false} onClick={()=>void openWhatsApp(r)}>שלח בווצאפ</Button>:<Button size="sm" variant="outline" disabled={mailActionsDisabled} onClick={()=>void sendTickets(r)}>{r.emailStatus==='pending'?'שלח מייל':'שלח מייל שוב'}</Button>}
+   {missingEmail(r)&&(!form.fields.phone||r.whatsappAvailable===false)&&<p className="w-full text-xs text-muted-foreground">{!form.fields.phone?'יש להגדיר עמודת טלפון':'מספר טלפון חסר או אינו תקין'}</p>}
+   {whatsappLink?.registrationId===r._id&&<a className="w-full text-sm underline" href={whatsappLink.url} target="_blank" rel="noopener noreferrer" onClick={()=>setWhatsAppLink(null)}>פתיחת WhatsApp</a>}
+   {smsAvailable&&form.smsEnabled&&<Button size="sm" variant="outline" disabled={smsActionsDisabled} onClick={()=>void sendSms(r)}>שלח SMS</Button>}
+   <Button size="sm" variant="outline" disabled={dirty||!!form.draft||busy||emailBusy||inspection.canEdit!==true} onClick={()=>void applyChoice(r,'review')}>בטל שיוך</Button>
+  </div></td>
+ </tr>)}
  </tbody></table></div>
+ {shownRecords.length===0&&<p className="text-sm text-muted-foreground">אין הרשמות להצגה.</p>}
  <h4 className="font-bold">רישומים הדורשים טיפול ({reviewRecords.length})</h4>
- {reviewRecords.map(r=><div key={r._id} className="border rounded p-3 space-y-2"><p className="font-bold">{r.fullName} · {r.city}</p><p>{r.tournamentId?.title}</p><p>{r.sourceMissing?'שורת המקור חסרה':r.reason}</p>{r.proposedName!==undefined&&<p>נתונים מעודכנים בגיליון: {r.proposedName} · {r.proposedCity} · {r.proposedTournamentId?.title}</p>}<p>שחקן משויך: {assigned(r)}</p><Button size="sm" variant="outline" disabled={!!form.draft||dirty||!form.identityMigrated||r.sourceMissing} onClick={()=>setCorrection(r)}>תיקון שיוך / בחירת שחקן</Button></div>)}
- {correction&&<RegistrationCorrection key={correction._id} integrationId={form._id} sourceName={correction.proposedName??correction.fullName} sourceCity={correction.proposedCity??correction.city} assignedName={assigned(correction)} assignedId={correction.playerId?._id} onCancel={()=>setCorrection(null)} onApply={applyCorrection}/>}
+ {reviewRecords.map(r=><div key={r._id} className="border rounded-lg p-3 space-y-2 min-w-0 break-words">
+  <p className="font-bold">{r.proposedName??r.fullName} · {r.proposedCity??r.city}</p>
+  <p className="text-xs text-muted-foreground">{r.proposedTournamentId?.title||r.tournamentId?.title}</p>
+  <p>{r.sourceMissing?'שורת המקור חסרה':r.reason}</p>
+  {r.playerId&&<p className="text-sm">שחקן משויך: {assigned(r)}</p>}
+  {!r.sourceMissing&&<RegistrationCorrection key={r._id} integrationId={form._id!} sourceName={r.proposedName??r.fullName} candidates={r.candidates||[]} assignedId={r.playerId?._id} assignedName={assigned(r)} hasIssuedTicket={!!r.emailSentAt||!!r.smsSentAt||['sent','sending','uncertain'].includes(r.emailStatus)||['sent','sending','uncertain'].includes(r.smsStatus||'')} disabled={!!form.draft||dirty||busy||emailBusy||inspection.canEdit!==true} onChoose={(choice,rotateTicket)=>applyChoice(r,choice,rotateTicket)}/>}
+  {r.playerId&&!r.sourceMissing&&<Button variant="outline" size="sm" disabled={!!form.draft||dirty||busy||emailBusy||inspection.canEdit!==true} onClick={()=>void applyChoice(r,'review')}>בטל שיוך</Button>}
+ </div>)}
+ {reviewRecords.length===0&&<p className="text-sm text-muted-foreground">אין רישומים הדורשים טיפול.</p>}
  {historyRecords.length>0&&<details><summary className="font-bold">רשומות היסטוריות ({historyRecords.length})</summary>{historyRecords.map(r=><div key={r._id} className="border-b py-2 text-sm">{r.fullName} · {r.city} · {r.tournamentId?.title} — {r.state==='removed'?'הוסר ידנית (שחזור בניהול הטורניר)':'הוחלפה ברשומה תקינה'}</div>)}</details>}
  </Card>}
  </fieldset>{saveActions()}{busy&&<p role="status">מבצע פעולה…</p>}</>}

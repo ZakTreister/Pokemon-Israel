@@ -7,18 +7,19 @@ import Tournament from '../models/tournamentModel.js';
 import Player from '../models/playerModel.js';
 import {RegistrationIntegration,ExternalRegistration,RegistrationEmailTemplate} from '../models/registrationIntegrationModel.js';
 import {readSheet,spreadsheetId,sharingAccountInfo,ensureOwnedColumn,OWNED_ID} from '../services/googleRegistrationSheets.js';
-import {syncRegistrationIntegration,resolveRegistration,withRegistrationLock,correctRegistration,revokeRememberedAlias} from '../services/registrationSync.js';
-import {getDefaultTemplate,validateTemplate,renderTicket,testValues,newTicket,sendRegistrationTickets,ticketSendQuery} from '../services/registrationEmail.js';
+import {syncRegistrationIntegration,withRegistrationLock,correctRegistration} from '../services/registrationSync.js';
+import {getDefaultTemplate,validateTemplate,renderTicket,testValues,newTicket,sendRegistrationTickets,ticketSendQuery,indexTicketSource} from '../services/registrationEmail.js';
 import {sendEmail,validAddress,emailErrorDescription,validateSenderName} from '../services/emailService.js';
-import {migrateRegistrationIdentity} from '../services/registrationIdentityMigration.js';
+import {prepareWhatsAppTicket,whatsappAvailability} from '../services/registrationWhatsApp.js';
 import {sendRegistrationSms,sendTestSms,smsQuery} from '../services/registrationSms.js';
-import {validateSmsTemplate,validateSmsSender} from '../services/smsService.js';
+import {validateSmsTemplate,validateSmsSender,smsConfigured} from '../services/smsService.js';
 import {normalizeName} from '../services/registrationMatching.js';
 const router=express.Router();
 router.use(protect,admin,(_req,res,next)=>{res.set('Cache-Control','no-store');next();});
-const safe=fn=>asyncHandler(async(req,res)=>{try{await fn(req,res);}catch(error){res.status(400).json({message:error?.code==='INVALID_SYNC_TIME'?'יש לבחור שעת סנכרון תקינה בפורמט HH:MM':error?.code==='MIGRATION_REQUIRED'?'יש להשלים מעבר מזהי הרשמה לפני סנכרון':error?.code==='SHEET_WRITE_FAILED'?'נדרשת הרשאת עריכה בגיליון ובעמודת CardSchool':error?.code==='SHEET_ID_CONFLICT'?'נמצא מזהה CardSchool כפול או לא תקין בגיליון':'הפעולה נכשלה. בדקו את החיבור, הגדרות המיפוי וסטטוס הטורניר.'});}});
+const safe=fn=>asyncHandler(async(req,res)=>{try{await fn(req,res);}catch(error){res.status(400).json({message:error?.code==='INVALID_SYNC_TIME'?'יש לבחור שעת סנכרון תקינה בפורמט HH:MM':error?.code==='INVALID_ACTIVE_REGISTRATION_ID'?'קיימות הרשמות עם מזהה CardSchool לא תקין; יש לפנות למנהל המערכת':error?.code==='SHEET_WRITE_FAILED'?'נדרשת הרשאת עריכה בגיליון ובעמודת CardSchool':error?.code==='SHEET_ID_CONFLICT'?'נמצא מזהה CardSchool כפול או לא תקין בגיליון':'הפעולה נכשלה. בדקו את החיבור, הגדרות המיפוי וסטטוס הטורניר.'});}});
 const get=async id=>{const row=await RegistrationIntegration.findOne({_id:id,deletedAt:null});if(!row)throw new Error('integration not found');return row;};
 router.get('/',safe(async(_req,res)=>res.json(await RegistrationIntegration.find({deletedAt:null}).sort({createdAt:-1}))));
+router.get('/capabilities',safe(async(_req,res)=>res.json({smsAvailable:smsConfigured()})));
 router.get('/tournaments',safe(async(_req,res)=>res.json(await Tournament.find({type:{$in:[null,'quarterly']},status:'upcoming',engineVersion:{$ne:'swiss-v1'},phase:{$nin:['running','completed']}}).select('title date').lean())));
 router.get('/google-account',safe(async(_req,res)=>{
  res.json(sharingAccountInfo());
@@ -97,7 +98,7 @@ async function config(body){
  if(!draft&&body.emailEnabled===true&&!fields.email)throw new Error('email column required');
  return {name,spreadsheetId:id,tab,fields,filterColumns,mappings,draft,smsEnabled:!draft&&smsEnabled,smsMode,smsTemplate,smsSenderId,...(body.syncTime!==undefined?{syncTime:body.syncTime}:{}),enabled:!draft&&body.enabled===true,emailEnabled:!draft&&body.emailEnabled===true,emailSubject:override.subject,emailHtml:override.html,...(body.emailSenderName!==undefined?{emailSenderName:validateSenderName(body.emailSenderName)}:{})};
 }
-router.post('/',safe(async(req,res)=>res.status(201).json(await RegistrationIntegration.create({...await config(req.body),identityMigrated:true,scheduleConfiguredAt:new Date()}))));
+router.post('/',safe(async(req,res)=>res.status(201).json(await RegistrationIntegration.create({...await config(req.body),scheduleConfiguredAt:new Date()}))));
 router.put('/:id',safe(async(req,res)=>{
  const next=await config(req.body);
  await withRegistrationLock(async()=>{
@@ -107,8 +108,6 @@ router.put('/:id',safe(async(req,res)=>{
  const now=new Date();
   applySyncTimeChange(current,next.syncTime,now);
   current.scheduleConfiguredAt=now;
- // Retain legacy column config solely until explicit migration is complete.
- if(!current.identityMigrated)next.fields.externalId=current.fields.externalId;
  Object.assign(current,next);res.json(await current.save());
  });
 }));
@@ -121,7 +120,21 @@ router.delete('/:id',safe(async(req,res)=>{
  res.json({ok:true});
 }));
 router.get('/:id',safe(async(req,res)=>res.json(await get(req.params.id))));
-router.get('/:id/registrations',safe(async(req,res)=>{await get(req.params.id);res.json(await ExternalRegistration.find({integrationId:req.params.id}).select('fullName city tournamentId playerId state reason candidates emailStatus emailSentAt emailError smsStatus smsSentAt smsError sourceNeedsReview sourceMissing proposedName proposedCity proposedTournamentId rememberAlias approvedAlias supersededBy').populate('playerId','firstName lastName city').populate('tournamentId','title date').populate('proposedTournamentId','title date').sort({createdAt:-1}).limit(2000));}));
+router.get('/:id/registrations',safe(async(req,res)=>{
+ const integration=await get(req.params.id);
+ const records=await ExternalRegistration.find({integrationId:req.params.id}).select('sourceKey sourceTournamentId fullName city tournamentId playerId state reason candidates emailStatus emailSentAt emailError smsStatus smsSentAt smsError sourceNeedsReview sourceMissing proposedName proposedCity proposedTournamentId supersededBy').populate('playerId','firstName lastName city').populate('tournamentId','title date').populate('proposedTournamentId','title date').sort({createdAt:-1}).limit(2000).lean();
+ let sheet=null,index=null;
+ // Read once for the whole list, including pending rows that have never attempted email.
+ // A sheet outage must not prevent the existing registration list from loading.
+ if(!integration.draft&&records.some(r=>r.state==='registered')){
+  try{sheet=await readSheet(integration.spreadsheetId,integration.tab);index=indexTicketSource(sheet.rows,integration);}catch{sheet=null;index=null;}
+ }
+ res.json(records.map(record=>{
+  const {sourceKey,sourceTournamentId,...visible}=record;
+  const availability=sheet&&index?whatsappAvailability({...record,tournamentId:record.tournamentId?._id},integration,index,sheet.columns):{};
+  return {...visible,...availability};
+ }));
+}));
 router.get('/:id/ticket-counts',safe(async(req,res)=>{
  const integration=await get(req.params.id);
  const active={integrationId:integration._id,state:'registered',sourceNeedsReview:{$ne:true},sourceMissing:{$ne:true}};
@@ -146,7 +159,7 @@ router.get('/:id/ticket-counts',safe(async(req,res)=>{
 router.post('/:id/sync',safe(async(req,res)=>{
  const integration=await get(req.params.id);
  if(integration.draft)return res.status(409).json({message:'יש להשלים ולשמור את האינטגרציה לפני סנכרון'});
- if(req.body.sendNewEmails===true&&!integration.fields.email&&!integration.smsEnabled)return res.status(400).json({message:'יש להגדיר עמודת מייל לפני סנכרון עם שליחה'});
+ if(req.body.sendNewEmails===true&&!integration.fields.email&&!(smsConfigured()&&integration.smsEnabled))return res.status(400).json({message:'יש להגדיר עמודת מייל לפני סנכרון עם שליחה'});
  res.json(await syncRegistrationIntegration(integration,req.body.dryRun===true,req.body.sendNewEmails===true));
 }));
 router.post('/:id/send-tickets',safe(async(req,res)=>{
@@ -159,21 +172,16 @@ router.post('/:id/send-tickets',safe(async(req,res)=>{
  if(cursor&&(!bulk||!mongoose.isValidObjectId(cursor.after)||!mongoose.isValidObjectId(cursor.through)||String(cursor.after)>=String(cursor.through)))return res.status(400).json({message:'סמן המשך שליחה אינו תקין'});
  res.json(await sendRegistrationTickets(req.params.id,{mode,bulk,cursor}));
 }));
+router.post('/:id/whatsapp-ticket/:registrationId',safe(async(req,res)=>{
+ if(!mongoose.isValidObjectId(req.params.registrationId))return res.status(404).json({message:'רישום לא נמצא'});
+ try{res.json(await prepareWhatsAppTicket(req.params.id,req.params.registrationId));}
+ catch(e){if(e.code==='WHATSAPP_TICKET_ERROR')return res.status(409).json({message:e.message});throw e;}
+}));
 router.post('/:id/send-ticket/:registrationId',safe(async(req,res)=>{
  await get(req.params.id);
  if(!mongoose.isValidObjectId(req.params.registrationId)||!await ExternalRegistration.exists({_id:req.params.registrationId,integrationId:req.params.id,state:'registered'}))return res.status(404).json({message:'רישום לא נמצא'});
  if(req.body.confirm!==true)return res.status(400).json({message:'נדרש אישור שליחה'});
  res.json(await sendRegistrationTickets(req.params.id,{ids:[req.params.registrationId],mode:'resend'}));
-}));
-router.post('/:id/resolve/:registrationId',safe(async(req,res)=>{
- if((await get(req.params.id)).draft)return res.status(409).json({message:'יש להשלים ולשמור את האינטגרציה לפני טיפול ברישומים'});
- if(!await ExternalRegistration.exists({_id:req.params.registrationId,integrationId:req.params.id}))throw new Error('invalid registration');
- await resolveRegistration(req.params.registrationId,req.body.choice,req.body.remember===true);res.json({ok:true});
-}));
-// One-time migration route; remove with transition cleanup PR.
-router.post('/:id/migrate-identity',safe(async(req,res)=>{
- await get(req.params.id);
- res.json(await migrateRegistrationIdentity(req.params.id,{apply:req.body.apply===true&&req.body.confirm===true}));
 }));
 router.get('/:id/player-search',safe(async(req,res)=>{
  await get(req.params.id);
@@ -185,18 +193,17 @@ router.get('/:id/player-search',safe(async(req,res)=>{
 router.post('/:id/correct/:registrationId',safe(async(req,res)=>{
  if(req.body.confirm!==true)return res.status(400).json({message:'נדרש אישור לתיקון שיוך'});
  try{
-  res.json(await correctRegistration(req.params.id,req.params.registrationId,{choice:req.body.choice,remember:req.body.remember===true,rotateTicket:req.body.rotateTicket===true,resetArrival:req.body.resetArrival===true,approveMapping:req.body.approveMapping===true,keepPreviousPlayer:req.body.keepPreviousPlayer===true,expectedName:typeof req.body.expectedName==='string'?req.body.expectedName:undefined,expectedCity:typeof req.body.expectedCity==='string'?req.body.expectedCity:undefined,actor:req.user._id}));
+  res.json(await correctRegistration(req.params.id,req.params.registrationId,{choice:req.body.choice,rotateTicket:req.body.rotateTicket===true,resetArrival:req.body.resetArrival===true,approveMapping:req.body.approveMapping===true,expectedName:typeof req.body.expectedName==='string'?req.body.expectedName:undefined,expectedCity:typeof req.body.expectedCity==='string'?req.body.expectedCity:undefined,actor:req.user._id}));
  }catch(e){if(e.constructor.name==='RegistrationError')return res.status(409).json({message:e.message});throw e;}
 }));
-router.post('/:id/revoke-alias/:registrationId',safe(async(req,res)=>{
- await get(req.params.id);await revokeRememberedAlias(req.params.id,req.params.registrationId);res.json({ok:true});
-}));
 router.post('/sms-test',safe(async(req,res)=>{
+ if(!smsConfigured())return res.status(503).json({message:'שירות SMS אינו מוגדר בשרת [SMS_NOT_CONFIGURED]'});
  if(req.body.confirm!==true)return res.status(400).json({message:'נדרש אישור שליחה'});
  try{const id=await sendTestSms({to:req.body.to,template:req.body.template,senderId:req.body.senderId,dryRun:req.body.dryRun===true});res.json({ok:true,messageId:id});}
  catch(e){res.status(400).json({message:'בדיקת SMS נכשלה ['+(e.code||'SMS_INVALID')+']'});}
 }));
 router.post('/:id/send-sms',safe(async(req,res)=>{
+ if(!smsConfigured())return res.status(503).json({message:'שירות SMS אינו מוגדר בשרת [SMS_NOT_CONFIGURED]'});
  if(req.body.confirm!==true)return res.status(400).json({message:'נדרש אישור שליחה'});
  const integration=await get(req.params.id);
  const mode=req.body.mode||'pending',cursor=req.body.cursor??null;
@@ -204,6 +211,7 @@ router.post('/:id/send-sms',safe(async(req,res)=>{
  res.json(await sendRegistrationSms(integration._id,{mode:mode==='fallback'?'pending':mode,fallbackOnly:mode==='fallback',bulk:true,cursor}));
 }));
 router.post('/:id/send-sms/:registrationId',safe(async(req,res)=>{
+ if(!smsConfigured())return res.status(503).json({message:'שירות SMS אינו מוגדר בשרת [SMS_NOT_CONFIGURED]'});
  if(req.body.confirm!==true)return res.status(400).json({message:'נדרש אישור שליחה'});
  await get(req.params.id);
  if(!await ExternalRegistration.exists({_id:req.params.registrationId,integrationId:req.params.id,state:'registered'}))return res.status(404).json({message:'רישום לא נמצא'});

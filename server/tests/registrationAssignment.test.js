@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {ExternalRegistration} from '../models/registrationIntegrationModel.js';
+import {releaseRegistrationAssignment} from '../services/registrationSync.js';
+import {matchRegistration,registrationDecision} from '../services/registrationMatching.js';
+const integrationId='507f1f77bcf86cd799439011',tournamentId='507f1f77bcf86cd799439012',playerId='507f1f77bcf86cd799439013';
+test('releasing an assigned or created player retains the source UUID and sent ticket',async()=>{
+ const sourceKey='92f98e43-46ad-4f1e-b084-000000000001';
+ const record=new ExternalRegistration({integrationId,tournamentId,sourceKey,fullName:'Example Child',city:'Example City',playerId,state:'registered',emailStatus:'sent',emailMessageId:'accepted',smsStatus:'sent',smsMessageId:'accepted-sms',ticketToken:'existing-token',ticketHash:'existing-hash'});
+ const match=matchRegistration(record,[{_id:playerId,firstName:'Example',lastName:'Child',city:'Example City',isActive:true}]);
+ releaseRegistrationAssignment(record,match.candidates);
+ await record.validate();
+ assert.equal(record.playerId,undefined);
+ assert.equal(record.state,'review');
+ assert.equal(record.manualReview,true);
+ assert.equal(record.sourceKey,sourceKey);
+ assert.equal(record.emailStatus,'sent');
+ assert.equal(record.emailMessageId,'accepted');
+ assert.equal(record.smsStatus,'sent');
+ assert.equal(record.ticketToken,'existing-token');
+ assert.equal(record.ticketHash,'existing-hash');
+ assert.equal(registrationDecision(match,record).choice,null);
+ assert.equal(record.candidates[0].id,playerId);
+ assert.equal(ExternalRegistration.schema.path('rememberAlias'),undefined);
+ assert.equal(ExternalRegistration.schema.path('approvedAlias'),undefined);
+});

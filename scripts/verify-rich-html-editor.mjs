@@ -7,6 +7,7 @@ const vite = await createServer({ server: { middlewareMode: true }, appType: 'cu
 let renderer;
 try {
   const { default: Editor } = await vite.ssrLoadModule('/src/components/content/RichHtmlField.tsx');
+  const { moveImageStep,moveImageAt,setImageClass,deleteEditorImage } = await vite.ssrLoadModule('/src/components/content/editorImages.ts');
   const { serializeEditor } = await vite.ssrLoadModule('/src/components/content/serializeEditor.ts');
   const text = value => ({nodeType:3,textContent:value});
   const element = (tag, children = [], attributes = {}) => ({
@@ -27,6 +28,66 @@ try {
   assert.equal(serializeEditor(element('div',[element('div',[text('מרכז')],{align:'center'}),element('h2',[text('כותרת')],{style:{textAlign:'center'}})])),'<p style="text-align: center">מרכז</p><h2 style="text-align: center">כותרת</h2>');
   const rich='<div class="mobile-only"><img src="https://example.com/a.jpg" alt="תמונה" class="image-medium align-center"><a href="/events" class="cta-button">אירועים</a></div>';
   assert.equal(serializeEditor(element('div',[element('div',[element('img',[],{src:'https://example.com/a.jpg',alt:'תמונה',class:'image-medium align-center'}),element('a',[text('אירועים')],{href:'/events',class:'cta-button'})],{class:'mobile-only'})])),rich);
+  // DOM-shaped fixture: exercise moves on the actual editor helpers, not on HTML strings.
+  function dom(tag,attrs={},children=[]){
+    const n=element(tag,children,attrs);
+    n.attrs={...attrs};
+    n.getAttribute=k=>n.attrs[k]??null;
+    n.setAttribute=(k,v)=>{n.attrs[k]=v;};
+    n.removeAttribute=k=>{delete n.attrs[k];};
+    n.classList={remove:(...classes)=>{n.attrs.class=(n.attrs.class||'').split(' ').filter(c=>c&&!classes.includes(c)).join(' ');},add:c=>{n.attrs.class=[...new Set((n.attrs.class||'').split(' ').filter(Boolean).concat(c))].join(' ');}};
+    Object.defineProperties(n,{
+      textContent:{get:()=>n.childNodes.map(c=>c.textContent??'').join('')},
+      children:{get:()=>n.childNodes.filter(c=>c.nodeType===1)},
+      nextSibling:{get:()=>{const a=n.parentElement?.childNodes||[];return a[a.indexOf(n)+1]||null;}},
+      nextElementSibling:{get:()=>{const a=n.parentElement?.children||[];return a[a.indexOf(n)+1]||null;}},
+      previousElementSibling:{get:()=>{const a=n.parentElement?.children||[];return a[a.indexOf(n)-1]||null;}},
+      parentNode:{get:()=>n.parentElement||null}
+    });
+    n.matches=selector=>selector.split(',').some(s=>s.startsWith('.')?(n.attrs.class||'').split(' ').includes(s.slice(1)):n.tagName.toLowerCase()===s);
+    n.closest=selector=>n.matches(selector)?n:n.parentElement?.closest(selector)||null;
+    n.contains=other=>other===n||n.children.some(c=>c.contains(other));
+    n.querySelectorAll=selector=>n.children.flatMap(c=>[...(c.matches(selector)?[c]:[]),...c.querySelectorAll(selector)]);
+    n.querySelector=selector=>n.querySelectorAll(selector)[0]||null;
+    n.getBoundingClientRect=()=>({top:10,height:40});
+    n.remove=()=>{if(n.parentElement){const p=n.parentElement;p.childNodes.splice(p.childNodes.indexOf(n),1);n.parentElement=null;}};
+    n.insertBefore=(child,before)=>{child.remove();const at=before===null?n.childNodes.length:n.childNodes.indexOf(before);assert.ok(at>=0);n.childNodes.splice(at,0,child);child.parentElement=n;return child;};
+    n.appendChild=child=>n.insertBefore(child,null);
+    n.cloneNode=()=>dom(tag,n.attrs);
+    for(const child of n.children)child.parentElement=n;
+    return n;
+  }
+  const img=dom('img',{src:'https://example.com/photo.png',alt:'צילום',class:'image-medium align-right'});
+  const photo=dom('p',{},[img]);
+  const first=dom('p',{},[text('ראשון')]),last=dom('p',{},[text('אחרון')]);
+  const imageRoot=dom('div',{},[first,photo,last]);
+  assert.equal(moveImageStep(imageRoot,img,'up'),true);
+  assert.deepEqual(imageRoot.children,[photo,first,last]);
+  assert.equal(moveImageStep(imageRoot,img,'up'),false);
+  assert.equal(moveImageAt(imageRoot,img,last,49),true);
+  assert.deepEqual(imageRoot.children,[first,last,photo]);
+  assert.equal(moveImageAt(imageRoot,img,img,20),false);
+  assert.equal(moveImageAt(imageRoot,img,dom('p'),20),false);
+  setImageClass(img,'image-full');setImageClass(img,'align-center');
+  img.setAttribute('data-editor-selected','true');
+  assert.match(serializeEditor(imageRoot),/class="image-full align-center"/);
+  assert.doesNotMatch(serializeEditor(imageRoot),/data-editor-selected/);
+  assert.equal(deleteEditorImage(imageRoot,img),true);
+  assert.deepEqual(imageRoot.children,[first,last]);
+  const inline=dom('img',{src:'https://example.com/inline.webp',alt:'תמונה'});
+  const anchor=dom('a',{href:'/events'},[text('פרטים'),inline]);
+  const mixed=dom('p',{},[anchor]),target=dom('p',{},[text('יעד')]);
+  const inlineRoot=dom('div',{},[mixed,target]);
+  assert.equal(moveImageAt(inlineRoot,inline,target,11),true);
+  assert.equal(serializeEditor(inlineRoot),'<p><a href="/events">פרטים</a></p><a href="/events"><img src="https://example.com/inline.webp" alt="תמונה"></a><p>יעד</p>');
+  const gridImage=dom('img',{src:'https://example.com/grid.png',alt:''});
+  const col=dom('div',{},[dom('p',{},[text('עמודה')])]);
+  const grid=dom('div',{class:'layout-2-col'},[col,gridImage]);
+  const gridRoot=dom('div',{},[grid]);
+  assert.equal(moveImageStep(gridRoot,gridImage,'up'),true);
+  assert.deepEqual(grid.children,[gridImage,col]);
+  assert.equal(moveImageAt(gridRoot,gridImage,col,80),true);
+  assert.deepEqual(col.children.map(x=>x.tagName),['P','IMG']);
   const el = React.createElement;
   const Harness = () => {
     const [value,setValue] = React.useState('<p>תוכן קיים</p>');
@@ -59,6 +120,10 @@ try {
   act(()=>button('עריכה ויזואלית').props.onClick());
   assert.equal(fake.innerHTML,rich);
   assert.ok(button('העלה תמונה'));
+  act(()=>renderer.root.findByProps({role:'textbox'}).props.onClick({target:img,preventDefault(){}}));
+  for(const label of ['הזז תמונה למעלה','הזז תמונה למטה','יישר תמונה לימין','מרכז תמונה','יישר תמונה לשמאל','גודל תמונה: קטנה','גודל תמונה: בינונית','גודל תמונה: רוחב מלא','מחק תמונה'])assert.ok(button(label),label);
+  act(()=>button('סגור עריכת תמונה').props.onClick());
+  assert.equal(button('מחק תמונה'),undefined);
   act(()=>renderer.unmount());
   const MobileHarness=()=>{
     const [value,setValue]=React.useState('<p>ראשי</p>');

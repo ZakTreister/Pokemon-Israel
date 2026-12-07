@@ -2,29 +2,43 @@ import {useState} from 'react';
 import api from '../../../services/api';
 import {requestError} from '../../../utils/requestError';
 import Button from '../../../components/ui/Button';
-type Player={id:string;name:string;city:string};
-export type CorrectionRequest={choice:string;remember:boolean;rotateTicket:boolean;resetArrival:boolean;approveMapping:boolean;keepPreviousPlayer:boolean;expectedName:string;expectedCity:string};
-type Props={integrationId:string;sourceName:string;sourceCity:string;assignedName:string;assignedId?:string;onCancel:()=>void;onApply:(value:CorrectionRequest)=>Promise<void>};
-export default function RegistrationCorrection({integrationId,sourceName,sourceCity,assignedName,assignedId,onCancel,onApply}:Props){
- const [mode,setMode]=useState<'existing'|'new'|'review'>('existing'),[query,setQuery]=useState(sourceName),[players,setPlayers]=useState<Player[]>([]),[choice,setChoice]=useState(assignedId||'');
- const [remember,setRemember]=useState(false),[rotateTicket,setRotate]=useState(false),[resetArrival,setResetArrival]=useState(false),[approveMapping,setApproveMapping]=useState(false),[keepPreviousPlayer,setKeepPreviousPlayer]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const search=async()=>{setBusy(true);setError('');try{const {data}=await api.get<Player[]>('/api/registration-integrations/'+integrationId+'/player-search',{params:{q:query}});setPlayers(data);}catch(e){setError(requestError(e));}finally{setBusy(false);}};
- const submit=async()=>{setBusy(true);setError('');try{await onApply({choice:mode==='existing'?choice:mode,remember:mode==='existing'&&remember,rotateTicket,resetArrival,approveMapping,keepPreviousPlayer,expectedName:sourceName,expectedCity:sourceCity});}catch(e){setError(requestError(e));}finally{setBusy(false);}};
- return <div role="dialog" aria-label="תיקון שיוך" className="border rounded-lg p-4 space-y-3 bg-background">
-  <h4 className="font-bold text-lg">תיקון שיוך הרשמה</h4><p>בגיליון: <strong>{sourceName} · {sourceCity}</strong></p><p>משויך כרגע: <strong>{assignedName||'ללא שחקן'}</strong></p>
-  <label className="block">פעולה<select className="w-full border rounded p-2 bg-background" value={mode} onChange={e=>setMode(e.target.value as typeof mode)}><option value="existing">בחירת שחקן קיים</option><option value="new">יצירת שחקן חדש לפי הגיליון</option><option value="review">החזרה לבדיקה ידנית</option></select></label>
-  {mode==='existing'&&<>
-   <div className="flex gap-2"><input aria-label="חיפוש שחקן" className="min-w-0 flex-1 border rounded p-2" value={query} onChange={e=>setQuery(e.target.value)}/><Button disabled={busy||query.trim().length<2} onClick={()=>void search()}>חפש שחקן</Button></div>
-   {assignedId&&<label className="block"><input type="radio" checked={choice===assignedId} onChange={()=>setChoice(assignedId)}/> {assignedName} (שיוך קיים)</label>}
-   {players.filter(p=>p.id!==assignedId).map(p=><label key={p.id} className="block"><input type="radio" checked={choice===p.id} onChange={()=>setChoice(p.id)}/> {p.name} · {p.city}</label>)}
-   <label className="flex gap-2"><input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)}/>זכור את ההתאמה להרשמות עתידיות (אופציונלי)</label>
-  </>}
-  <label className="flex gap-2"><input type="checkbox" checked={rotateTicket} onChange={e=>setRotate(e.target.checked)}/>בטל כרטיס קודם אם נשלח לאדם שגוי והנפק כרטיס חדש בשליחה הבאה</label>
-  <label className="flex gap-2"><input type="checkbox" checked={resetArrival} onChange={e=>setResetArrival(e.target.checked)}/>אשר איפוס הגעה אם כבר סומנה</label>
-  <label className="flex gap-2"><input type="checkbox" checked={approveMapping} onChange={e=>setApproveMapping(e.target.checked)}/>אשר שינוי טורניר לפי המיפוי הנוכחי בגיליון</label>
-  <label className="flex gap-2"><input type="checkbox" checked={keepPreviousPlayer} onChange={e=>setKeepPreviousPlayer(e.target.checked)}/>השאר את השחקן הקודם בטורניר אם יש לו הרשמה עצמאית</label>
-  <p className="text-sm text-muted-foreground">השינוי מעדכן את המשתתפים ואת השיוך; אינו מוחק שחקנים או שולח הודעות. אם כבר התחיל טורניר, התיקון נחסם.</p>
-  {error&&<p role="alert" className="text-destructive">{error}</p>}
-  <div className="flex gap-2"><Button disabled={busy||mode==='existing'&&!choice} onClick={()=>void submit()}>אשר תיקון שיוך</Button><Button variant="outline" disabled={busy} onClick={onCancel}>ביטול</Button></div>
+
+type Candidate={id:string;name:string;city:string;active?:boolean};
+type Props={
+ integrationId:string;sourceName:string;candidates:Candidate[];disabled:boolean;
+ assignedId?:string;assignedName?:string;hasIssuedTicket?:boolean;
+ onChoose:(choice:string,rotateTicket?:boolean)=>Promise<void>;
+};
+
+// Restore the original inline candidate buttons; search is optional, not a separate form.
+export default function RegistrationCorrection({integrationId,sourceName,candidates,disabled,assignedId,assignedName,hasIssuedTicket,onChoose}:Props){
+ const [open,setOpen]=useState(false),[query,setQuery]=useState(sourceName),[results,setResults]=useState<Candidate[]>([]);
+ const [searching,setSearching]=useState(false),[searched,setSearched]=useState(false),[error,setError]=useState(''),[rotateTicket,setRotateTicket]=useState(false);
+ const search=async()=>{
+  if(searching||query.trim().length<2)return;
+  setSearching(true);setError('');setSearched(false);
+  try{const {data}=await api.get<Candidate[]>('/api/registration-integrations/'+integrationId+'/player-search',{params:{q:query}});setResults(data);setSearched(true);}
+  catch(e){setResults([]);setError(requestError(e));}finally{setSearching(false);}
+ };
+ const listed=new Map(candidates.map(c=>[c.id,c]));
+ if(assignedId&&!listed.has(assignedId))listed.set(assignedId,{id:assignedId,name:assignedName||sourceName,city:''});
+ const choose=(choice:string)=>void onChoose(choice,rotateTicket);
+ const candidateRow=(c:Candidate)=><div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-2">
+  <span className="min-w-0 break-words text-sm">{c.name}{c.city?' · '+c.city:''}{c.id===assignedId?' (משויך כרגע)':''}{c.active===false?' · לא פעיל':''}</span>
+  <Button size="sm" variant="outline" disabled={disabled||c.active===false} onClick={()=>choose(c.id)}>בחר שחקן</Button>
+ </div>;
+ return <div className="space-y-2">
+  {[...listed.values()].map(candidateRow)}
+  <div className="flex flex-wrap gap-2">
+   <Button variant="outline" disabled={disabled} onClick={()=>choose('new')}>צור שחקן חדש</Button>
+   <Button variant="outline" disabled={disabled} onClick={()=>setOpen(v=>!v)}>{open?'סגור חיפוש':'חפש שחקן אחר'}</Button>
+  </div>
+  {open&&<div className="space-y-2">
+   <div className="flex flex-wrap gap-2"><input aria-label="חיפוש שחקן" className="min-w-0 flex-1 border rounded-md p-2 bg-background" value={query} onChange={e=>{setQuery(e.target.value);setResults([]);setSearched(false);}}/><Button disabled={disabled||searching||query.trim().length<2} onClick={()=>void search()}>חפש</Button></div>
+   {error&&<p role="alert" className="text-destructive">{error}</p>}
+   {results.filter(c=>!listed.has(c.id)).map(candidateRow)}
+   {searched&&!results.length&&<p className="text-sm text-muted-foreground">לא נמצאו שחקנים.</p>}
+  </div>}
+  {hasIssuedTicket&&<details className="text-xs text-muted-foreground"><summary>אפשרות במקרה של כרטיס שנשלח לאדם הלא נכון</summary><label className="flex gap-2 items-start mt-2"><input type="checkbox" checked={rotateTicket} disabled={disabled} onChange={e=>setRotateTicket(e.target.checked)}/>בטל את הכרטיס הקודם. הכרטיס החדש יונפק רק בשליחה הבאה.</label></details>}
  </div>;
 }
