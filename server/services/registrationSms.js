@@ -9,6 +9,11 @@ import {ticketPng} from './ticketQr.js';
 const viewHash=token=>createHash('sha256').update(token).digest('hex');
 const viewToken=()=>randomBytes(16).toString('hex');
 export const publicTicketUrl=token=>'https://cardschool.co.il/ticket#'+token;
+// Shared by manual WhatsApp links and SMS. Reuse previously issued QR and view tokens.
+export function ticketLinkCredentials(record){
+ const qr=record.ticketToken||newTicket(),view=record.ticketViewToken||viewToken();
+ return {ticketToken:qr,ticketHash:ticketHash(qr),ticketViewToken:view,ticketViewHash:viewHash(view)};
+}
 export function smsQuery(integration,{mode='pending',ids=null,automatic=false,fallbackOnly=false}={}){
  const query={integrationId:integration._id,state:'registered',sourceNeedsReview:{$ne:true},sourceMissing:{$ne:true}};
  if(ids)query._id={$in:ids};
@@ -45,11 +50,11 @@ export async function sendSmsTicketsLocked(integration,{mode='pending',ids=null,
   if(!to){await fail(raw?'PHONE_INVALID':'PHONE_MISSING');stats.skipped++;continue;}
   const tournament=await eligibleTournament(record);
   if(!tournament){await fail('TOURNAMENT_NOT_ELIGIBLE');stats.skipped++;continue;}
-  const qr=record.ticketToken||newTicket(),view=record.ticketViewToken||viewToken();
+  const credentials=ticketLinkCredentials(record);
   let body;
-  try{body=renderSms(integration.smsTemplate,{...await tournamentValues(record,tournament),ticketUrl:publicTicketUrl(view)});}
+  try{body=renderSms(integration.smsTemplate,{...await tournamentValues(record,tournament),ticketUrl:publicTicketUrl(credentials.ticketViewToken)});}
   catch{await fail('SMS_TEMPLATE_INVALID');stats.failed++;continue;}
-  await ExternalRegistration.updateOne({_id:record._id},{$set:{ticketToken:qr,ticketHash:ticketHash(qr),ticketViewToken:view,ticketViewHash:viewHash(view),smsStatus:'sending',smsAttemptAt:at,smsError:''}});
+  await ExternalRegistration.updateOne({_id:record._id},{$set:{...credentials,smsStatus:'sending',smsAttemptAt:at,smsError:''}});
   try{
    const messageId=await sendSms({to,message:body,senderId:integration.smsSenderId});
    await ExternalRegistration.updateOne({_id:record._id},{$set:{smsStatus:'sent',smsMessageId:messageId,smsSentAt:new Date(),smsError:''}});
