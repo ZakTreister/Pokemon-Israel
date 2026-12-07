@@ -444,7 +444,10 @@ try {
     assert.ok(!judgeTeamRow.includes(forbidden));
   const TournamentList = await load('pages/manage/ManageTournaments.tsx');
   assert.ok(!render(TournamentList, '/', 'judge').includes('Excel'));
-  assert.ok(render(TournamentList, '/', 'admin').includes('Excel'));
+  const adminTournaments = render(TournamentList, '/', 'admin');
+  assert.ok(!adminTournaments.includes('Excel'), 'Historical import UI has been retired');
+  assert.ok(adminTournaments.includes('צור טורניר חוגים'));
+  assert.ok(!render(TournamentList, '/', 'judge').includes('צור טורניר חוגים'));
   for (const label of ['חברי נבחרת', 'התחל אימון']) {
     const labelIndex = teamRow.lastIndexOf(label);
     assert.ok(labelIndex >= 0, `Team row action: ${label}`);

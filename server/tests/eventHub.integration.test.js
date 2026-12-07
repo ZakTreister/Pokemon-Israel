@@ -53,7 +53,7 @@ before(async()=>{
  app.use('/api/all-stars',allStarsPublicRoutes);app.use('/api/inter-team',interTeamRoutes);app.use('/api/media',mediaRoutes);
  registerSeoEndpoints(app);
  const serveSpa=createSpaSeoHandler(fileURLToPath(new URL('../../index.html',import.meta.url)));
- app.get(['/', '/rankings','/gallery','/events','/tournaments','/deck-stats','/about','/events/:id', '/content/:id', '/news/:id', '/manage', '/all-stars/players/:id'],serveSpa);
+ app.get(['/', '/rankings','/gallery','/events','/tournaments','/deck-stats','/about','/events/:id', '/content/:id', '/news', '/news/:id', '/manage', '/all-stars/players/:id'],serveSpa);
  app.use(errorHandler);
  server=createServer(app);await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  origin='http://127.0.0.1:'+server.address().port;
@@ -269,13 +269,13 @@ test('production-style SEO HTML and sitemap respect publication and exclude pers
   const home=await get('/');
   assert.match(home.html,/קארדסקול.*חוגי פוקימון/);
   assert.equal(home.res.headers.get('x-robots-tag'),null);
-  for(const [path,title] of [['/events/'+published.id,'SEO public event'],['/content/'+page.id,'SEO public page'],['/news/'+publicNews.id,'SEO public news']]){
+  for(const [path,title] of [['/events/'+published.id,'SEO public event'],['/content/'+page.id,'SEO public page']]){
    const {html,res}=await get(path);
    assert.ok(html.includes('<title>'+title+' | קארדסקול</title>'),path);
    assert.ok(html.includes('https://cardschool.co.il'+path));
    assert.equal(res.headers.get('x-robots-tag'),null);
   }
-  for(const [path,title] of [['/events/'+draft.id,'SEO private event'],['/content/'+hiddenPage.id,'SEO private page'],['/news/'+hiddenNews.id,'SEO private news'],['/manage',''],['/all-stars/players/'+page.id,'']]){
+  for(const [path,title] of [['/news/'+publicNews.id,'SEO public news'],['/events/'+draft.id,'SEO private event'],['/content/'+hiddenPage.id,'SEO private page'],['/news/'+hiddenNews.id,'SEO private news'],['/manage',''],['/all-stars/players/'+page.id,'']]){
    const {html,res}=await get(path);
    assert.equal(res.headers.get('x-robots-tag'),'noindex, follow',path);
    assert.ok(html.includes('name="robots" content="noindex, follow"'));
@@ -284,8 +284,8 @@ test('production-style SEO HTML and sitemap respect publication and exclude pers
   }
   const sitemap=await get('/sitemap.xml');
   assert.match(sitemap.res.headers.get('content-type'),/application\/xml/);
-  for(const path of ['/events/'+published.id,'/content/'+page.id,'/news/'+publicNews.id])assert.ok(sitemap.html.includes(path));
-  for(const path of ['/events/'+draft.id,'/content/'+hiddenPage.id,'/news/'+hiddenNews.id,'/manage','/all-stars/players/'])assert.ok(!sitemap.html.includes(path));
+  for(const path of ['/events/'+published.id,'/content/'+page.id,'/news'])assert.ok(sitemap.html.includes(path));
+  for(const path of ['/events/'+draft.id,'/content/'+hiddenPage.id,'/news/'+publicNews.id,'/news/'+hiddenNews.id,'/manage','/all-stars/players/'])assert.ok(!sitemap.html.includes(path));
   const robots=await get('/robots.txt');
   assert.ok(robots.html.includes('Sitemap: https://cardschool.co.il/sitemap.xml'));
  }finally{
@@ -430,7 +430,7 @@ test('published event-only updates remain in event cards, drafts are excluded ev
   const news=await ok('/updates');assert.ok(news.some(u=>u.id===global.id));assert.ok(!news.some(u=>[draft.id,local.id].includes(u.id)));
   assert.equal((await call('/updates/'+draft.id)).status,404);assert.equal((await call('/updates/'+local.id)).status,200);
   assert.equal((await call('/updates/'+draft.id,'PUT',{published:'yes'},'admin')).status,400);
-  const sitemap=await (await fetch(origin+'/sitemap.xml')).text();assert.ok(sitemap.includes('/news/'+global.id));assert.ok(!sitemap.includes('/news/'+local.id));assert.ok(!sitemap.includes('/news/'+draft.id));
+  const sitemap=await (await fetch(origin+'/sitemap.xml')).text();assert.ok(sitemap.includes('https://cardschool.co.il/news</loc>'));assert.ok(!sitemap.includes('/news/'+global.id));assert.ok(!sitemap.includes('/news/'+local.id));assert.ok(!sitemap.includes('/news/'+draft.id));
   await ok('/updates/'+draft.id,'PUT',{published:true,showInNews:false},'admin');
   assert.equal((await ok('/events/'+event.id)).updates.length,3);
   await ok('/updates/'+global.id,'PUT',{published:false},'admin');

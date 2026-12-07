@@ -30,7 +30,7 @@ import internalRoutes from '../routes/internalTournamentRoutes.js';
 import tournamentRoutes from '../routes/tournamentRoutes.js';
 import badgeRoutes from '../routes/badgeRoutes.js';
 import { getAllStarsRankings } from '../controllers/internalTournamentController.js';
-import { errorHandler } from '../middleware/errorMiddleware.js';
+import { errorHandler, notFound } from '../middleware/errorMiddleware.js';
 let server, origin, live;
 const tokens = {};
 const staffIds = {};
@@ -123,6 +123,7 @@ before(async () => {
   app.use('/api/users', userRoutes);
   app.use('/api/site-settings',siteSettingsRoutes);
   app.get('/api/rankings', getNationalRankings);
+  app.use(notFound);
   app.use(errorHandler);
   server = createServer(app);
   live = new Server(server);
@@ -141,7 +142,7 @@ after(async () => {
   }
 });
 
-test('complete Stage A workflow on standalone Mongo with compatibility and concurrent updates', async () => {
+test('complete Stage A workflow on Mongo with compatibility and concurrent updates', async () => {
   assert.equal(
     (await request('/internal-tournaments', 'GET', undefined, null)).status,
     401,
@@ -2349,24 +2350,32 @@ test('club roster combines QR and legacy signups, offers unregistered active Pla
   await ok(base, 'POST', { playerId: club[2].id }, 'judge', 201);
   const updated = await ok(base, 'GET', undefined, 'admin');
   assert.equal(updated.registered.length, 3);
-  assert.equal(updated.available.filter(row => row.name.startsWith('Roster') && row.name !== 'Roster Race').length, 1);
+  assert.deepEqual(updated.available.filter(row => row.name.startsWith('Roster') && row.name !== 'Roster Race'), []);
+  assert.ok(updated.removed.some(row => row.playerId === teamPlayer.id));
+  assert.equal((await request(base, 'POST', { playerId: teamPlayer.id }, 'admin')).body.code, 'MANUALLY_REMOVED');
   assert.equal(updated.canAdd, true);
   assert.equal((await request(base, 'POST', { playerId: club[2].id }, 'admin')).status, 409);
   assert.equal((await request(base + '/player/' + club[2].id, 'DELETE', undefined, 'player')).status, 403);
   await ok(base + '/player/' + club[2].id, 'DELETE', undefined, 'admin');
   const afterPlayer = await ok(base);
   assert.equal(afterPlayer.registered.length, 2);
-  assert.equal(afterPlayer.available.filter(row => row.name.startsWith('Roster') && row.name !== 'Roster Race').length, 2);
+  assert.deepEqual(afterPlayer.available.filter(row => row.name.startsWith('Roster') && row.name !== 'Roster Race'), []);
+  assert.ok(afterPlayer.removed.some(row => row.playerId === club[2].id));
   await ok(base + '/user/' + legacyUser.id, 'DELETE');
   const afterLegacy = await ok(base);
   assert.equal(afterLegacy.registered.length, 1);
-  assert.equal(afterLegacy.available.filter(row => row.name.startsWith('Roster') && row.name !== 'Roster Race').length, 3);
+  assert.deepEqual(afterLegacy.available.filter(row => row.name.startsWith('Roster') && row.name !== 'Roster Race'), []);
+  assert.ok(afterLegacy.removed.some(row => row.registrationId === legacyUser.id));
   assert.equal((await Tournament.findById(event.id)).currentParticipants, 1);
   assert.ok(await Player.findById(club[2].id));
   assert.ok(await User.findById(legacyUser.id));
 
-  const startedPlayer = await ok(base, 'POST', { playerId: club[2].id }, 'admin', 201);
-  assert.ok(startedPlayer);
+  const removal = afterLegacy.removed.find(row => row.playerId === club[2].id);
+  assert.ok(removal);
+  await ok(base + '/removed/' + removal.id + '/restore', 'POST', {}, 'admin');
+  const restored = await ok(base);
+  assert.ok(restored.registered.some(row => row.playerId === club[2].id));
+  assert.ok(!restored.removed.some(row => row.id === removal.id));
   await ok('/tournaments/' + event.id + '/start', 'POST', {}, 'judge', 201);
   assert.equal((await request(base, 'POST', { playerId: club[1].id }, 'admin')).status, 409);
   assert.equal((await request(base + '/player/' + club[0].id, 'DELETE', undefined, 'admin')).status, 409);
@@ -2619,8 +2628,8 @@ test('manual club registration marks arrival only on the Israel event day, regar
  const event=await ok('/tournaments','POST',{date,location:'Manual arrival today',type:'quarterly'},'admin',201);
  const future=await ok('/tournaments','POST',{date:tomorrow,location:'Manual arrival tomorrow',type:'quarterly'},'admin',201);
  const players=await Player.create([
-   {firstName:'Arrival',lastName:'Present',playerType:'quarterly'},
-   {firstName:'Arrival',lastName:'Advance',playerType:'quarterly'},
+   {firstName:'Arrival',lastName:'Present',city:'Rehovot',playerType:'quarterly'},
+   {firstName:'Arrival',lastName:'Advance',city:'Rehovot',playerType:'quarterly'},
  ]);
  const base='/tournaments/'+event.id+'/club-participants';
  const futureBase='/tournaments/'+future.id+'/club-participants';
