@@ -68,10 +68,6 @@ export async function tournamentValues(record,tournament){
  const event=tournament.eventId?await Event.findById(tournament.eventId).select('title').lean():null;
  return {playerName:record.fullName,tournamentName:tournament.title,tournamentDate:new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',dateStyle:'short'}).format(new Date(tournament.date)),tournamentLocation:tournament.location||'',doorsOpenTime:tournament.doorsOpenTime||'',gamesStartTime:tournament.gamesStartTime||'',estimatedEndTime:tournament.estimatedEndTime||'',tournamentUrl:'https://cardschool.co.il/tournaments/'+tournament._id,eventName:event?.title||''};
 }
-export async function sendTestTicket(integration,to){
- const template=await effectiveTemplate(integration);
- return sendEmail({to,...renderTicket(template,testValues,newTicket())});
-}
 // The owned UUID is the only lookup key. Never guess the recipient from a name.
 export function indexTicketSource(rows,integration){
  const index=new Map();
@@ -132,12 +128,12 @@ export function ticketNextCursor(through,records,remaining){
  return remaining>0&&records.length?{through,after:String(records.at(-1)._id)}:null;
 }
 // Caller holds global registration lock. No parent addresses are persisted.
-export async function sendTicketsLocked(integration,{ids=null,mode='pending',rows=null,bulk=false,cursor=null}={}){
+export async function sendTicketsLocked(integration,{ids=null,mode='pending',bulk=false,cursor=null}={}){
  if(integration.draft||integration.deletedAt||!integration.fields.email)throw new Error('יש להגדיר עמודת מייל ולשמור את האינטגרציה');
  await assertStableRegistrationIdentity(integration._id);
  const template=await effectiveTemplate(integration);
  validateTemplate(template.subject,template.html,template.senderName);
- const sheet=rows?{rows,columns:null}:await ensureOwnedColumn(integration.spreadsheetId,integration.tab);
+ const sheet=await ensureOwnedColumn(integration.spreadsheetId,integration.tab);
  const index=indexTicketSource(sheet.rows,integration);
  const query=ticketSendQuery(integration._id,{ids,mode});
  // Explicit bulk operations walk a bounded ID range once. Failed sends remain
