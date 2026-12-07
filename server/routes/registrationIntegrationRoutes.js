@@ -12,13 +12,14 @@ import {getDefaultTemplate,validateTemplate,renderTicket,testValues,newTicket,se
 import {sendEmail,validAddress,emailErrorDescription,validateSenderName} from '../services/emailService.js';
 import {prepareWhatsAppTicket,whatsappAvailability} from '../services/registrationWhatsApp.js';
 import {sendRegistrationSms,sendTestSms,smsQuery} from '../services/registrationSms.js';
-import {validateSmsTemplate,validateSmsSender} from '../services/smsService.js';
+import {validateSmsTemplate,validateSmsSender,smsConfigured} from '../services/smsService.js';
 import {normalizeName} from '../services/registrationMatching.js';
 const router=express.Router();
 router.use(protect,admin,(_req,res,next)=>{res.set('Cache-Control','no-store');next();});
 const safe=fn=>asyncHandler(async(req,res)=>{try{await fn(req,res);}catch(error){res.status(400).json({message:error?.code==='INVALID_SYNC_TIME'?'יש לבחור שעת סנכרון תקינה בפורמט HH:MM':error?.code==='INVALID_ACTIVE_REGISTRATION_ID'?'קיימות הרשמות עם מזהה CardSchool לא תקין; יש לפנות למנהל המערכת':error?.code==='SHEET_WRITE_FAILED'?'נדרשת הרשאת עריכה בגיליון ובעמודת CardSchool':error?.code==='SHEET_ID_CONFLICT'?'נמצא מזהה CardSchool כפול או לא תקין בגיליון':'הפעולה נכשלה. בדקו את החיבור, הגדרות המיפוי וסטטוס הטורניר.'});}});
 const get=async id=>{const row=await RegistrationIntegration.findOne({_id:id,deletedAt:null});if(!row)throw new Error('integration not found');return row;};
 router.get('/',safe(async(_req,res)=>res.json(await RegistrationIntegration.find({deletedAt:null}).sort({createdAt:-1}))));
+router.get('/capabilities',safe(async(_req,res)=>res.json({smsAvailable:smsConfigured()})));
 router.get('/tournaments',safe(async(_req,res)=>res.json(await Tournament.find({type:{$in:[null,'quarterly']},status:'upcoming',engineVersion:{$ne:'swiss-v1'},phase:{$nin:['running','completed']}}).select('title date').lean())));
 router.get('/google-account',safe(async(_req,res)=>{
  res.json(sharingAccountInfo());
@@ -158,7 +159,7 @@ router.get('/:id/ticket-counts',safe(async(req,res)=>{
 router.post('/:id/sync',safe(async(req,res)=>{
  const integration=await get(req.params.id);
  if(integration.draft)return res.status(409).json({message:'יש להשלים ולשמור את האינטגרציה לפני סנכרון'});
- if(req.body.sendNewEmails===true&&!integration.fields.email&&!integration.smsEnabled)return res.status(400).json({message:'יש להגדיר עמודת מייל לפני סנכרון עם שליחה'});
+ if(req.body.sendNewEmails===true&&!integration.fields.email&&!(smsConfigured()&&integration.smsEnabled))return res.status(400).json({message:'יש להגדיר עמודת מייל לפני סנכרון עם שליחה'});
  res.json(await syncRegistrationIntegration(integration,req.body.dryRun===true,req.body.sendNewEmails===true));
 }));
 router.post('/:id/send-tickets',safe(async(req,res)=>{
@@ -196,11 +197,13 @@ router.post('/:id/correct/:registrationId',safe(async(req,res)=>{
  }catch(e){if(e.constructor.name==='RegistrationError')return res.status(409).json({message:e.message});throw e;}
 }));
 router.post('/sms-test',safe(async(req,res)=>{
+ if(!smsConfigured())return res.status(503).json({message:'שירות SMS אינו מוגדר בשרת [SMS_NOT_CONFIGURED]'});
  if(req.body.confirm!==true)return res.status(400).json({message:'נדרש אישור שליחה'});
  try{const id=await sendTestSms({to:req.body.to,template:req.body.template,senderId:req.body.senderId,dryRun:req.body.dryRun===true});res.json({ok:true,messageId:id});}
  catch(e){res.status(400).json({message:'בדיקת SMS נכשלה ['+(e.code||'SMS_INVALID')+']'});}
 }));
 router.post('/:id/send-sms',safe(async(req,res)=>{
+ if(!smsConfigured())return res.status(503).json({message:'שירות SMS אינו מוגדר בשרת [SMS_NOT_CONFIGURED]'});
  if(req.body.confirm!==true)return res.status(400).json({message:'נדרש אישור שליחה'});
  const integration=await get(req.params.id);
  const mode=req.body.mode||'pending',cursor=req.body.cursor??null;
@@ -208,6 +211,7 @@ router.post('/:id/send-sms',safe(async(req,res)=>{
  res.json(await sendRegistrationSms(integration._id,{mode:mode==='fallback'?'pending':mode,fallbackOnly:mode==='fallback',bulk:true,cursor}));
 }));
 router.post('/:id/send-sms/:registrationId',safe(async(req,res)=>{
+ if(!smsConfigured())return res.status(503).json({message:'שירות SMS אינו מוגדר בשרת [SMS_NOT_CONFIGURED]'});
  if(req.body.confirm!==true)return res.status(400).json({message:'נדרש אישור שליחה'});
  await get(req.params.id);
  if(!await ExternalRegistration.exists({_id:req.params.registrationId,integrationId:req.params.id,state:'registered'}))return res.status(404).json({message:'רישום לא נמצא'});
