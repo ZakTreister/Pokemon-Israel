@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {OWNED_ID,validRegistrationId,validateOwnedIds} from '../services/googleRegistrationSheets.js';
-import {normalizePhone,renderSms,signedSmsRequest} from '../services/smsService.js';
+import {normalizePhone,renderSms,signedSmsRequest,smsConfigured} from '../services/smsService.js';
 import {smsQuery,publicTicketUrl} from '../services/registrationSms.js';
 const a='92f98e43-46ad-4f1e-b084-000000000001';
 test('owned sheet IDs reject duplicated, uppercase and malformed cells',()=>{
@@ -34,4 +34,15 @@ test('SMS retry does not include accepted or uncertain outcomes',()=>{
  assert.equal(q.smsStatus,'failed');assert.equal(q.smsMessageId,null);assert.equal(q.smsSentAt,null);
  assert.equal(q.emailStatus,'failed');assert.equal(q.emailMessageId,null);
  assert.equal(q.state,'registered');assert.deepEqual(q.sourceMissing,{$ne:true});
+});
+
+test('SMS capability requires dedicated origination and AWS credentials; defaults remain valid',()=>{
+ const env={AWS_ACCESS_KEY_ID:'example',AWS_SECRET_ACCESS_KEY:'example',AWS_SMS_ORIGINATION_ID:'CardSchool'};
+ assert.equal(smsConfigured(env),true);
+ assert.equal(smsConfigured({}),false);
+ for(const key of ['AWS_ACCESS_KEY_ID','AWS_SECRET_ACCESS_KEY','AWS_SMS_ORIGINATION_ID'])assert.equal(smsConfigured({...env,[key]:' '}),false);
+ assert.equal(smsConfigured({...env,AWS_SMS_REGION:'eu-west-1'}),true);
+ assert.equal(smsConfigured({...env,AWS_SMS_REGION:'invalid'}),false);
+ assert.equal(smsConfigured({...env,AWS_SMS_MAX_PRICE:'invalid'}),false);
+ assert.equal(smsConfigured({...env,AWS_SMS_ORIGINATION_ID:'invalid sender!'}),false);
 });
