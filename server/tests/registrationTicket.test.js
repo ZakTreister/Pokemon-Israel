@@ -53,11 +53,11 @@ test('SES error classification preserves actionable causes without returning AWS
  }
 });
 
-import {registrationKey} from '../services/registrationSync.js';
+import {OWNED_ID} from '../services/googleRegistrationSheets.js';
 
-const integration={fields:{fullName:'name',city:'city',externalId:'id',email:'email'},mappings:[{tournamentId:'north',rules:[{column:'event',values:['N']}]},{tournamentId:'south',rules:[{column:'event',values:['S']}]}]};
-const source={name:'Example Child',city:'Example City',id:'unique-id',email:'parent@example.test',event:'N'};
-const record={sourceKey:registrationKey(source,integration.fields,'north'),tournamentId:'north',fullName:source.name,city:source.city};
+const integration={fields:{fullName:'name',city:'city',email:'email'},mappings:[{tournamentId:'north',rules:[{column:'event',values:['N']}]},{tournamentId:'south',rules:[{column:'event',values:['S']}]}]};
+const source={name:'Example Child',city:'Example City',[OWNED_ID]:'92f98e43-46ad-4f1e-b084-000000000001',email:'parent@example.test',event:'N'};
+const record={sourceKey:source[OWNED_ID],tournamentId:'north',fullName:source.name,city:source.city};
 const findRecipient=(rows,config=integration,entry=record,columns=null)=>ticketRecipient(entry,config,indexTicketSource(rows,config),columns);
 
 test('source diagnostics identify each failure without returning any parent address in errors',()=>{
@@ -80,17 +80,17 @@ test('source diagnostics identify each failure without returning any parent addr
  assert.match(findRecipient([source],integration,record,['name','city','event','id']).error,/EMAIL_COLUMN_MISSING/);
  assert.match(findRecipient([source],{...integration,mappings:[integration.mappings[0],{...integration.mappings[0],tournamentId:'south'}]}).error,/SOURCE_MAPPING_AMBIGUOUS/);
 });
-test('fallback identity distinguishes tournaments without guessing a changed source key',()=>{
- const config={...integration,fields:{...integration.fields,externalId:''}};
- const row={...source,id:''};
- const entry={...record,sourceKey:registrationKey(row,config.fields,'north')};
- assert.equal(findRecipient([row,{...row,event:'S',email:'other@example.test'}],config,entry).address,row.email);
- assert.match(findRecipient([{...row,event:'S'}],config,entry).error,/SOURCE_TOURNAMENT_CHANGED/);
- assert.match(findRecipient([row,{...row}],config,entry).error,/SOURCE_DUPLICATE/);
- assert.match(findRecipient([{...row,name:'Other name'}],config,entry).error,/SOURCE_NOT_FOUND/);
+test('owned ID remains stable across source edits and cannot be substituted by name',()=>{
+ const other={...source,[OWNED_ID]:'92f98e43-46ad-4f1e-b084-000000000002',event:'S',email:'other@example.test'};
+ assert.equal(findRecipient([other,source]).address,source.email);
+ assert.match(findRecipient([other]).error,/SOURCE_NOT_FOUND/);
+ assert.match(findRecipient([{...source,city:'Changed city'}]).error,/SOURCE_CITY_CHANGED/);
+ assert.match(findRecipient([{...source,event:'S'}]).error,/SOURCE_TOURNAMENT_CHANGED/);
+ assert.match(findRecipient([source,{...source}]).error,/SOURCE_DUPLICATE/);
+ assert.match(findRecipient([source],integration,{...record,sourceNeedsReview:true}).error,/SOURCE_REVIEW/);
 });
 test('bulk retries select failed active records with no prior accepted send only',()=>{
- assert.deepEqual(ticketSendQuery('integration',{mode:'failed'}),{integrationId:'integration',state:'registered',emailStatus:'failed',emailSentAt:null,emailMessageId:null});
+ assert.deepEqual(ticketSendQuery('integration',{mode:'failed'}),{integrationId:'integration',state:'registered',sourceNeedsReview:{$ne:true},sourceMissing:{$ne:true},emailStatus:'failed',emailSentAt:null,emailMessageId:null});
  assert.equal(ticketSendQuery('integration').emailStatus,'pending');
  assert.throws(()=>ticketSendQuery('integration',{mode:'resend'}));
  assert.equal(definiteFailureStatus({emailStatus:'uncertain'}),'uncertain');
@@ -135,13 +135,10 @@ test('ticket transfer compares calendar days in Israel and excludes started or n
  assert.equal(canTransferTicket(a,{...b,type:'team_internal'},now),false);
  assert.equal(canTransferTicket(a,{...b,engineVersion:'swiss-v1'},now),false);
 });
-test('moved ticket still finds its original sheet row with or without external ID',()=>{
- assert.equal(findRecipient([source],integration,{...record,sourceTournamentId:'north',tournamentId:'south'}).address,source.email);
- const config={...integration,fields:{...integration.fields,externalId:''}};
- const row={...source,id:''};
- const moved={...record,sourceKey:registrationKey(row,config.fields,'north'),sourceTournamentId:'north',tournamentId:'south'};
- assert.equal(findRecipient([row],config,moved).address,source.email);
- assert.match(findRecipient([{...row,event:'S'}],config,moved).error,/SOURCE_TOURNAMENT_CHANGED/);
+test('moved ticket still finds its original sheet row by owned ID',()=>{
+ const moved={...record,sourceTournamentId:'north',tournamentId:'south'};
+ assert.equal(findRecipient([source],integration,moved).address,source.email);
+ assert.match(findRecipient([{...source,event:'S'}],integration,moved).error,/SOURCE_TOURNAMENT_CHANGED/);
 });
 test('transfer history retains original mapping and delivery state',async()=>{
  const id='507f1f77bcf86cd799439011',from='507f1f77bcf86cd799439012',to='507f1f77bcf86cd799439013';

@@ -6,8 +6,8 @@ import User from '../models/userModel.js';
 import {RegistrationIntegration,ExternalRegistration,RegistrationEmailTemplate} from '../models/registrationIntegrationModel.js';
 import {clubRegistrationOpen} from '../../shared/tournamentDomain.js';
 import {sanitizeRichHtml} from '../../shared/richHtml.js';
-import {readSheet} from './googleRegistrationSheets.js';
-import {registrationKey,matchingMappings,withRegistrationLock} from './registrationSync.js';
+import {ensureOwnedColumn,OWNED_ID,validRegistrationId} from './googleRegistrationSheets.js';
+import {matchingMappings,withRegistrationLock,assertStableRegistrationIdentity} from './registrationSync.js';
 import {normalizeName} from './registrationMatching.js';
 import {sendEmail,validAddress,emailErrorDescription,DEFAULT_SENDER_NAME,validateSenderName} from './emailService.js';
 import {ticketPng} from './ticketQr.js';
@@ -54,7 +54,7 @@ export function renderTicket(template,values,token,{preview=false}={}){
  const text=replace(html.replaceAll('{{qrCode}}',token).replace(/<[^>]+>/g,' '),false)+'\n'+values.tournamentUrl;
  return {subject:finalSubject,senderName:senderName||DEFAULT_SENDER_NAME,html:body,text,qr:preview?null:ticketPng(token)};
 }
-async function eligibleTournament(record){
+export async function eligibleTournament(record){
  const tournament=await Tournament.findById(record.tournamentId);
  if(!tournament||!clubRegistrationOpen(tournament))return null;
  const player=await Player.findById(record.playerId).select('isActive user');
@@ -64,7 +64,7 @@ async function eligibleTournament(record){
  const users=await User.find({$or:[{player:record.playerId},...(player.user?[{_id:player.user}]:[])]}).select('_id role').lean();
  return tournament.participants.some(r=>users.some(u=>String(u._id)===String(r.user)&&!['admin','judge'].includes(u.role)))?tournament:null;
 }
-async function tournamentValues(record,tournament){
+export async function tournamentValues(record,tournament){
  const event=tournament.eventId?await Event.findById(tournament.eventId).select('title').lean():null;
  return {playerName:record.fullName,tournamentName:tournament.title,tournamentDate:new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',dateStyle:'short'}).format(new Date(tournament.date)),tournamentLocation:tournament.location||'',doorsOpenTime:tournament.doorsOpenTime||'',gamesStartTime:tournament.gamesStartTime||'',estimatedEndTime:tournament.estimatedEndTime||'',tournamentUrl:'https://cardschool.co.il/tournaments/'+tournament._id,eventName:event?.title||''};
 }
@@ -72,54 +72,46 @@ export async function sendTestTicket(integration,to){
  const template=await effectiveTemplate(integration);
  return sendEmail({to,...renderTicket(template,testValues,newTicket())});
 }
-// Source identity must remain exact. Never guess the recipient of an existing ticket.
+// The owned UUID is the only lookup key. Never guess the recipient from a name.
 export function indexTicketSource(rows,integration){
- const {fields,mappings}=integration;
- const entries=rows.map(row=>({row,maps:matchingMappings(row,mappings)}));
- const external=new Map(),identity=new Map();
- for(const entry of entries){
-   const {row}=entry;
-   const index=(map,key)=>{const list=map.get(key)||[];list.push(entry);map.set(key,list);};
-   if(fields.externalId&&String(row[fields.externalId]||'').trim()){
-     index(external,registrationKey(row,fields));
-   }else if(row[fields.fullName]){
-     // Index fallback identities independently of mapping; inspect the mapping later.
-     index(identity,registrationKey(row,fields,''));
-   }
+ const index=new Map();
+ for(const row of rows){
+  const key=row[OWNED_ID];
+  if(!validRegistrationId(key))continue;
+  const list=index.get(key)||[];
+  list.push({row,maps:matchingMappings(row,integration.mappings)});
+  index.set(key,list);
  }
- return {external,identity};
+ return index;
+}
+const sourceError=(code,message)=>({error:message+' ['+code+']'});
+export function ticketSource(record,integration,index){
+ const fields=integration.fields;
+ const matches=index.get(record.sourceKey)||[];
+ if(matches.length>1)return sourceError('SOURCE_DUPLICATE','מזהה הרשמה כפול בגיליון');
+ if(!matches.length)return sourceError('SOURCE_NOT_FOUND','שורת הרישום המקורית לא נמצאה לפי מזהה CardSchool');
+ if(record.sourceNeedsReview||record.sourceMissing)return sourceError('SOURCE_REVIEW','נדרשת בדיקה של פרטי הרישום לפני שליחה');
+ const {row,maps}=matches[0];
+ if(maps.length>1)return sourceError('SOURCE_MAPPING_AMBIGUOUS','שורת הרישום מתאימה למספר מיפויי טורנירים');
+ if(!maps.length)return sourceError('SOURCE_UNMAPPED','שורת הרישום אינה מתאימה עוד למיפוי באינטגרציה');
+ if(String(maps[0].tournamentId)!==String(record.sourceTournamentId||record.tournamentId))return sourceError('SOURCE_TOURNAMENT_CHANGED','שורת הרישום ממופה לטורניר אחר');
+ if(normalizeName(row[fields.fullName])!==normalizeName(record.fullName))return sourceError('SOURCE_NAME_CHANGED','שם השחקן בגיליון השתנה; יש לסנכרן או לתקן שיוך');
+ if(normalizeName(row[fields.city])!==normalizeName(record.city))return sourceError('SOURCE_CITY_CHANGED','עיר השחקן בגיליון השתנתה; יש לסנכרן או לתקן שיוך');
+ return {row};
 }
 export function ticketRecipient(record,integration,index,columns=null){
  const fields=integration.fields;
- const sourceTournamentId=record.sourceTournamentId||record.tournamentId;
- const error=(code,message)=>({error:message+' ['+code+']'});
- if(!fields.email)return error('EMAIL_COLUMN_UNSET','לא הוגדרה עמודת מייל באינטגרציה');
- if(columns&&!columns.includes(fields.email))return error('EMAIL_COLUMN_MISSING','עמודת המייל שהוגדרה אינה קיימת בגיליון');
- // An external key can be recovered from the ledger without storing raw transaction IDs.
- let matches=index.external.get(record.sourceKey)||[];
- if(matches.length>1)return error('SOURCE_DUPLICATE','נמצאו מספר שורות עם אותו מזהה רישום בגיליון');
- if(!matches.length){
-   const identityKey=registrationKey({[fields.fullName]:record.fullName,...(fields.city?{[fields.city]:record.city}: {})},{...fields,externalId:''},'');
-   const candidates=(index.identity.get(identityKey)||[]).filter(e=>registrationKey(e.row,fields,sourceTournamentId)===record.sourceKey);
-   const targeted=candidates.filter(e=>e.maps.some(m=>String(m.tournamentId)===String(sourceTournamentId)));
-   // A child may register in separate tournaments when no external ID is configured.
-   matches=targeted.length?targeted:candidates;
-   if(matches.length>1)return error('SOURCE_DUPLICATE','נמצאו מספר שורות המתאימות לרישום; לא ניתן לבחור נמען בבטחה');
- }
- if(!matches.length)return error('SOURCE_NOT_FOUND','שורת הרישום המקורית לא נמצאה; בדקו את מזהה הרישום, השם והעיר בגיליון');
- const {row,maps}=matches[0];
- if(maps.length>1)return error('SOURCE_MAPPING_AMBIGUOUS','שורת הרישום מתאימה למספר מיפויי טורנירים');
- if(!maps.length)return error('SOURCE_UNMAPPED','שורת הרישום אינה מתאימה עוד למיפוי באינטגרציה');
- if(String(maps[0].tournamentId)!==String(sourceTournamentId))return error('SOURCE_TOURNAMENT_CHANGED','שורת הרישום ממופה לטורניר אחר');
- if(normalizeName(row[fields.fullName])!==normalizeName(record.fullName))return error('SOURCE_NAME_CHANGED','שם השחקן בגיליון שונה מהשם שנקלט במקור');
- if(normalizeName(row[fields.city])!==normalizeName(record.city))return error('SOURCE_CITY_CHANGED','עיר השחקן בגיליון שונה מהעיר שנקלטה במקור');
- const address=String(row[fields.email]||'').trim();
- if(!address)return error('EMAIL_MISSING','כתובת המייל חסרה בשורת הרישום');
- if(!validAddress(address))return error('EMAIL_INVALID','כתובת המייל בשורת הרישום אינה תקינה');
+ if(!fields.email)return sourceError('EMAIL_COLUMN_UNSET','לא הוגדרה עמודת מייל באינטגרציה');
+ if(columns&&!columns.includes(fields.email))return sourceError('EMAIL_COLUMN_MISSING','עמודת המייל שהוגדרה אינה קיימת בגיליון');
+ const source=ticketSource(record,integration,index);
+ if(source.error)return source;
+ const address=String(source.row[fields.email]||'').trim();
+ if(!address)return sourceError('EMAIL_MISSING','כתובת המייל חסרה בשורת הרישום');
+ if(!validAddress(address))return sourceError('EMAIL_INVALID','כתובת המייל בשורת הרישום אינה תקינה');
  return {address};
 }
 export function ticketSendQuery(integrationId,{ids=null,mode='pending'}={}){
- const query={integrationId,state:'registered'};
+ const query={integrationId,state:'registered',sourceNeedsReview:{$ne:true},sourceMissing:{$ne:true}};
  if(ids)query._id={$in:ids};
  if(mode==='pending'||mode==='auto')query.emailStatus='pending';
  else if(mode==='failed'){
@@ -141,10 +133,11 @@ export function ticketNextCursor(through,records,remaining){
 }
 // Caller holds global registration lock. No parent addresses are persisted.
 export async function sendTicketsLocked(integration,{ids=null,mode='pending',rows=null,bulk=false,cursor=null}={}){
- if(integration.draft||integration.deletedAt||!integration.fields.email)throw new Error('יש להגדיר עמודת מייל ולשמור את האינטגרציה');
+ if(integration.draft||integration.deletedAt||!integration.identityMigrated||!integration.fields.email)throw new Error('יש להגדיר עמודת מייל ולשמור את האינטגרציה');
+ await assertStableRegistrationIdentity(integration._id);
  const template=await effectiveTemplate(integration);
  validateTemplate(template.subject,template.html,template.senderName);
- const sheet=rows?{rows,columns:null}:await readSheet(integration.spreadsheetId,integration.tab);
+ const sheet=rows?{rows,columns:null}:await ensureOwnedColumn(integration.spreadsheetId,integration.tab);
  const index=indexTicketSource(sheet.rows,integration);
  const query=ticketSendQuery(integration._id,{ids,mode});
  // Explicit bulk operations walk a bounded ID range once. Failed sends remain

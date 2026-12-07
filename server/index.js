@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import {getPublicTicket} from './services/registrationSms.js';
 import registrationIntegrationRoutes from './routes/registrationIntegrationRoutes.js';
 import { startRegistrationScheduler } from './services/registrationSync.js';
 import express from 'express';
@@ -107,6 +108,11 @@ app.get('/health', (req, res) => {
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/registration-integrations', registrationIntegrationRoutes);
+app.post('/api/registration-tickets/view',async(req,res)=>{
+ res.set({'Cache-Control':'no-store, private','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'});
+ try{const ticket=await getPublicTicket(req.body?.token);if(!ticket)return res.status(404).json({message:'הכרטיס אינו זמין'});res.json(ticket);}
+ catch{return res.status(503).json({message:'הכרטיס אינו זמין כרגע'});}
+});
 app.use('/api/tournaments', tournamentRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/decks', deckRoutes);
