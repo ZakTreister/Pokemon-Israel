@@ -16,6 +16,11 @@ export function registrationKey(row, fields, tournamentId='') {
   const external=fields.externalId?String(row[fields.externalId]||'').trim():'';
   return createHash('sha256').update(JSON.stringify(external?['external',external]:['identity',name,city,String(tournamentId)])).digest('hex');
 }
+// Permanent fail-closed invariant: active registrations must use the owned UUID.
+export async function assertStableRegistrationIdentity(integrationId){
+ const legacy=await ExternalRegistration.exists({integrationId,state:{$in:['registered','review','pending']},sourceKey:{$not:/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/}});
+ if(legacy){const error=new Error('רשומות פעילות ללא מזהה CardSchool תקין');error.code='MIGRATION_REQUIRED';throw error;}
+}
 export function matchingMappings(row,mappings){
   return mappings.filter(m=>m.rules.length&&m.rules.every(r=>r.values.includes(row[r.column])));
 }
@@ -124,6 +129,7 @@ export async function syncRegistrationIntegration(integration, dryRun=false, aut
       await RegistrationIntegration.updateOne({_id:integration._id},{$set:{lastScheduledAttemptAt:now}});
     }
     if(!integration.identityMigrated){const error=new Error('יש להשלים את מעבר מזהי ההרשמה לפני סנכרון');error.code='MIGRATION_REQUIRED';throw error;}
+    await assertStableRegistrationIdentity(integration._id);
     let sheet=dryRun?await readSheet(integration.spreadsheetId,integration.tab):await ensureOwnedColumn(integration.spreadsheetId,integration.tab);
     validateOwnedIds(sheet.rows);
     const fields=integration.fields;
@@ -238,7 +244,8 @@ export async function resolveRegistration(id,choice,remember=false){
     if(!integration)throw new Error('האינטגרציה אינה פעילה');
     if(choice!=='new'&&!record.candidates.some(c=>c.id===choice)) throw new Error('יש לבחור מועמד מוצג');
     if(!integration.identityMigrated)throw new Error('יש להשלים מעבר מזהי הרשמה');
-    const sheet=await readSheet(integration.spreadsheetId,integration.tab);validateOwnedIds(sheet.rows);
+    await assertStableRegistrationIdentity(integration._id);
+    const sheet=await ensureOwnedColumn(integration.spreadsheetId,integration.tab);validateOwnedIds(sheet.rows);
     const source=sheet.rows.find(row=>row[OWNED_ID]===record.sourceKey);
     if(!source||normalizeName(source[integration.fields.fullName])!==normalizeName(record.fullName)||normalizeName(source[integration.fields.city])!==normalizeName(record.city)||matchingMappings(source,integration.mappings).length!==1||String(matchingMappings(source,integration.mappings)[0].tournamentId)!==String(record.sourceTournamentId||record.tournamentId))throw new Error('פרטי המקור השתנו; יש לסנכרן מחדש');
     await processRecord(record,choice,true);
@@ -263,7 +270,7 @@ export function startRegistrationScheduler(){
   setInterval(()=>void tick(),60000).unref();
 }
 
-export async function correctRegistration(integrationId,id,{choice,remember=false,rotateTicket=false,resetArrival=false,approveMapping=false,keepPreviousPlayer=false,actor}){
+export async function correctRegistration(integrationId,id,{choice,remember=false,rotateTicket=false,resetArrival=false,approveMapping=false,keepPreviousPlayer=false,expectedName,expectedCity,actor}){
  return withRegistrationLock(async()=>{
   const integration=await RegistrationIntegration.findOne({_id:integrationId,deletedAt:null,draft:{$ne:true}});
   if(!integration?.identityMigrated)throw registrationError('יש להשלים מעבר מזהי הרשמה');
@@ -275,6 +282,7 @@ export async function correctRegistration(integrationId,id,{choice,remember=fals
   const maps=matchingMappings(source,integration.mappings);
   if(maps.length!==1)throw registrationError('נדרש מיפוי חד משמעי');
   const fullName=source[integration.fields.fullName],city=source[integration.fields.city]||'';
+  if((expectedName!==undefined&&expectedName!==fullName)||(expectedCity!==undefined&&expectedCity!==city))throw registrationError('פרטי הגיליון השתנו מאז הצגתם; יש לסנכרן מחדש');
   if(!fullName||fullName.length>100||city.length>100||fullName.includes('@')||city.includes('@'))throw registrationError('פרטי רישום לא תקינים');
   const mapped=String(maps[0].tournamentId),mappingChanged=String(current.sourceTournamentId||current.tournamentId)!==mapped;
   if(mappingChanged&&!approveMapping)throw registrationError('מיפוי הטורניר השתנה; נדרש אישור העברה');
