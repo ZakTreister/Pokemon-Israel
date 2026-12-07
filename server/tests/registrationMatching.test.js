@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {matchRegistration,normalizeName} from '../services/registrationMatching.js';
+import {matchRegistration,normalizeName,nameSimilarity,NAME_REVIEW_THRESHOLD,registrationDecision} from '../services/registrationMatching.js';
 const player=(firstName,lastName,city='בנימינה',id='1')=>({_id:id,firstName,lastName,city,isActive:true});
 test('normalization and compound surname matching',()=>{
  assert.equal(normalizeName('  בן־דוד  '),'בן דוד');
@@ -24,8 +24,10 @@ test('unrelated names are not matched',()=>{
 });
 
 test('unique exact active player without city is linked and marked for city completion',()=>{
- const result=matchRegistration({fullName:'דוד כהן',city:'רחובות'},[player('דוד','כהן',''),player('דויד','כהן','רחובות','2')]);
+ const result=matchRegistration({fullName:'דוד כהן',city:'רחובות'},[player('דוד','כהן','')]);
  assert.equal(result.playerId,'1');assert.equal(result.fillCity,true);
+ const competing=matchRegistration({fullName:'דוד כהן',city:'רחובות'},[player('דוד','כהן',''),player('דויד','כהן','רחובות','2')]);
+ assert.equal(competing.playerId,null);assert.equal(competing.fillCity,false);
 });
 test('different existing city, duplicate exact names, inactive player or empty source city require review',()=>{
  const source={fullName:'דוד כהן',city:'רחובות'};
@@ -43,4 +45,28 @@ test('different existing city, duplicate exact names, inactive player or empty s
 test('exact name with same city wins over fuzzy candidates without changing city',()=>{
  const result=matchRegistration({fullName:'דוד כהן',city:'רחובות'},[player('דוד','כהן','רחובות'),player('דויד','כהן','רחובות','2')]);
  assert.equal(result.playerId,'1');assert.equal(result.fillCity,false);
+});
+
+test('similarity threshold only suggests candidates and never assigns a fuzzy player',()=>{
+ assert.equal(NAME_REVIEW_THRESHOLD,80);
+ const source={fullName:'איתן כהן',city:'מודיעין'};
+ const result=matchRegistration(source,[player('איתי','כהן','מודיעין')]);
+ assert.equal(result.playerId,null);assert.equal(result.candidates.length,1);
+ assert.equal(nameSimilarity('abcdefghij','abcdefxxij'),80);
+ const fuzzy=matchRegistration({fullName:'abcde fghij',city:'מודיעין'},[player('abcde','fxxij','מודיעין')]);
+ assert.equal(fuzzy.playerId,null);assert.equal(fuzzy.candidates[0].similarity,80);
+});
+
+test('released registration must await staff even when an exact candidate exists',()=>{
+ const source={fullName:'דוד כהן',city:'רחובות'};
+ const match=matchRegistration(source,[player('דוד','כהן','רחובות')]);
+ assert.equal(registrationDecision(match,source).choice,'1');
+ assert.equal(registrationDecision(match,{...source,manualReview:true}).choice,null);
+ assert.equal(registrationDecision(matchRegistration(source,[]),{...source,manualReview:true}).choice,null);
+ assert.equal(registrationDecision(matchRegistration(source,[]),source).choice,'new');
+});
+test('historical approvals cannot affect matching for another source row',()=>{
+ const source={fullName:'איתן כהן',city:'מודיעין'};
+ const p={...player('איתי','כהן','מודיעין'),approvedAlias:true,rememberAlias:true};
+ assert.equal(registrationDecision(matchRegistration(source,[p]),source).choice,null);
 });

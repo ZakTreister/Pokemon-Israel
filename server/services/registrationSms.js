@@ -3,12 +3,17 @@ import {RegistrationIntegration,ExternalRegistration} from '../models/registrati
 import {ensureOwnedColumn} from './googleRegistrationSheets.js';
 import {withRegistrationLock,assertStableRegistrationIdentity} from './registrationSync.js';
 import {indexTicketSource,ticketSource,eligibleTournament,tournamentValues,newTicket,ticketHash,ticketBulkRange,ticketNextCursor,testValues} from './registrationEmail.js';
-import {sendSms,normalizePhone,renderSms} from './smsService.js';
+import {sendSms,normalizePhone,renderSms,assertSmsConfigured} from './smsService.js';
 import {ticketPng} from './ticketQr.js';
 
 const viewHash=token=>createHash('sha256').update(token).digest('hex');
 const viewToken=()=>randomBytes(16).toString('hex');
 export const publicTicketUrl=token=>'https://cardschool.co.il/ticket#'+token;
+// Shared by manual WhatsApp links and SMS. Reuse previously issued QR and view tokens.
+export function ticketLinkCredentials(record){
+ const qr=record.ticketToken||newTicket(),view=record.ticketViewToken||viewToken();
+ return {ticketToken:qr,ticketHash:ticketHash(qr),ticketViewToken:view,ticketViewHash:viewHash(view)};
+}
 export function smsQuery(integration,{mode='pending',ids=null,automatic=false,fallbackOnly=false}={}){
  const query={integrationId:integration._id,state:'registered',sourceNeedsReview:{$ne:true},sourceMissing:{$ne:true}};
  if(ids)query._id={$in:ids};
@@ -22,7 +27,8 @@ export function smsQuery(integration,{mode='pending',ids=null,automatic=false,fa
 }
 const failure=(record,uncertain)=>uncertain||['sending','uncertain'].includes(record.smsStatus)?'uncertain':record.smsStatus==='sent'||record.smsSentAt||record.smsMessageId?'sent':'failed';
 export async function sendSmsTicketsLocked(integration,{mode='pending',ids=null,automatic=false,fallbackOnly=false,bulk=false,cursor=null}={}){
- if(!integration.identityMigrated||integration.draft||integration.deletedAt||!integration.smsEnabled||!integration.fields.phone)throw new Error('יש להפעיל SMS ולהגדיר עמודת טלפון');
+ assertSmsConfigured();
+ if(integration.draft||integration.deletedAt||!integration.smsEnabled||!integration.fields.phone)throw new Error('יש להפעיל SMS ולהגדיר עמודת טלפון');
  await assertStableRegistrationIdentity(integration._id);
  const sheet=await ensureOwnedColumn(integration.spreadsheetId,integration.tab),index=indexTicketSource(sheet.rows,integration);
  const query=smsQuery(integration,{mode,ids,automatic,fallbackOnly});
@@ -45,11 +51,11 @@ export async function sendSmsTicketsLocked(integration,{mode='pending',ids=null,
   if(!to){await fail(raw?'PHONE_INVALID':'PHONE_MISSING');stats.skipped++;continue;}
   const tournament=await eligibleTournament(record);
   if(!tournament){await fail('TOURNAMENT_NOT_ELIGIBLE');stats.skipped++;continue;}
-  const qr=record.ticketToken||newTicket(),view=record.ticketViewToken||viewToken();
+  const credentials=ticketLinkCredentials(record);
   let body;
-  try{body=renderSms(integration.smsTemplate,{...await tournamentValues(record,tournament),ticketUrl:publicTicketUrl(view)});}
+  try{body=renderSms(integration.smsTemplate,{...await tournamentValues(record,tournament),ticketUrl:publicTicketUrl(credentials.ticketViewToken)});}
   catch{await fail('SMS_TEMPLATE_INVALID');stats.failed++;continue;}
-  await ExternalRegistration.updateOne({_id:record._id},{$set:{ticketToken:qr,ticketHash:ticketHash(qr),ticketViewToken:view,ticketViewHash:viewHash(view),smsStatus:'sending',smsAttemptAt:at,smsError:''}});
+  await ExternalRegistration.updateOne({_id:record._id},{$set:{...credentials,smsStatus:'sending',smsAttemptAt:at,smsError:''}});
   try{
    const messageId=await sendSms({to,message:body,senderId:integration.smsSenderId});
    await ExternalRegistration.updateOne({_id:record._id},{$set:{smsStatus:'sent',smsMessageId:messageId,smsSentAt:new Date(),smsError:''}});
@@ -70,6 +76,7 @@ export async function sendRegistrationSms(id,options){
  });
 }
 export async function sendTestSms({to,template,senderId,dryRun=false}){
+ assertSmsConfigured();
  const phone=normalizePhone(to);if(!phone)throw new Error('מספר טלפון לבדיקה אינו תקין');
  return sendSms({to:phone,message:renderSms(template,{...testValues,ticketUrl:publicTicketUrl('demo')}),senderId,dryRun});
 }
