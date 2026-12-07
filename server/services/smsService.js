@@ -29,6 +29,14 @@ export function renderSms(template,values){
  return body;
 }
 export class SmsSendError extends Error{constructor(code){super(code);this.code=code;}}
+// Shared AWS credentials alone (e.g. for SES) must never enable SMS.
+export function smsConfigured(env=process.env){
+ const region=(env.AWS_SMS_REGION||'eu-west-1').trim();
+ const access=(env.AWS_ACCESS_KEY_ID||'').trim(),secret=(env.AWS_SECRET_ACCESS_KEY||'').trim();
+ const maxPrice=env.AWS_SMS_MAX_PRICE||'0.50';
+ try{return !!(access&&secret&&validateSmsSender(env.AWS_SMS_ORIGINATION_ID||'')&&/^([a-z]{2}-[a-z]+-\d)$/.test(region)&&/^\d{0,2}\.\d{1,5}$/.test(maxPrice));}catch{return false;}
+}
+export function assertSmsConfigured(){if(!smsConfigured())throw new SmsSendError('SMS_NOT_CONFIGURED');}
 export function signedSmsRequest({to,message,senderId,dryRun=false},env=process.env,now=new Date()){
  const region=(env.AWS_SMS_REGION||'eu-west-1').trim(),access=(env.AWS_ACCESS_KEY_ID||'').trim(),secret=(env.AWS_SECRET_ACCESS_KEY||'').trim();
  const origination=validateSmsSender(senderId||env.AWS_SMS_ORIGINATION_ID||'');
@@ -48,6 +56,7 @@ export function signedSmsRequest({to,message,senderId,dryRun=false},env=process.
  return {url:'https://'+host+'/',headers,body};
 }
 export async function sendSms(options){
+ assertSmsConfigured();
  const req=signedSmsRequest(options);
  let response;
  try{response=await fetch(req.url,{method:'POST',headers:req.headers,body:req.body,signal:AbortSignal.timeout(15000)});}
