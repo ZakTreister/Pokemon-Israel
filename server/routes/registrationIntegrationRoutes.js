@@ -7,7 +7,7 @@ import Tournament from '../models/tournamentModel.js';
 import Player from '../models/playerModel.js';
 import {RegistrationIntegration,ExternalRegistration,RegistrationEmailTemplate} from '../models/registrationIntegrationModel.js';
 import {readSheet,spreadsheetId,sharingAccountInfo,ensureOwnedColumn,OWNED_ID} from '../services/googleRegistrationSheets.js';
-import {syncRegistrationIntegration,resolveRegistration,withRegistrationLock,correctRegistration,revokeRememberedAlias} from '../services/registrationSync.js';
+import {syncRegistrationIntegration,withRegistrationLock,correctRegistration} from '../services/registrationSync.js';
 import {getDefaultTemplate,validateTemplate,renderTicket,testValues,newTicket,sendRegistrationTickets,ticketSendQuery} from '../services/registrationEmail.js';
 import {sendEmail,validAddress,emailErrorDescription,validateSenderName} from '../services/emailService.js';
 import {sendRegistrationSms,sendTestSms,smsQuery} from '../services/registrationSms.js';
@@ -118,7 +118,7 @@ router.delete('/:id',safe(async(req,res)=>{
  res.json({ok:true});
 }));
 router.get('/:id',safe(async(req,res)=>res.json(await get(req.params.id))));
-router.get('/:id/registrations',safe(async(req,res)=>{await get(req.params.id);res.json(await ExternalRegistration.find({integrationId:req.params.id}).select('fullName city tournamentId playerId state reason candidates emailStatus emailSentAt emailError smsStatus smsSentAt smsError sourceNeedsReview sourceMissing proposedName proposedCity proposedTournamentId rememberAlias approvedAlias supersededBy').populate('playerId','firstName lastName city').populate('tournamentId','title date').populate('proposedTournamentId','title date').sort({createdAt:-1}).limit(2000));}));
+router.get('/:id/registrations',safe(async(req,res)=>{await get(req.params.id);res.json(await ExternalRegistration.find({integrationId:req.params.id}).select('fullName city tournamentId playerId state reason candidates emailStatus emailSentAt emailError smsStatus smsSentAt smsError sourceNeedsReview sourceMissing proposedName proposedCity proposedTournamentId supersededBy').populate('playerId','firstName lastName city').populate('tournamentId','title date').populate('proposedTournamentId','title date').sort({createdAt:-1}).limit(2000));}));
 router.get('/:id/ticket-counts',safe(async(req,res)=>{
  const integration=await get(req.params.id);
  const active={integrationId:integration._id,state:'registered',sourceNeedsReview:{$ne:true},sourceMissing:{$ne:true}};
@@ -162,11 +162,6 @@ router.post('/:id/send-ticket/:registrationId',safe(async(req,res)=>{
  if(req.body.confirm!==true)return res.status(400).json({message:'נדרש אישור שליחה'});
  res.json(await sendRegistrationTickets(req.params.id,{ids:[req.params.registrationId],mode:'resend'}));
 }));
-router.post('/:id/resolve/:registrationId',safe(async(req,res)=>{
- if((await get(req.params.id)).draft)return res.status(409).json({message:'יש להשלים ולשמור את האינטגרציה לפני טיפול ברישומים'});
- if(!await ExternalRegistration.exists({_id:req.params.registrationId,integrationId:req.params.id}))throw new Error('invalid registration');
- await resolveRegistration(req.params.registrationId,req.body.choice,req.body.remember===true);res.json({ok:true});
-}));
 router.get('/:id/player-search',safe(async(req,res)=>{
  await get(req.params.id);
  const query=normalizeName(String(req.query.q||'').slice(0,100));
@@ -177,11 +172,8 @@ router.get('/:id/player-search',safe(async(req,res)=>{
 router.post('/:id/correct/:registrationId',safe(async(req,res)=>{
  if(req.body.confirm!==true)return res.status(400).json({message:'נדרש אישור לתיקון שיוך'});
  try{
-  res.json(await correctRegistration(req.params.id,req.params.registrationId,{choice:req.body.choice,remember:req.body.remember===true,rotateTicket:req.body.rotateTicket===true,resetArrival:req.body.resetArrival===true,approveMapping:req.body.approveMapping===true,keepPreviousPlayer:req.body.keepPreviousPlayer===true,expectedName:typeof req.body.expectedName==='string'?req.body.expectedName:undefined,expectedCity:typeof req.body.expectedCity==='string'?req.body.expectedCity:undefined,actor:req.user._id}));
+  res.json(await correctRegistration(req.params.id,req.params.registrationId,{choice:req.body.choice,rotateTicket:req.body.rotateTicket===true,resetArrival:req.body.resetArrival===true,approveMapping:req.body.approveMapping===true,keepPreviousPlayer:req.body.keepPreviousPlayer===true,expectedName:typeof req.body.expectedName==='string'?req.body.expectedName:undefined,expectedCity:typeof req.body.expectedCity==='string'?req.body.expectedCity:undefined,actor:req.user._id}));
  }catch(e){if(e.constructor.name==='RegistrationError')return res.status(409).json({message:e.message});throw e;}
-}));
-router.post('/:id/revoke-alias/:registrationId',safe(async(req,res)=>{
- await get(req.params.id);await revokeRememberedAlias(req.params.id,req.params.registrationId);res.json({ok:true});
 }));
 router.post('/sms-test',safe(async(req,res)=>{
  if(req.body.confirm!==true)return res.status(400).json({message:'נדרש אישור שליחה'});
