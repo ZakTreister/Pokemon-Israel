@@ -30,6 +30,14 @@ function legacyResults(t) {
 export function publicTournament(t, detail = false, eventCoverUrl = '') {
   const lifecycle = tournamentLifecycle(t);
   const type = t.type || 'quarterly';
+  // The round engine replaces currentParticipants with the number drawn.
+  // Retain the full club registration count, including children not checked in.
+  const rosterCount = (t.clubRegistrations?.length || 0) + (t.participants?.length || 0);
+  const registeredParticipants = type === 'quarterly' && (rosterCount > 0 || t.requireCheckIn || (t.source === 'live' && t.engineVersion === 'swiss-v1'))
+    ? rosterCount
+    : lifecycle === 'upcoming' || (type === 'quarterly' && t.status === 'upcoming' && !t.engineVersion)
+      ? t.currentParticipants ?? 0
+      : null;
   const data = {
     id: t.id,
     eventId: t.eventId ? String(t.eventId) : null,
@@ -48,6 +56,7 @@ export function publicTournament(t, detail = false, eventCoverUrl = '') {
     engineVersion: t.engineVersion || null,
     phase: t.phase || null,
     currentParticipants: t.currentParticipants,
+    registeredParticipants,
     maxParticipants: type === 'quarterly' ? null : t.maxParticipants,
     registrationDeadline: t.registrationDeadline,
     team: t.team ? String(t.team) : null,

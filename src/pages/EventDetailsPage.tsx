@@ -34,7 +34,20 @@ function EventDetails({id}:{id:string}){
  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{event.updates.map(u=><PublicUpdateCard key={u.id} update={u}/>)}</div>
  </section>}
  {(event.tournaments.length>0||event.fixtures?.some(f=>!f.tournamentId))&&<section className="space-y-3"><h2 className="text-2xl font-extrabold">טורנירי האירוע ותוצאות</h2>
- {event.tournaments.map(t=><Card key={t.id} variant="public" role="article" className="p-4 flex flex-col items-stretch gap-3 md:flex-row md:flex-wrap md:justify-between md:items-center"><div><h3 className="font-bold flex items-center gap-2"><TournamentLiveIndicator live={t.isLive === true}/>{t.title}</h3><p className="text-sm text-muted-foreground">{new Date(t.date).toLocaleDateString('he-IL')} · {t.lifecycle==='completed'?'הסתיים':t.lifecycle==='active'?'פעיל':'מתוכנן'}</p></div>{(t.type==='quarterly'||t.type==='inter_team'||t.lifecycle==='completed')?<Button variant="outline" className="w-full md:w-auto" asChild><Link to={'/tournaments/'+t.id}>צפייה בתוצאות</Link></Button>:<span className="text-sm text-muted-foreground">התוצאות יפורסמו בסיום המפגש</span>}</Card>)}
+ {event.tournaments.map(t=>{
+  const completed=t.lifecycle==='completed';
+  const started=completed||t.phase==='running'||(t.lifecycle==='active'&&t.status!=='upcoming');
+  const count=t.registeredParticipants??t.currentParticipants;
+  const countLabel=t.registeredParticipants!=null||!started?'משתתפים רשומים':'משתתפים';
+  return <Card key={t.id} variant="public" role="article" className="p-4 flex flex-col items-stretch gap-3 md:flex-row md:flex-wrap md:justify-between md:items-center">
+   <div className="min-w-0">
+    <h3 className="font-bold flex items-center gap-2"><TournamentLiveIndicator live={t.isLive === true}/>{t.title}</h3>
+    <p className="text-sm text-muted-foreground">{new Date(t.date).toLocaleDateString('he-IL')} · {completed?'הסתיים':started?'פעיל':'מתוכנן'}</p>
+    {Number.isFinite(count)&&<p className="mt-1 text-sm font-semibold">{count} {countLabel}</p>}
+   </div>
+   {(t.type==='quarterly'||t.type==='inter_team'||completed)?<Button variant="outline" className="w-full md:w-auto" asChild><Link to={'/tournaments/'+t.id}>{started?'צפייה בתוצאות':'לפרטים המלאים'}</Link></Button>:<span className="text-sm text-muted-foreground">התוצאות יפורסמו בסיום המפגש</span>}
+  </Card>;
+ })}
  {event.fixtures?.filter(f=>!f.tournamentId).map(f=><Card key={f.id} variant="public" role="article" className="p-4"><strong>{name(f.firstTeam)} נגד {name(f.secondTeam)}</strong><p className="text-sm text-muted-foreground">{new Date(f.date).toLocaleString('he-IL')} {f.location} · מפגש מתוכנן</p></Card>)}</section>}
  {!!event.contentPages?.length&&<Card variant="public" role="region" aria-label="מידע נוסף" className="p-5 space-y-3"><h2 className="text-xl font-extrabold">מידע נוסף</h2>{event.contentPages.map(page=><Link key={page.id} to={'/content/'+page.id} className="block rounded-lg border p-3 hover:border-blue-500"><strong>{page.title}</strong>{page.subtitle&&<p className="text-sm text-muted-foreground">{page.subtitle}</p>}</Link>)}</Card>}
 

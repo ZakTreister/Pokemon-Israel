@@ -121,6 +121,26 @@ test('tournaments have at most one event; weekly internal and wrong categories r
  assert.equal((await ok('/tournaments/'+internal.id)).id,internal.id);
 });
 
+test('event summaries expose registered counts separately from checked-in players drawn into rounds',async()=>{
+ const event=await ok('/events','POST',{title:'Registration count event',category:'club',status:'published'},'admin',201);
+ const date=new Date(Date.now()+86400000*3);
+ const roster=Array.from({length:4},(_,i)=>({player:new mongoose.Types.ObjectId(),nameSnapshot:'Registration '+i,checkedInAt:i<2?new Date():null}));
+ const tournament=await Tournament.create({title:'Registration count',description:'Count test',date,location:'Hall',registrationDeadline:date,type:'quarterly',status:'upcoming',eventId:event.id,requireCheckIn:true,clubRegistrations:roster,currentParticipants:4});
+ try{
+  let summary=(await ok('/events/'+event.id)).tournaments[0];
+  assert.equal(summary.registeredParticipants,4);
+  assert.equal(summary.currentParticipants,4);
+  await Tournament.updateOne({_id:tournament._id},{$set:{engineVersion:'swiss-v1',source:'live',phase:'running',currentParticipants:2}});
+  summary=(await ok('/events/'+event.id)).tournaments[0];
+  assert.equal(summary.registeredParticipants,4);
+  assert.equal(summary.currentParticipants,2);
+  await Tournament.updateOne({_id:tournament._id},{$set:{phase:'completed',status:'completed'}});
+  summary=(await ok('/events/'+event.id)).tournaments[0];
+  assert.equal(summary.registeredParticipants,4);
+  assert.equal(summary.currentParticipants,2);
+ }finally{await Tournament.deleteOne({_id:tournament._id});await Event.deleteOne({_id:event.id});}
+});
+
 test('planned All-Stars fixture launches exactly one official inter-team tournament',async()=>{
  const admin=await User.findOne({role:'admin'});
  const [first,second]=await Team.create([

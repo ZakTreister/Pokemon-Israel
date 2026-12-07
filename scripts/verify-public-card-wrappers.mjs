@@ -62,7 +62,7 @@ try {
   assert.deepEqual(buttonRequests,['/content/info']);
   unmount();
   publicTeams.list=async()=>[];
-  const event={id:'event',title:'אירוע',description:'כותרת משנה',bodyHtml:'<p>פרטי האירוע</p>',mediaItems:[],coverUrl:'',category:'club',startDate:'2026-12-01',updates:[],fixtures:[],contentPages:[{id:'one',title:'עמוד ראשון'},{id:'two',title:'עמוד שני'}],tournaments:[{id:'t1',title:'טורניר ראשון',date:'2026-12-01',type:'quarterly',lifecycle:'completed'},{id:'t2',title:'טורניר שני',date:'2026-12-01',type:'quarterly',lifecycle:'upcoming'}]};
+  const event={id:'event',title:'אירוע',description:'כותרת משנה',bodyHtml:'<p>פרטי האירוע</p>',mediaItems:[],coverUrl:'',category:'club',startDate:'2026-12-01',updates:[],fixtures:[],contentPages:[{id:'one',title:'עמוד ראשון'},{id:'two',title:'עמוד שני'}],tournaments:[{id:'t1',title:'טורניר ראשון',date:'2026-12-01',type:'quarterly',lifecycle:'completed',currentParticipants:18,registeredParticipants:24},{id:'t2',title:'טורניר שני',date:'2026-12-01',type:'quarterly',lifecycle:'upcoming',currentParticipants:0,registeredParticipants:0}]};
   let resolveEvent;
   eventsService.get=()=>new Promise(resolve=>{resolveEvent=resolve;});
   await mount(Event,'/events/event');
@@ -74,7 +74,7 @@ try {
    eventsService.get=async()=>({...event,tournaments:[{...event.tournaments[0],type:'inter_team',phase,lifecycle,isLive}]});
    await mount(Event,'/events/event');
    const resultLink=renderer.root.findAllByType('a').find(node=>node.props.href==='/tournaments/t1');
-   assert.equal(resultLink.children.join(''),'צפייה בתוצאות');
+   assert.equal(resultLink.children.join(''),lifecycle==='upcoming'?'לפרטים המלאים':'צפייה בתוצאות');
    assert.equal(renderer.root.findAllByProps({'aria-label':'LIVE'}).length,isLive?1:0);
    unmount();
   }
@@ -89,8 +89,17 @@ try {
   const tournaments=divs().filter(n=>n.props.role==='article'&&!n.props['aria-label']);
   assert.equal(tournaments.length,2);
   tournaments.forEach(card);
+  assert.equal(tournaments[0].findByType('a').children.join(''),'צפייה בתוצאות');
+  assert.equal(tournaments[1].findByType('a').children.join(''),'לפרטים המלאים');
+  assert.ok(tournaments[0].findAllByType('p').some(n=>n.children.join('')==='24 משתתפים רשומים'));
+  assert.ok(tournaments[1].findAllByType('p').some(n=>n.children.join('')==='0 משתתפים רשומים'));
   assert.ok(!renderer.root.findAllByType('h2').some(n=>n.children.join('')==='עדכונים'));
   assert.ok(!renderer.root.findAllByType('p').some(n=>n.children.join('')==='עדכונים יופיעו כאן לאחר פרסומם.'));
+  unmount();
+  eventsService.get=async()=>({...event,tournaments:[{...event.tournaments[1],status:'upcoming',lifecycle:'active',phase:null,currentParticipants:12,registeredParticipants:12}]});
+  await mount(Event,'/events/event');
+  assert.equal(renderer.root.findAllByType('a').find(n=>n.props.href==='/tournaments/t2').children.join(''),'לפרטים המלאים');
+  assert.ok(renderer.root.findAllByType('p').some(n=>n.children.join('').includes('מתוכנן')));
   unmount();
   eventsService.get=async()=>({...event,coverUrl:'/event-cover.jpg',mediaItems:[{id:'event-media',kind:'image',url:'/event-media.jpg',caption:''}],bodyHtml:'<p>פרטי האירוע</p><img src="https://example.com/inline.jpg" alt="תמונה בתוכן">',updates:[{id:'news1',title:'עדכון ראשון',description:'פרטי העדכון',descriptionHtml:'<p>תוכן עשיר</p>'}]});
   await mount(Event,'/events/event');
