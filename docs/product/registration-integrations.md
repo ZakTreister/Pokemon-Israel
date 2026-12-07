@@ -86,3 +86,7 @@ The old standalone QR profile enrollment page and its API are removed. Existing 
 
 ## Stable-ID operational invariant
 All active registrations must have a valid CardSchool UUID. Invalid active IDs block sync and delivery; do not recreate IDs or tickets blindly. Existing removed and superseded history remains available. The one-time migration tooling has been retired after operator verification. Preserve the owned column when editing the source sheet.
+
+## Manual WhatsApp delivery
+- For an active registration without an email address, the ticket row offers a WhatsApp draft instead of the email button, using the saved phone-column mapping independently of AWS SMS activation. Source email/phone availability is read from Sheets; only availability flags are exposed in the list. Re-read and validate the exact owned UUID, source identity, target and current phone when the operator clicks. An unavailable or invalid phone is not guessed.
+- The staff-only endpoint prepares a wa.me link with the child's name, tournament details and private public QR-ticket link. It reuses the existing QR and view credentials, or creates them if needed. The operator sends manually in WhatsApp; opening the draft is not proof of sending and does not change email/SMS statuses. No contact number is persisted, no WhatsApp Business API or AWS SMS call is made.
