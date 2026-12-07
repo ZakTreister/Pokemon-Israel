@@ -70,7 +70,10 @@ async function enroll(record, player, session){
 async function processRecord(record, choice, fillCity=false){
   await mongoose.connection.transaction(async session=>{
     const current=await ExternalRegistration.findById(record._id).session(session);
-    if(!current||['registered','removed'].includes(current.state)) return;
+    if(!current||!['pending','review'].includes(current.state)||current.manualReview)throw registrationError('הרישום דורש החלטה ידנית');
+    const latestPlayers=await Player.find({}).select('firstName lastName city isActive').session(session).lean();
+    const latestMatch=matchRegistration({fullName:current.fullName,city:current.city},latestPlayers);
+    if(choice==='new'?latestMatch.candidates.length>0:latestMatch.playerId!==String(choice))throw registrationError('נמצאה התאמה שדורשת בדיקה; יש לסנכרן מחדש');
     let player=choice==='new'?null:await Player.findById(choice).session(session);
     if(choice!=='new'&&!player) throw registrationError('שחקן לא נמצא [PLAYER_NOT_FOUND]');
     if(!player){
@@ -175,8 +178,8 @@ export async function syncRegistrationIntegration(integration, dryRun=false, aut
         if(!dryRun){
           record.sourceNeedsReview=!safeUpdate;
           record.reason=safeUpdate?'':!sameMapping?'מיפוי הטורניר השתנה; נדרש אישור':'פרטי המקור השתנו; נדרש תיקון שיוך';
-          if(safeUpdate){record.fullName=name;record.city=city;record.proposedName=undefined;record.proposedCity=undefined;record.proposedTournamentId=undefined;}
-          else{record.proposedName=name;record.proposedCity=city;record.proposedTournamentId=mappings[0].tournamentId;}
+          if(safeUpdate){record.candidates=[];record.fullName=name;record.city=city;record.proposedName=undefined;record.proposedCity=undefined;record.proposedTournamentId=undefined;}
+          else{record.candidates=match.candidates;record.proposedName=name;record.proposedCity=city;record.proposedTournamentId=mappings[0].tournamentId;}
           await record.save();
         }
         stats[safeUpdate?'existing':'review']++;continue;
@@ -263,7 +266,8 @@ export async function correctRegistration(integrationId,id,{choice,rotateTicket=
   if(!integration)throw registrationError('האינטגרציה אינה פעילה');
   const current=await ExternalRegistration.findOne({_id:id,integrationId,state:{$in:['registered','review']}}).select('+ticketToken +ticketHash +ticketViewToken +ticketViewHash');
   if(!current)throw registrationError('הרישום אינו פעיל');
-  const sheet=await readSheet(integration.spreadsheetId,integration.tab);validateOwnedIds(sheet.rows);
+  await assertStableRegistrationIdentity(integration._id);
+  const sheet=await ensureOwnedColumn(integration.spreadsheetId,integration.tab);validateOwnedIds(sheet.rows);
   const source=sheet.rows.find(row=>row[OWNED_ID]===current.sourceKey);
   if(!source)throw registrationError('שורת המקור חסרה; אין לתקן שיוך לפני שחזורה');
   const maps=matchingMappings(source,integration.mappings);
@@ -298,9 +302,10 @@ export async function correctRegistration(integrationId,id,{choice,rotateTicket=
    if(oldPlayer&&record.state==='registered'&&changing){
     const oldEntry=oldTournament.clubRegistrations.find(r=>String(r.player)===String(oldPlayer));
     const others=await ExternalRegistration.exists({_id:{$ne:record._id},playerId:oldPlayer,tournamentId:oldTournament._id,state:'registered'}).session(session);
-    if(!others&&!keepPreviousPlayer&&record.rosterOwned!==false){
+    const independentUserEntry=await User.exists({player:oldPlayer,_id:{$in:oldTournament.participants.map(r=>r.user)}}).session(session);
+    if(!others&&!keepPreviousPlayer&&record.rosterOwned!==false&&!independentUserEntry){
      if(!oldEntry)throw registrationError('לשחקן רישום מסוג אחר; נדרש תיקון ידני בניהול הטורניר');
-     if(oldEntry.checkedInAt&&!resetArrival)throw registrationError('כבר סומנה הגעה; נדרש אישור איפוס');
+     if(oldEntry.checkedInAt&&!resetArrival)throw registrationError('כבר סומנה הגעה; נדרש אישור איפוס [ARRIVAL_RESET_REQUIRED]');
      const result=await Tournament.updateOne({_id:oldTournament._id,revision:oldTournament.revision,status:'upcoming',engineVersion:{$ne:'swiss-v1'},phase:{$nin:['running','completed']},'clubRegistrations.player':oldPlayer},{$pull:{clubRegistrations:{player:oldPlayer}},$inc:{currentParticipants:-1,revision:1,__v:1}},{session,runValidators:true});
      if(!result.modifiedCount)throw registrationError('רשימת המשתתפים השתנתה');
     }
