@@ -3,7 +3,7 @@ import {RegistrationIntegration,ExternalRegistration} from '../models/registrati
 import {ensureOwnedColumn} from './googleRegistrationSheets.js';
 import {withRegistrationLock,assertStableRegistrationIdentity} from './registrationSync.js';
 import {indexTicketSource,ticketSource,eligibleTournament,tournamentValues,newTicket,ticketHash,ticketBulkRange,ticketNextCursor,testValues} from './registrationEmail.js';
-import {sendSms,normalizePhone,renderSms} from './smsService.js';
+import {sendSms,normalizePhone,renderSms,assertSmsConfigured} from './smsService.js';
 import {ticketPng} from './ticketQr.js';
 
 const viewHash=token=>createHash('sha256').update(token).digest('hex');
@@ -27,6 +27,7 @@ export function smsQuery(integration,{mode='pending',ids=null,automatic=false,fa
 }
 const failure=(record,uncertain)=>uncertain||['sending','uncertain'].includes(record.smsStatus)?'uncertain':record.smsStatus==='sent'||record.smsSentAt||record.smsMessageId?'sent':'failed';
 export async function sendSmsTicketsLocked(integration,{mode='pending',ids=null,automatic=false,fallbackOnly=false,bulk=false,cursor=null}={}){
+ assertSmsConfigured();
  if(integration.draft||integration.deletedAt||!integration.smsEnabled||!integration.fields.phone)throw new Error('יש להפעיל SMS ולהגדיר עמודת טלפון');
  await assertStableRegistrationIdentity(integration._id);
  const sheet=await ensureOwnedColumn(integration.spreadsheetId,integration.tab),index=indexTicketSource(sheet.rows,integration);
@@ -75,6 +76,7 @@ export async function sendRegistrationSms(id,options){
  });
 }
 export async function sendTestSms({to,template,senderId,dryRun=false}){
+ assertSmsConfigured();
  const phone=normalizePhone(to);if(!phone)throw new Error('מספר טלפון לבדיקה אינו תקין');
  return sendSms({to:phone,message:renderSms(template,{...testValues,ticketUrl:publicTicketUrl('demo')}),senderId,dryRun});
 }
