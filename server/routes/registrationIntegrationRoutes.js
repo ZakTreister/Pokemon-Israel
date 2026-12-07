@@ -121,7 +121,7 @@ router.delete('/:id',safe(async(req,res)=>{
  res.json({ok:true});
 }));
 router.get('/:id',safe(async(req,res)=>res.json(await get(req.params.id))));
-router.get('/:id/registrations',safe(async(req,res)=>{await get(req.params.id);res.json(await ExternalRegistration.find({integrationId:req.params.id}).select('fullName city tournamentId playerId state reason candidates emailStatus emailSentAt emailError smsStatus smsSentAt smsError sourceNeedsReview sourceMissing rememberAlias approvedAlias supersededBy').populate('playerId','firstName lastName city').populate('tournamentId','title date').sort({createdAt:-1}).limit(2000));}));
+router.get('/:id/registrations',safe(async(req,res)=>{await get(req.params.id);res.json(await ExternalRegistration.find({integrationId:req.params.id}).select('fullName city tournamentId playerId state reason candidates emailStatus emailSentAt emailError smsStatus smsSentAt smsError sourceNeedsReview sourceMissing proposedName proposedCity proposedTournamentId rememberAlias approvedAlias supersededBy').populate('playerId','firstName lastName city').populate('tournamentId','title date').populate('proposedTournamentId','title date').sort({createdAt:-1}).limit(2000));}));
 router.get('/:id/ticket-counts',safe(async(req,res)=>{
  const integration=await get(req.params.id);
  const active={integrationId:integration._id,state:'registered',sourceNeedsReview:{$ne:true},sourceMissing:{$ne:true}};
@@ -132,15 +132,16 @@ router.get('/:id/ticket-counts',safe(async(req,res)=>{
    ExternalRegistration.countDocuments({...active,emailStatus:{$in:['sending','uncertain']}}),
    ExternalRegistration.countDocuments(ticketSendQuery(integration._id,{mode:'failed'})),
  ]);
- const [smsPending,smsSent,smsFailed,smsUncertain,review,history]=await Promise.all([
+ const [smsPending,smsSent,smsFailed,smsUncertain,smsFallbackPending,review,history]=await Promise.all([
    ExternalRegistration.countDocuments(smsQuery(integration,{mode:'pending'})),
    ExternalRegistration.countDocuments({...active,smsStatus:'sent'}),
    ExternalRegistration.countDocuments(smsQuery(integration,{mode:'failed'})),
    ExternalRegistration.countDocuments({...active,smsStatus:{$in:['sending','uncertain']}}),
+   ExternalRegistration.countDocuments(smsQuery(integration,{mode:'pending',fallbackOnly:true})),
    ExternalRegistration.countDocuments({integrationId:integration._id,$or:[{state:'review'},{state:'registered',$or:[{sourceNeedsReview:true},{sourceMissing:true}]}]}),
    ExternalRegistration.countDocuments({integrationId:integration._id,state:{$in:['removed','superseded']}}),
  ]);
- res.json({pending,sent,failed,uncertain,retryable,smsPending,smsSent,smsFailed,smsUncertain,review,history});
+ res.json({pending,sent,failed,uncertain,retryable,smsPending,smsSent,smsFailed,smsUncertain,smsFallbackPending,review,history});
 }));
 router.post('/:id/sync',safe(async(req,res)=>{
  const integration=await get(req.params.id);
@@ -184,7 +185,7 @@ router.get('/:id/player-search',safe(async(req,res)=>{
 router.post('/:id/correct/:registrationId',safe(async(req,res)=>{
  if(req.body.confirm!==true)return res.status(400).json({message:'נדרש אישור לתיקון שיוך'});
  try{
-  res.json(await correctRegistration(req.params.id,req.params.registrationId,{choice:req.body.choice,remember:req.body.remember===true,rotateTicket:req.body.rotateTicket===true,resetArrival:req.body.resetArrival===true,approveMapping:req.body.approveMapping===true,actor:req.user._id}));
+  res.json(await correctRegistration(req.params.id,req.params.registrationId,{choice:req.body.choice,remember:req.body.remember===true,rotateTicket:req.body.rotateTicket===true,resetArrival:req.body.resetArrival===true,approveMapping:req.body.approveMapping===true,keepPreviousPlayer:req.body.keepPreviousPlayer===true,actor:req.user._id}));
  }catch(e){if(e.constructor.name==='RegistrationError')return res.status(409).json({message:e.message});throw e;}
 }));
 router.post('/:id/revoke-alias/:registrationId',safe(async(req,res)=>{
@@ -199,8 +200,8 @@ router.post('/:id/send-sms',safe(async(req,res)=>{
  if(req.body.confirm!==true)return res.status(400).json({message:'נדרש אישור שליחה'});
  const integration=await get(req.params.id);
  const mode=req.body.mode||'pending',cursor=req.body.cursor??null;
- if(!['pending','failed'].includes(mode)||cursor&&(!mongoose.isValidObjectId(cursor.after)||!mongoose.isValidObjectId(cursor.through)||String(cursor.after)>=String(cursor.through)))return res.status(400).json({message:'בקשת שליחה לא תקינה'});
- res.json(await sendRegistrationSms(integration._id,{mode,bulk:true,cursor}));
+ if(!['pending','failed','fallback'].includes(mode)||cursor&&(!mongoose.isValidObjectId(cursor.after)||!mongoose.isValidObjectId(cursor.through)||String(cursor.after)>=String(cursor.through)))return res.status(400).json({message:'בקשת שליחה לא תקינה'});
+ res.json(await sendRegistrationSms(integration._id,{mode:mode==='fallback'?'pending':mode,fallbackOnly:mode==='fallback',bulk:true,cursor}));
 }));
 router.post('/:id/send-sms/:registrationId',safe(async(req,res)=>{
  if(req.body.confirm!==true)return res.status(400).json({message:'נדרש אישור שליחה'});
