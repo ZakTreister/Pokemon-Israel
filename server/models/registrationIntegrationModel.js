@@ -4,8 +4,7 @@ const ruleSchema=new mongoose.Schema({column:{type:String,required:true},values:
 const mappingSchema=new mongoose.Schema({tournamentId:{type:mongoose.Schema.Types.ObjectId,ref:'Tournament',default:null},rules:{type:[ruleSchema],default:[]}},{_id:false});
 const integrationSchema=new mongoose.Schema({
  name:{type:String,required:true,trim:true},spreadsheetId:{type:String,default:''},tab:{type:String,default:''},
- fields:{fullName:{type:String,default:''},city:String,externalId:String,email:String,phone:String},
- identityMigrated:{type:Boolean,default:false},
+ fields:{fullName:{type:String,default:''},city:String,email:String,phone:String},
  smsEnabled:{type:Boolean,default:false},smsMode:{type:String,enum:['manual','fallback','both'],default:'manual'},smsTemplate:{type:String,default:''},smsSenderId:{type:String,default:''},
  filterColumns:[String],mappings:[mappingSchema],enabled:{type:Boolean,default:false},draft:{type:Boolean,default:false},
  deletedAt:Date,emailEnabled:{type:Boolean,default:false},emailSenderName:{type:String,default:''},emailSubject:{type:String,default:''},emailHtml:{type:String,default:''},
@@ -15,7 +14,7 @@ const integrationSchema=new mongoose.Schema({
 },{timestamps:true});
 const registrationSchema=new mongoose.Schema({
  integrationId:{type:mongoose.Schema.Types.ObjectId,required:true,index:true},
- sourceKey:{type:String,required:true},legacySourceKey:String,tournamentId:{type:mongoose.Schema.Types.ObjectId,ref:'Tournament',required:true},
+ sourceKey:{type:String,required:true},tournamentId:{type:mongoose.Schema.Types.ObjectId,ref:'Tournament',required:true},
  // The source mapping is immutable after a staff transfer; tournamentId is the current roster.
  sourceTournamentId:{type:mongoose.Schema.Types.ObjectId,ref:'Tournament'},
  transfers:[{_id:false,from:{type:mongoose.Schema.Types.ObjectId,ref:'Tournament'},to:{type:mongoose.Schema.Types.ObjectId,ref:'Tournament'},at:Date,by:{type:mongoose.Schema.Types.ObjectId,ref:'User'}}],
