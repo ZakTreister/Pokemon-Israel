@@ -6,7 +6,7 @@ import User from '../models/userModel.js';
 import {RegistrationIntegration,ExternalRegistration,RegistrationEmailTemplate} from '../models/registrationIntegrationModel.js';
 import {clubRegistrationOpen} from '../../shared/tournamentDomain.js';
 import {sanitizeRichHtml} from '../../shared/richHtml.js';
-import {readSheet,OWNED_ID,validRegistrationId} from './googleRegistrationSheets.js';
+import {ensureOwnedColumn,OWNED_ID,validRegistrationId} from './googleRegistrationSheets.js';
 import {matchingMappings,withRegistrationLock} from './registrationSync.js';
 import {normalizeName} from './registrationMatching.js';
 import {sendEmail,validAddress,emailErrorDescription,DEFAULT_SENDER_NAME,validateSenderName} from './emailService.js';
@@ -136,7 +136,7 @@ export async function sendTicketsLocked(integration,{ids=null,mode='pending',row
  if(integration.draft||integration.deletedAt||!integration.identityMigrated||!integration.fields.email)throw new Error('יש להגדיר עמודת מייל ולשמור את האינטגרציה');
  const template=await effectiveTemplate(integration);
  validateTemplate(template.subject,template.html,template.senderName);
- const sheet=rows?{rows,columns:null}:await readSheet(integration.spreadsheetId,integration.tab);
+ const sheet=rows?{rows,columns:null}:await ensureOwnedColumn(integration.spreadsheetId,integration.tab);
  const index=indexTicketSource(sheet.rows,integration);
  const query=ticketSendQuery(integration._id,{ids,mode});
  // Explicit bulk operations walk a bounded ID range once. Failed sends remain
