@@ -6,7 +6,7 @@ import Button from '../ui/Button';
 import SafeHtml from './SafeHtml';
 import { richHtmlClassName } from './richHtmlStyles';
 import { serializeEditor } from './serializeEditor';
-import { imageAlignments,imageSizes,setImageClass,moveImageAt,moveImageStep } from './editorImages';
+import { imageAlignments,imageSizes,setImageClass,moveImageAt,moveImageStep,deleteEditorImage } from './editorImages';
 import { richHtmlPrompt } from './richHtmlPrompt';
 import { optimizeInlineImage } from './optimizeInlineImage';
 import { hasRichContent } from '../../../shared/richHtml.js';
@@ -58,15 +58,19 @@ function RichHtmlEditor({ value, onChange, label = 'תוכן', onBusyChange, dev
   const [selectedImage,setSelectedImage]=useState<HTMLImageElement|null>(null);
   const draggedImage=useRef<HTMLImageElement|null>(null);
   const imageHistory=useRef<{undo:string[];redo:string[]}>({undo:[],redo:[]});
-  const clearImageSelection=()=>{setSelectedImage(previous=>{previous?.removeAttribute('data-editor-selected');return null;});};
-  const selectImage=(image:HTMLImageElement|null)=>{setSelectedImage(previous=>{previous?.removeAttribute('data-editor-selected');image?.setAttribute('data-editor-selected','true');return image;});};
+  const selectionImageRef=useRef<HTMLImageElement|null>(null);
+  const selectImage=(image:HTMLImageElement|null)=>{
+    selectionImageRef.current?.removeAttribute('data-editor-selected');
+    selectionImageRef.current=image;image?.setAttribute('data-editor-selected','true');setSelectedImage(image);
+  };
+  const clearImageSelection=()=>selectImage(null);
 
   // Do not overwrite the live DOM on every keystroke: that loses selection and undo history.
   useEffect(() => {
     if (mode !== 'visual' || !editor.current || lastValue.current === value) return;
     try {
       editor.current.innerHTML = sanitizeRichHtml(value);
-      setSelectedImage(null);
+      clearImageSelection();
       draggedImage.current=null;
       imageHistory.current={undo:[],redo:[]};
       lastValue.current = value;
@@ -117,8 +121,9 @@ function RichHtmlEditor({ value, onChange, label = 'תוכן', onBusyChange, dev
   const editImage=(image:HTMLImageElement,change:()=>boolean,keepSelected=true)=>{
     const node=editor.current;
     if(!node||inFlight.current||!node.contains(image))return;
-    const before=serializeEditor(node);
-    if(!change())return;
+    let before:string;
+    try{before=serializeEditor(node);if(!change())return;}
+    catch(e){node.innerHTML=sanitizeRichHtml(lastValue.current??'');clearImageSelection();savedRange.current=null;imageHistory.current={undo:[],redo:[]};setError(e instanceof Error?e.message:'לא ניתן לערוך את התמונה');return;}
     if(!publish())return;
     const after=lastValue.current;
     if(after===before)return;
@@ -152,7 +157,7 @@ function RichHtmlEditor({ value, onChange, label = 'תוכן', onBusyChange, dev
     const node=editor.current,image=selectedImage;
     if(!node||!image||!node.contains(image))return;
     editImage(image,()=>{
-      if(action==='delete'){image.remove();return true;}
+      if(action==='delete')return deleteEditorImage(node,image);
       if(action==='up'||action==='down')return moveImageStep(node,image,action);
       setImageClass(image,action);return true;
     },action!=='delete');
