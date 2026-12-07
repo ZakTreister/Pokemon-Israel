@@ -64,7 +64,7 @@ async function enroll(record, player, session){
     const result=await Tournament.updateOne({_id:tournament._id,revision:tournament.revision,status:'upcoming',engineVersion:{$ne:'swiss-v1'}},{$set:{requireCheckIn:true},$inc:{revision:1,__v:1}},{session});
     if(!result.modifiedCount) throw registrationError('הטורניר השתנה במקביל [TOURNAMENT_CHANGED]');
   }
-  record.playerId=player._id;record.state='registered';record.reason='';record.candidates=[];
+  record.playerId=player._id;record.state='registered';record.manualReview=false;record.sourceNeedsReview=false;record.sourceMissing=false;record.reason='';record.candidates=[];
   await record.save({session});
 }
 async function processRecord(record, choice, approved=false, fillCity=false){
@@ -184,12 +184,12 @@ export async function syncRegistrationIntegration(integration, dryRun=false, aut
       }
       const exact=result.candidates.find(c=>c.exact);
       const reason=result.exactCount>1?'נמצאו מספר שחקנים עם אותו שם; נדרש אישור':exact&&!exact.active?'השחקן אינו פעיל':exact&&city&&normalizeName(exact.city)&&!exact.sameCity?'העיר בגיליון שונה מהעיר באתר; נדרש אישור':result.candidates.length?'התאמת שם דורשת בדיקה':(!city||fullName.split(/\s+/).length<2?'חסרים פרטי זיהוי':'');
-      const auto=alias||result.playerId||(!reason?'new':null);
+      const auto=record?.manualReview?null:(alias||result.playerId||(!reason?'new':null));
       if(dryRun){stats[auto?'registered':'review']++;if(result.fillCity)stats.citiesFilled++;continue;}
       try{
         if(!record) record=await ExternalRegistration.create({integrationId:integration._id,sourceKey:key,tournamentId:mappings[0].tournamentId,fullName,city});
         if(String(record.tournamentId)!==String(mappings[0].tournamentId)) {stats.review++;continue;}
-        if(!auto){record.fullName=fullName;record.city=city;record.state='review';record.reason=reason;record.candidates=result.candidates;await record.save();stats.review++;continue;}
+        if(!auto){record.fullName=fullName;record.city=city;record.state='review';record.reason=record.manualReview?'הוחזר לבדיקה ידנית':reason;record.candidates=result.candidates;await record.save();stats.review++;continue;}
         // A reviewed but not yet enrolled source row may have been corrected.
         if(record.fullName!==fullName||record.city!==city){
           record.fullName=fullName;record.city=city;await record.save();
@@ -246,4 +246,80 @@ export function startRegistrationScheduler(){
   };
   void tick();
   setInterval(()=>void tick(),60000).unref();
+}
+
+export async function correctRegistration(integrationId,id,{choice,remember=false,rotateTicket=false,resetArrival=false,approveMapping=false,actor}){
+ return withRegistrationLock(async()=>{
+  const integration=await RegistrationIntegration.findOne({_id:integrationId,deletedAt:null,draft:{$ne:true}});
+  if(!integration?.identityMigrated)throw registrationError('יש להשלים מעבר מזהי הרשמה');
+  const current=await ExternalRegistration.findOne({_id:id,integrationId,state:{$in:['registered','review']}}).select('+ticketToken +ticketHash +ticketViewToken +ticketViewHash');
+  if(!current)throw registrationError('הרישום אינו פעיל');
+  const sheet=await readSheet(integration.spreadsheetId,integration.tab);validateOwnedIds(sheet.rows);
+  const source=sheet.rows.find(row=>row[OWNED_ID]===current.sourceKey);
+  if(!source)throw registrationError('שורת המקור חסרה; אין לתקן שיוך לפני שחזורה');
+  const maps=matchingMappings(source,integration.mappings);
+  if(maps.length!==1)throw registrationError('נדרש מיפוי חד משמעי');
+  const fullName=source[integration.fields.fullName],city=source[integration.fields.city]||'';
+  if(!fullName||fullName.length>100||city.length>100||fullName.includes('@')||city.includes('@'))throw registrationError('פרטי רישום לא תקינים');
+  const mapped=String(maps[0].tournamentId),mappingChanged=String(current.sourceTournamentId||current.tournamentId)!==mapped;
+  if(mappingChanged&&!approveMapping)throw registrationError('מיפוי הטורניר השתנה; נדרש אישור העברה');
+  if(mappingChanged&&current.transfers.length)throw registrationError('הרישום הועבר ידנית בעבר; יש לטפל בהעברה בניהול הטורניר');
+  return mongoose.connection.transaction(async session=>{
+   const record=await ExternalRegistration.findOne({_id:id,integrationId,state:{$in:['registered','review']}}).select('+ticketToken +ticketHash +ticketViewToken +ticketViewHash').session(session);
+   if(!record||String(record.playerId||'')!==String(current.playerId||'')||String(record.tournamentId)!==String(current.tournamentId))throw registrationError('הרישום השתנה');
+   const oldTournament=await Tournament.findById(record.tournamentId).session(session);
+   const targetTournament=await Tournament.findById(mappingChanged?mapped:record.tournamentId).session(session);
+   if(!oldTournament||!targetTournament||!clubRegistrationOpen(oldTournament)||!clubRegistrationOpen(targetTournament))throw registrationError('אין לתקן שיוך לאחר תחילת טורניר');
+   const oldPlayer=record.playerId;
+   let next=null;
+   if(choice==='new'){
+    const parts=fullName.trim().split(/\s+/);
+    if(parts.length<2||!city)throw registrationError('שם מלא ועיר נדרשים ליצירת שחקן');
+    const players=await Player.find({}).select('firstName lastName city isActive').session(session).lean();
+    if(matchRegistration({fullName,city},players).exactCount)throw registrationError('קיים שחקן בשם הזה; יש לבחור אותו או לבדוק כפילות ידנית');
+    next=new Player({firstName:parts.shift(),lastName:parts.join(' '),city,playerType:'quarterly',isActive:true});
+    await next.save({session});
+   }else if(choice!=='review'){
+    if(!mongoose.isValidObjectId(choice))throw registrationError('יש לבחור שחקן');
+    next=await Player.findById(choice).session(session);
+    if(!next?.isActive)throw registrationError('יש לבחור שחקן פעיל');
+   }
+   const changing=String(oldPlayer||'')!==String(next?._id||'')||mappingChanged||choice==='review';
+   if(oldPlayer&&record.state==='registered'&&changing){
+    const oldEntry=oldTournament.clubRegistrations.find(r=>String(r.player)===String(oldPlayer));
+    const others=await ExternalRegistration.exists({_id:{$ne:record._id},playerId:oldPlayer,tournamentId:oldTournament._id,state:'registered'}).session(session);
+    if(!others){
+     if(!oldEntry)throw registrationError('לשחקן רישום מסוג אחר; נדרש תיקון ידני בניהול הטורניר');
+     if(oldEntry.checkedInAt&&!resetArrival)throw registrationError('כבר סומנה הגעה; נדרש אישור איפוס');
+     const result=await Tournament.updateOne({_id:oldTournament._id,revision:oldTournament.revision,status:'upcoming',engineVersion:{$ne:'swiss-v1'},phase:{$nin:['running','completed']},'clubRegistrations.player':oldPlayer},{$pull:{clubRegistrations:{player:oldPlayer}},$inc:{currentParticipants:-1,revision:1,__v:1}},{session,runValidators:true});
+     if(!result.modifiedCount)throw registrationError('רשימת המשתתפים השתנתה');
+    }
+   }
+   const priorTournament=record.tournamentId;
+   if(mappingChanged){
+    record.tournamentId=targetTournament._id;record.sourceTournamentId=targetTournament._id;
+    if(String(priorTournament)!==String(targetTournament._id))record.transfers.push({from:priorTournament,to:targetTournament._id,at:new Date(),by:actor});
+   }
+   record.assignmentHistory.push({from:oldPlayer,to:next?._id,at:new Date(),by:actor,reason:mappingChanged?'mapping correction':'identity correction'});
+   record.fullName=fullName;record.city=city;record.approvedAlias=false;record.rememberAlias=!!(remember&&next);
+   record.sourceNeedsReview=false;record.sourceMissing=false;
+   if(rotateTicket){
+    record.ticketToken=undefined;record.ticketHash=undefined;record.ticketViewToken=undefined;record.ticketViewHash=undefined;
+    record.emailStatus='pending';record.emailSentAt=undefined;record.emailMessageId=undefined;record.emailError='';
+    record.smsStatus='pending';record.smsSentAt=undefined;record.smsMessageId=undefined;record.smsError='';
+   }
+   if(!next){
+    record.playerId=undefined;record.state='review';record.manualReview=true;record.reason='הוחזר לבדיקה ידנית';record.candidates=[];
+    await record.save({session});
+   }else if(changing||record.state==='review'){
+    await enroll(record,next,session);
+   }else{
+    record.reason='';record.manualReview=false;await record.save({session});
+   }
+   return {ok:true};
+  });
+ });
+}
+export async function revokeRememberedAlias(integrationId,id){
+ return withRegistrationLock(async()=>ExternalRegistration.updateOne({_id:id,integrationId},{$set:{rememberAlias:false,approvedAlias:false}}));
 }
