@@ -135,6 +135,20 @@ export async function syncRegistrationIntegration(integration, dryRun=false, aut
     const fields=integration.fields;
     for(const col of [fields.fullName,fields.city,fields.email,fields.phone,...integration.filterColumns].filter(Boolean))
       if(!sheet.columns.includes(col))throw new Error('עמודה שהוגדרה אינה קיימת בגיליון');
+    // Never regenerate IDs for a previously handled row if its managed cell was lost.
+    // A complete missing ID column on a populated integration is a hard stop.
+    const sheetIds=new Set(sheet.rows.map(row=>row[OWNED_ID]).filter(validRegistrationId));
+    const activeRecords=await ExternalRegistration.find({integrationId:integration._id,state:{$in:['registered','review','pending']}}).select('sourceKey fullName sourceTournamentId tournamentId').lean();
+    const missing=activeRecords.filter(record=>!sheetIds.has(record.sourceKey));
+    const untagged=sheet.rows.filter(row=>row[fields.fullName]&&!row[OWNED_ID]);
+    if(untagged.length&&missing.length){
+      const allMissing=missing.length===activeRecords.length;
+      const suspectedLoss=untagged.some(row=>matchingMappings(row,integration.mappings).some(mapping=>missing.some(record=>
+        String(record.sourceTournamentId||record.tournamentId)===String(mapping.tournamentId)&&normalizeName(record.fullName)===normalizeName(row[fields.fullName]))));
+      if(allMissing||suspectedLoss){
+        const error=new Error('נראה שמזהה CardSchool של רישום קיים אבד; יש לשחזר את המזהה המקורי לפני סנכרון');error.code='SHEET_ID_CONFLICT';throw error;
+      }
+    }
     const assignments=sheet.rows.flatMap((row,index)=>row[fields.fullName]&&!row[OWNED_ID]?[{index,value:randomUUID()}]:[]);
     if(!dryRun)sheet=await writeOwnedIds(integration.spreadsheetId,integration.tab,sheet,assignments);
     else for(const {index,value} of assignments)sheet.rows[index][OWNED_ID]=value;
