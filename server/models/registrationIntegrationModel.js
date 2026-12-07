@@ -22,11 +22,11 @@ const registrationSchema=new mongoose.Schema({
  fullName:{type:String,required:true},city:String,playerId:{type:mongoose.Schema.Types.ObjectId,ref:'Player'},
  state:{type:String,enum:['pending','review','registered','removed','superseded'],default:'pending'},
  removedAt:Date,removedBy:{type:mongoose.Schema.Types.ObjectId,ref:'User'},restoredAt:Date,restoredBy:{type:mongoose.Schema.Types.ObjectId,ref:'User'},
- supersededBy:{type:mongoose.Schema.Types.ObjectId,ref:'ExternalRegistration'},sourceNeedsReview:{type:Boolean,default:false},sourceMissing:{type:Boolean,default:false},
+ supersededBy:{type:mongoose.Schema.Types.ObjectId,ref:'ExternalRegistration'},sourceNeedsReview:{type:Boolean,default:false},manualReview:{type:Boolean,default:false},sourceMissing:{type:Boolean,default:false},
  assignmentHistory:[{_id:false,from:{type:mongoose.Schema.Types.ObjectId,ref:'Player'},to:{type:mongoose.Schema.Types.ObjectId,ref:'Player'},at:Date,by:{type:mongoose.Schema.Types.ObjectId,ref:'User'},reason:String}],rememberAlias:{type:Boolean,default:false},
  smsStatus:{type:String,enum:['pending','sent','failed','sending','uncertain'],default:'pending'},smsSentAt:Date,smsAttemptAt:Date,smsMessageId:String,smsError:String,
  reason:String,approvedAlias:{type:Boolean,default:false},candidates:[{type:mongoose.Schema.Types.Mixed}],
- emailStatus:{type:String,enum:['pending','sent','failed','sending','uncertain'],default:'pending'},emailSentAt:Date,emailAttemptAt:Date,emailMessageId:String,emailError:String,ticketToken:{type:String,select:false},ticketHash:{type:String,select:false,index:true,sparse:true},
+ emailStatus:{type:String,enum:['pending','sent','failed','sending','uncertain'],default:'pending'},emailSentAt:Date,emailAttemptAt:Date,emailMessageId:String,emailError:String,ticketViewToken:{type:String,select:false},ticketViewHash:{type:String,select:false,index:true,sparse:true},ticketToken:{type:String,select:false},ticketHash:{type:String,select:false,index:true,sparse:true},
 },{timestamps:true});
 registrationSchema.index({integrationId:1,sourceKey:1},{unique:true});
 registrationSchema.index({playerId:1,sourceTournamentId:1});
