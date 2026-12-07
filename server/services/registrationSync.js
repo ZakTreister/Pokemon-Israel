@@ -67,7 +67,7 @@ async function enroll(record, player, session){
   record.playerId=player._id;record.state='registered';record.manualReview=false;record.sourceNeedsReview=false;record.sourceMissing=false;record.proposedName=undefined;record.proposedCity=undefined;record.proposedTournamentId=undefined;record.reason='';record.candidates=[];
   await record.save({session});
 }
-async function processRecord(record, choice, approved=false, fillCity=false){
+async function processRecord(record, choice, fillCity=false){
   await mongoose.connection.transaction(async session=>{
     const current=await ExternalRegistration.findById(record._id).session(session);
     if(!current||['registered','removed'].includes(current.state)) return;
@@ -94,7 +94,6 @@ async function processRecord(record, choice, approved=false, fillCity=false){
         await player.save({session});
       }
     }
-    current.approvedAlias=approved;
     await enroll(current,player,session);
   });
 }
@@ -147,7 +146,6 @@ export async function syncRegistrationIntegration(integration, dryRun=false, aut
     else for(const {index,value} of assignments)sheet.rows[index][OWNED_ID]=value;
     const {rows}=sheet;
     let players=await Player.find({}).select('firstName lastName city isActive').lean();
-    const approved=await ExternalRegistration.find({state:{$in:['registered','removed']},rememberAlias:true,playerId:{$ne:null}}).select('fullName city playerId').lean();
     const stats={read:rows.length,registered:0,existing:0,review:0,unmapped:0,failed:0,removed:0,citiesFilled:0};
     const removedRows=await ClubParticipantRemoval.find({tournamentId:{$in:integration.mappings.map(m=>m.tournamentId)},restoredAt:null}).select('tournamentId playerId name city').lean();
     const newlyRegistered=[];
@@ -187,9 +185,7 @@ export async function syncRegistrationIntegration(integration, dryRun=false, aut
       const fullName=row[fields.fullName],city=row[fields.city]||'';
       if(fullName.length>100||city.length>100||fullName.includes('@')||city.includes('@')){stats.failed++;continue;}
       const result=matchRegistration({fullName,city},players);
-      const aliasIds=[...new Set(approved.filter(a=>city&&normalizeName(a.fullName)===normalizeName(fullName)&&normalizeName(a.city)===normalizeName(city)).map(a=>String(a.playerId)))];
-      const alias=result.exactCount===0&&aliasIds.length===1&&players.some(p=>String(p._id)===aliasIds[0]&&p.isActive)?aliasIds[0]:null;
-      const removedMatch=matchesManualRemoval(removedRows,mappings[0].tournamentId,fullName,city,[alias,result.playerId,...result.candidates.filter(c=>c.exact&&c.sameCity).map(c=>c.id)]);
+      const removedMatch=matchesManualRemoval(removedRows,mappings[0].tournamentId,fullName,city,[result.playerId,...result.candidates.filter(c=>c.exact&&c.sameCity).map(c=>c.id)]);
       if(removedMatch){
         stats.review++;
         if(!dryRun)try{
@@ -202,7 +198,7 @@ export async function syncRegistrationIntegration(integration, dryRun=false, aut
       }
       const exact=result.candidates.find(c=>c.exact);
       const reason=result.exactCount>1?'נמצאו מספר שחקנים עם אותו שם; נדרש אישור':exact&&!exact.active?'השחקן אינו פעיל':exact&&city&&normalizeName(exact.city)&&!exact.sameCity?'העיר בגיליון שונה מהעיר באתר; נדרש אישור':result.candidates.length?'התאמת שם דורשת בדיקה':(!city||fullName.split(/\s+/).length<2?'חסרים פרטי זיהוי':'');
-      const auto=record?.manualReview?null:(alias||result.playerId||(!reason?'new':null));
+      const auto=record?.manualReview?null:(result.playerId||(!reason?'new':null));
       if(dryRun){stats[auto?'registered':'review']++;if(result.fillCity)stats.citiesFilled++;continue;}
       try{
         if(!record) record=await ExternalRegistration.create({integrationId:integration._id,sourceKey:key,tournamentId:mappings[0].tournamentId,fullName,city});
@@ -212,7 +208,7 @@ export async function syncRegistrationIntegration(integration, dryRun=false, aut
         if(record.fullName!==fullName||record.city!==city){
           record.fullName=fullName;record.city=city;await record.save();
         }
-        await processRecord(record,auto,false,result.fillCity);stats.registered++;newlyRegistered.push(record._id);
+        await processRecord(record,auto,result.fillCity);stats.registered++;newlyRegistered.push(record._id);
         if(result.fillCity)stats.citiesFilled++;
         if(auto==='new'||result.fillCity)players=await Player.find({}).select('firstName lastName city isActive').lean();
       }catch(error){stats.failed++;if(record){await ExternalRegistration.updateOne({_id:record._id,state:{$nin:['registered','removed']}},{$set:{state:'review',reason:registrationFailureReason(error),candidates:result.candidates}});}}
@@ -243,21 +239,6 @@ export async function syncRegistrationIntegration(integration, dryRun=false, aut
     return stats;
   });
 }
-export async function resolveRegistration(id,choice,remember=false){
-  return withRegistrationLock(async()=>{
-    const record=await ExternalRegistration.findById(id);
-    if(!record||record.state!=='review') throw new Error('רישום אינו ממתין לבדיקה');
-    const integration=await RegistrationIntegration.findOne({_id:record.integrationId,deletedAt:null,draft:{$ne:true}});
-    if(!integration)throw new Error('האינטגרציה אינה פעילה');
-    if(choice!=='new'&&!record.candidates.some(c=>c.id===choice)) throw new Error('יש לבחור מועמד מוצג');
-    await assertStableRegistrationIdentity(integration._id);
-    const sheet=await ensureOwnedColumn(integration.spreadsheetId,integration.tab);validateOwnedIds(sheet.rows);
-    const source=sheet.rows.find(row=>row[OWNED_ID]===record.sourceKey);
-    if(!source||normalizeName(source[integration.fields.fullName])!==normalizeName(record.fullName)||normalizeName(source[integration.fields.city])!==normalizeName(record.city)||matchingMappings(source,integration.mappings).length!==1||String(matchingMappings(source,integration.mappings)[0].tournamentId)!==String(record.sourceTournamentId||record.tournamentId))throw new Error('פרטי המקור השתנו; יש לסנכרן מחדש');
-    await processRecord(record,choice,true);
-    if(remember&&choice!=='new')await ExternalRegistration.updateOne({_id:id},{$set:{rememberAlias:true}});
-  });
-}
 export function startRegistrationScheduler(){
   let running=false;
   const tick=async()=>{
@@ -276,7 +257,7 @@ export function startRegistrationScheduler(){
   setInterval(()=>void tick(),60000).unref();
 }
 
-export async function correctRegistration(integrationId,id,{choice,remember=false,rotateTicket=false,resetArrival=false,approveMapping=false,keepPreviousPlayer=false,expectedName,expectedCity,actor}){
+export async function correctRegistration(integrationId,id,{choice,rotateTicket=false,resetArrival=false,approveMapping=false,keepPreviousPlayer=false,expectedName,expectedCity,actor}){
  return withRegistrationLock(async()=>{
   const integration=await RegistrationIntegration.findOne({_id:integrationId,deletedAt:null,draft:{$ne:true}});
   if(!integration)throw registrationError('האינטגרציה אינה פעילה');
@@ -304,8 +285,8 @@ export async function correctRegistration(integrationId,id,{choice,remember=fals
    if(choice==='new'){
     const parts=fullName.trim().split(/\s+/);
     if(parts.length<2||!city)throw registrationError('שם מלא ועיר נדרשים ליצירת שחקן');
-    const players=await Player.find({}).select('firstName lastName city isActive').session(session).lean();
-    if(matchRegistration({fullName,city},players).exactCount)throw registrationError('קיים שחקן בשם הזה; יש לבחור אותו או לבדוק כפילות ידנית');
+    // Explicit creation is allowed even for an identical name: distinct children can share a name.
+    // Staff confirmation is required by the route; never do this in automatic matching.
     next=new Player({firstName:parts.shift(),lastName:parts.join(' '),city,playerType:'quarterly',isActive:true});
     await next.save({session});
    }else if(choice!=='review'){
@@ -329,8 +310,8 @@ export async function correctRegistration(integrationId,id,{choice,remember=fals
     record.tournamentId=targetTournament._id;record.sourceTournamentId=targetTournament._id;
     if(String(priorTournament)!==String(targetTournament._id))record.transfers.push({from:priorTournament,to:targetTournament._id,at:new Date(),by:actor});
    }
-   record.assignmentHistory.push({from:oldPlayer,to:next?._id,at:new Date(),by:actor,reason:mappingChanged?'mapping correction':'identity correction'});
-   record.fullName=fullName;record.city=city;record.approvedAlias=false;record.rememberAlias=!!(remember&&next);
+   record.assignmentHistory.push({from:oldPlayer,to:next?._id,at:new Date(),by:actor,reason:mappingChanged?'mapping correction':choice==='review'?'assignment released':choice==='new'?'manual player creation':'manual player selection'});
+   record.fullName=fullName;record.city=city;
    record.sourceNeedsReview=false;record.sourceMissing=false;record.proposedName=undefined;record.proposedCity=undefined;record.proposedTournamentId=undefined;
    if(rotateTicket){
     record.ticketToken=undefined;record.ticketHash=undefined;record.ticketViewToken=undefined;record.ticketViewHash=undefined;
@@ -338,7 +319,9 @@ export async function correctRegistration(integrationId,id,{choice,remember=fals
     record.smsStatus='pending';record.smsSentAt=undefined;record.smsMessageId=undefined;record.smsError='';
    }
    if(!next){
-    record.playerId=undefined;record.state='review';record.manualReview=true;record.reason='הוחזר לבדיקה ידנית';record.candidates=[];
+    record.playerId=undefined;record.state='review';record.manualReview=true;record.reason='השיוך בוטל; יש לבחור שחקן או ליצור שחקן חדש';
+    const candidates=await Player.find({}).select('firstName lastName city isActive').session(session).lean();
+    record.candidates=matchRegistration({fullName,city},candidates).candidates;
     await record.save({session});
    }else if(changing||record.state==='review'){
     await enroll(record,next,session);
@@ -348,7 +331,4 @@ export async function correctRegistration(integrationId,id,{choice,remember=fals
    return {ok:true};
   });
  });
-}
-export async function revokeRememberedAlias(integrationId,id){
- return withRegistrationLock(async()=>ExternalRegistration.updateOne({_id:id,integrationId},{$set:{rememberAlias:false,approvedAlias:false}}));
 }
