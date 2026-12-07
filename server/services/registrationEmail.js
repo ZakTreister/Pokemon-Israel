@@ -7,7 +7,7 @@ import {RegistrationIntegration,ExternalRegistration,RegistrationEmailTemplate} 
 import {clubRegistrationOpen} from '../../shared/tournamentDomain.js';
 import {sanitizeRichHtml} from '../../shared/richHtml.js';
 import {ensureOwnedColumn,OWNED_ID,validRegistrationId} from './googleRegistrationSheets.js';
-import {matchingMappings,withRegistrationLock} from './registrationSync.js';
+import {matchingMappings,withRegistrationLock,assertStableRegistrationIdentity} from './registrationSync.js';
 import {normalizeName} from './registrationMatching.js';
 import {sendEmail,validAddress,emailErrorDescription,DEFAULT_SENDER_NAME,validateSenderName} from './emailService.js';
 import {ticketPng} from './ticketQr.js';
@@ -134,6 +134,7 @@ export function ticketNextCursor(through,records,remaining){
 // Caller holds global registration lock. No parent addresses are persisted.
 export async function sendTicketsLocked(integration,{ids=null,mode='pending',rows=null,bulk=false,cursor=null}={}){
  if(integration.draft||integration.deletedAt||!integration.identityMigrated||!integration.fields.email)throw new Error('יש להגדיר עמודת מייל ולשמור את האינטגרציה');
+ await assertStableRegistrationIdentity(integration._id);
  const template=await effectiveTemplate(integration);
  validateTemplate(template.subject,template.html,template.senderName);
  const sheet=rows?{rows,columns:null}:await ensureOwnedColumn(integration.spreadsheetId,integration.tab);
