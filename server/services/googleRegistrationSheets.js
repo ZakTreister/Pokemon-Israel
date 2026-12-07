@@ -53,7 +53,7 @@ export async function readSheet(id, tab) {
 }
 
 export const OWNED_ID='CardSchoolRegistrationId';
-export const validRegistrationId=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+export const validRegistrationId=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
 const a1Column=n=>{let result='';for(n++;n>0;n=Math.floor((n-1)/26))result=String.fromCharCode(65+(n-1)%26)+result;return result;};
 const rangeFor=(tab,col,row)=>"'"+tab.replace(/'/g,"''")+"'!"+a1Column(col)+row;
 async function writeValues(id,data){
