@@ -25,7 +25,7 @@ export default function GoogleSharingAccount(){
  };
  return <Card className="p-4 space-y-3">
    <h3 className="font-bold">חשבון שירות Google Sheets</h3>
-   <p className="text-sm text-muted-foreground">החשבון משותף לכל האינטגרציות. בשיתוף גיליון Google Sheets, הדביקו את הכתובת ובחרו בהרשאת צפייה (Viewer).</p>
+   <p className="text-sm text-muted-foreground">החשבון משותף לכל האינטגרציות. בשיתוף גיליון Google Sheets, הדביקו את הכתובת ובחרו בהרשאת עריכה (Editor). הרשאת העריכה נדרשת ליצירה ולעדכון של עמודת מזהי ההרשמה של CardSchool.</p>
    {error&&<p role="alert" className="text-destructive text-sm">{error}</p>}
    {message&&<p role="status" className="text-sm">{message}</p>}
    {!info?(error?<Button variant="outline" onClick={()=>{setError('');setRetry(v=>v+1);}}>נסה שוב</Button>:<p role="status" className="text-sm">טוען כתובת חשבון שירות…</p>):info.configuredEmail?
