@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {matchRegistration,normalizeName,nameSimilarity,NAME_REVIEW_THRESHOLD} from '../services/registrationMatching.js';
+import {matchRegistration,normalizeName,nameSimilarity,NAME_REVIEW_THRESHOLD,registrationDecision} from '../services/registrationMatching.js';
 const player=(firstName,lastName,city='בנימינה',id='1')=>({_id:id,firstName,lastName,city,isActive:true});
 test('normalization and compound surname matching',()=>{
  assert.equal(normalizeName('  בן־דוד  '),'בן דוד');
@@ -55,4 +55,18 @@ test('similarity threshold only suggests candidates and never assigns a fuzzy pl
  assert.equal(nameSimilarity('abcdefghij','abcdefxxij'),80);
  const fuzzy=matchRegistration({fullName:'abcde fghij',city:'מודיעין'},[player('abcde','fxxij','מודיעין')]);
  assert.equal(fuzzy.playerId,null);assert.equal(fuzzy.candidates[0].similarity,80);
+});
+
+test('released registration must await staff even when an exact candidate exists',()=>{
+ const source={fullName:'דוד כהן',city:'רחובות'};
+ const match=matchRegistration(source,[player('דוד','כהן','רחובות')]);
+ assert.equal(registrationDecision(match,source).choice,'1');
+ assert.equal(registrationDecision(match,{...source,manualReview:true}).choice,null);
+ assert.equal(registrationDecision(matchRegistration(source,[]),{...source,manualReview:true}).choice,null);
+ assert.equal(registrationDecision(matchRegistration(source,[]),source).choice,'new');
+});
+test('historical approvals cannot affect matching for another source row',()=>{
+ const source={fullName:'איתן כהן',city:'מודיעין'};
+ const p={...player('איתי','כהן','מודיעין'),approvedAlias:true,rememberAlias:true};
+ assert.equal(registrationDecision(matchRegistration(source,[p]),source).choice,null);
 });
