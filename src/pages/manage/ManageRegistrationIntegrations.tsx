@@ -124,7 +124,7 @@ function IntegrationEditor({id}:{id:string}){
   if(!form._id||smsActionsDisabled)return;
   if(!await showConfirm({title:'שליחת SMS',message:record?'שליחת כרטיס ל'+record.fullName+'? שליחה חוזרת עלולה ליצור הודעה נוספת.':'לשלוח SMS לכל ההרשמות '+(mode==='failed'?'שנכשלו בוודאות':mode==='fallback'?'שהמייל שלהן נכשל או שאין ערוץ מייל':'הממתינות')+'? הפעולה כרוכה בעלות.',confirmText:'שלח SMS'}))return;
   await run(async()=>{let cursor:TicketCursor|null=null,sent=0,failed=0;do{
-    const response=await api.post<TicketResult>(base+'/'+form._id+(record?'/send-sms/'+record._id:'/send-sms'),{confirm:true,mode,cursor},{timeout:900000});
+    const response:{data:TicketResult}=await api.post<TicketResult>(base+'/'+form._id+(record?'/send-sms/'+record._id:'/send-sms'),{confirm:true,mode,cursor},{timeout:900000});
     sent+=response.data.sent;failed+=response.data.failed+response.data.uncertain+response.data.skipped;cursor=response.data.nextCursor||null;
   }while(!record&&cursor);await loadRecords(form._id!);setMessage('SMS התקבלו בשירות: '+sent+'; לא הושלמו: '+failed);});
  };
