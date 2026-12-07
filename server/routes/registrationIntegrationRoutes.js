@@ -185,7 +185,7 @@ router.get('/:id/player-search',safe(async(req,res)=>{
 router.post('/:id/correct/:registrationId',safe(async(req,res)=>{
  if(req.body.confirm!==true)return res.status(400).json({message:'נדרש אישור לתיקון שיוך'});
  try{
-  res.json(await correctRegistration(req.params.id,req.params.registrationId,{choice:req.body.choice,remember:req.body.remember===true,rotateTicket:req.body.rotateTicket===true,resetArrival:req.body.resetArrival===true,approveMapping:req.body.approveMapping===true,keepPreviousPlayer:req.body.keepPreviousPlayer===true,actor:req.user._id}));
+  res.json(await correctRegistration(req.params.id,req.params.registrationId,{choice:req.body.choice,remember:req.body.remember===true,rotateTicket:req.body.rotateTicket===true,resetArrival:req.body.resetArrival===true,approveMapping:req.body.approveMapping===true,keepPreviousPlayer:req.body.keepPreviousPlayer===true,expectedName:typeof req.body.expectedName==='string'?req.body.expectedName:undefined,expectedCity:typeof req.body.expectedCity==='string'?req.body.expectedCity:undefined,actor:req.user._id}));
  }catch(e){if(e.constructor.name==='RegistrationError')return res.status(409).json({message:e.message});throw e;}
 }));
 router.post('/:id/revoke-alias/:registrationId',safe(async(req,res)=>{
