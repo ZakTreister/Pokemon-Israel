@@ -1,6 +1,6 @@
 import {randomBytes,createHash} from 'node:crypto';
 import {RegistrationIntegration,ExternalRegistration} from '../models/registrationIntegrationModel.js';
-import {readSheet} from './googleRegistrationSheets.js';
+import {ensureOwnedColumn} from './googleRegistrationSheets.js';
 import {withRegistrationLock} from './registrationSync.js';
 import {indexTicketSource,ticketSource,eligibleTournament,tournamentValues,newTicket,ticketHash,ticketBulkRange,ticketNextCursor,testValues} from './registrationEmail.js';
 import {sendSms,normalizePhone,renderSms} from './smsService.js';
@@ -9,22 +9,22 @@ import {ticketPng} from './ticketQr.js';
 const viewHash=token=>createHash('sha256').update(token).digest('hex');
 const viewToken=()=>randomBytes(16).toString('hex');
 export const publicTicketUrl=token=>'https://cardschool.co.il/ticket#'+token;
-export function smsQuery(integration,{mode='pending',ids=null,automatic=false}={}){
+export function smsQuery(integration,{mode='pending',ids=null,automatic=false,fallbackOnly=false}={}){
  const query={integrationId:integration._id,state:'registered',sourceNeedsReview:{$ne:true},sourceMissing:{$ne:true}};
  if(ids)query._id={$in:ids};
  if(mode==='pending'||mode==='auto')query.smsStatus={$in:[null,'pending']};
  else if(mode==='failed'){query.smsStatus='failed';query.smsMessageId=null;query.smsSentAt=null;}
  else if(mode!=='resend'||!ids?.length)throw new Error('invalid SMS mode');
- if(automatic&&integration.smsMode==='fallback'&&integration.fields.email){
+ if((fallbackOnly||automatic&&integration.smsMode==='fallback')&&integration.fields.email){
   query.emailStatus='failed';query.emailSentAt=null;query.emailMessageId=null;
  }
  return query;
 }
 const failure=(record,uncertain)=>uncertain||['sending','uncertain'].includes(record.smsStatus)?'uncertain':record.smsStatus==='sent'||record.smsSentAt||record.smsMessageId?'sent':'failed';
-export async function sendSmsTicketsLocked(integration,{mode='pending',ids=null,automatic=false,bulk=false,cursor=null}={}){
+export async function sendSmsTicketsLocked(integration,{mode='pending',ids=null,automatic=false,fallbackOnly=false,bulk=false,cursor=null}={}){
  if(!integration.identityMigrated||integration.draft||integration.deletedAt||!integration.smsEnabled||!integration.fields.phone)throw new Error('יש להפעיל SMS ולהגדיר עמודת טלפון');
- const sheet=await readSheet(integration.spreadsheetId,integration.tab),index=indexTicketSource(sheet.rows,integration);
- const query=smsQuery(integration,{mode,ids,automatic});
+ const sheet=await ensureOwnedColumn(integration.spreadsheetId,integration.tab),index=indexTicketSource(sheet.rows,integration);
+ const query=smsQuery(integration,{mode,ids,automatic,fallbackOnly});
  let through=cursor?.through;
  if(bulk){
   if(!through){const last=await ExternalRegistration.findOne(query).sort({_id:-1}).select('_id').lean();through=last?String(last._id):null;}
