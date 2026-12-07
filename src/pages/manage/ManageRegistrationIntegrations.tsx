@@ -16,9 +16,9 @@ type Inspection={tabs:string[];columns:string[];values:Record<string,string[]>;c
 type Tournament={_id:string;title:string;date:string};
 type TicketCursor={through:string;after:string};
 type TicketResult={sent:number;failed:number;uncertain:number;skipped:number;remaining:number;nextCursor?:TicketCursor|null};
-type TicketCounts={pending:number;sent:number;failed:number;uncertain:number;retryable:number;smsPending:number;smsSent:number;smsFailed:number;smsUncertain:number;review:number;history:number};
+type TicketCounts={pending:number;sent:number;failed:number;uncertain:number;retryable:number;smsPending:number;smsSent:number;smsFailed:number;smsUncertain:number;smsFallbackPending:number;review:number;history:number};
 type MigrationPreview={matched:number;assigned:number;archived:number;blockers:{row?:number;name?:string;reason:string}[];unmatched:number[];applied?:boolean;alreadyMigrated?:boolean};
-type Registration={_id:string;fullName:string;city:string;state:string;reason:string;playerId?:{_id:string;firstName:string;lastName:string;city?:string}|null;tournamentId?:{_id:string;title:string;date:string}|null;sourceNeedsReview?:boolean;sourceMissing?:boolean;rememberAlias?:boolean;approvedAlias?:boolean;smsStatus?:string;smsSentAt?:string;smsError?:string;emailStatus:string;emailSentAt?:string;emailError?:string;candidates:{id:string;name:string;city:string}[]};
+type Registration={_id:string;fullName:string;city:string;state:string;reason:string;playerId?:{_id:string;firstName:string;lastName:string;city?:string}|null;tournamentId?:{_id:string;title:string;date:string}|null;sourceNeedsReview?:boolean;sourceMissing?:boolean;proposedName?:string;proposedCity?:string;proposedTournamentId?:{_id:string;title:string};rememberAlias?:boolean;approvedAlias?:boolean;smsStatus?:string;smsSentAt?:string;smsError?:string;emailStatus:string;emailSentAt?:string;emailError?:string;candidates:{id:string;name:string;city:string}[]};
 const base='/api/registration-integrations';
 const empty=():Integration=>({name:'',spreadsheetId:'',tab:'',fields:{fullName:'',city:'',email:'',phone:''},filterColumns:[],mappings:[],enabled:false,identityMigrated:true,smsEnabled:false,smsMode:'manual',smsTemplate:'כרטיס הכניסה של {{playerName}} לטורניר: {{ticketUrl}}',smsSenderId:'',syncTime:'03:00',emailEnabled:false,emailSenderName:'',emailSubject:'',emailHtml:'',draft:true});
 const inputClass='w-full border rounded-md p-2 bg-background';
@@ -107,8 +107,8 @@ function IntegrationEditor({id}:{id:string}){
      }
    });
  };
- const mailActionsDisabled=!!form.draft||dirty||emailBusy||busy||!form.fields.email||!form.identityMigrated;
- const smsActionsDisabled=!!form.draft||dirty||emailBusy||busy||!form.smsEnabled||!form.fields.phone||!form.identityMigrated;
+ const mailActionsDisabled=!!form.draft||dirty||emailBusy||busy||!form.fields.email||!form.identityMigrated||inspection.canEdit!==true;
+ const smsActionsDisabled=!!form.draft||dirty||emailBusy||busy||!form.smsEnabled||!form.fields.phone||!form.identityMigrated||inspection.canEdit!==true;
  const migrate=async(apply=false)=>{
   if(!form._id||dirty||form.draft)return;
   if(apply&&!await showConfirm({title:'מעבר למזהי CardSchool',message:'ודאו גיבוי ושאין כרגע עריכה, מיון או כתיבה של Grow לגיליון. הפעולה אינה שולחת מיילים ואינה משנה משתתפים.',confirmText:'בצע מעבר'}))return;
@@ -120,9 +120,9 @@ function IntegrationEditor({id}:{id:string}){
   await api.post(base+'/'+form._id+'/correct/'+correction._id,{...value,confirm:true});
   setCorrection(null);await loadRecords(form._id);setMessage('שיוך ההרשמה עודכן');
  };
- const sendSms=async(record?:Registration,mode:'pending'|'failed'='pending')=>{
+ const sendSms=async(record?:Registration,mode:'pending'|'failed'|'fallback'='pending')=>{
   if(!form._id||smsActionsDisabled)return;
-  if(!await showConfirm({title:'שליחת SMS',message:record?'שליחת כרטיס ל'+record.fullName+'? שליחה חוזרת עלולה ליצור הודעה נוספת.':'לשלוח SMS לכל ההרשמות '+(mode==='failed'?'שנכשלו בוודאות':'הממתינות')+'? הפעולה כרוכה בעלות.',confirmText:'שלח SMS'}))return;
+  if(!await showConfirm({title:'שליחת SMS',message:record?'שליחת כרטיס ל'+record.fullName+'? שליחה חוזרת עלולה ליצור הודעה נוספת.':'לשלוח SMS לכל ההרשמות '+(mode==='failed'?'שנכשלו בוודאות':mode==='fallback'?'שהמייל שלהן נכשל או שאין ערוץ מייל':'הממתינות')+'? הפעולה כרוכה בעלות.',confirmText:'שלח SMS'}))return;
   await run(async()=>{let cursor:TicketCursor|null=null,sent=0,failed=0;do{
     const response=await api.post<TicketResult>(base+'/'+form._id+(record?'/send-sms/'+record._id:'/send-sms'),{confirm:true,mode,cursor},{timeout:900000});
     sent+=response.data.sent;failed+=response.data.failed+response.data.uncertain+response.data.skipped;cursor=response.data.nextCursor||null;
@@ -222,7 +222,7 @@ function IntegrationEditor({id}:{id:string}){
  </div>
  <p className="text-xs text-muted-foreground">שליחה חוזרת מרוכזת אינה כוללת מיילים שכבר התקבלו ב-SES או שתוצאתם אינה ודאית. השליחה מתבצעת בקבוצות של עד 50, ברצף, ללא לחיצה נוספת.</p>
  {ticketProgress&&<div role="status" className="space-y-1"><p>כרטיסים שטופלו: {ticketProgress.processed} מתוך {ticketProgress.total}</p><progress className="w-full" value={ticketProgress.processed} max={Math.max(1,ticketProgress.total)}/></div>}
- {form.smsEnabled&&<div className="space-y-2"><h4 className="font-bold">סטטוס SMS</h4><p>ממתינים: {ticketCounts?.smsPending??'—'} · התקבלו בשירות: {ticketCounts?.smsSent??'—'} · נכשלו: {ticketCounts?.smsFailed??'—'} · לא ודאי: {ticketCounts?.smsUncertain??'—'}</p><div className="flex flex-wrap gap-2"><Button disabled={smsActionsDisabled||!ticketCounts?.smsPending} onClick={()=>void sendSms()}>שלח SMS לממתינים</Button><Button variant="outline" disabled={smsActionsDisabled||!ticketCounts?.smsFailed} onClick={()=>void sendSms(undefined,'failed')}>שלח SMS חוזר לנכשלים</Button></div></div>}
+ {form.smsEnabled&&<div className="space-y-2"><h4 className="font-bold">סטטוס SMS</h4><p>ממתינים: {ticketCounts?.smsPending??'—'} · התקבלו בשירות: {ticketCounts?.smsSent??'—'} · נכשלו: {ticketCounts?.smsFailed??'—'} · לא ודאי: {ticketCounts?.smsUncertain??'—'}</p><div className="flex flex-wrap gap-2"><Button disabled={smsActionsDisabled||!ticketCounts?.smsPending} onClick={()=>void sendSms()}>שלח SMS לממתינים</Button><Button variant="outline" disabled={smsActionsDisabled||!ticketCounts?.smsFallbackPending} onClick={()=>void sendSms(undefined,'fallback')}>שלח SMS לממתינים ללא מייל ({ticketCounts?.smsFallbackPending??0})</Button><Button variant="outline" disabled={smsActionsDisabled||!ticketCounts?.smsFailed} onClick={()=>void sendSms(undefined,'failed')}>שלח SMS חוזר לנכשלים</Button></div></div>}
  <h4 className="font-bold">סטטוס כרטיסים – הרשמות פעילות</h4>
  <div className="grid sm:grid-cols-3 gap-2">
  <input className={inputClass} placeholder="חפש שם או עיר" value={search} onChange={e=>setSearch(e.target.value)}/>
@@ -235,8 +235,8 @@ function IntegrationEditor({id}:{id:string}){
  <td className="p-2"><div className="flex flex-col gap-1"><Button size="sm" variant="outline" disabled={mailActionsDisabled} onClick={()=>void sendTickets(r)}>{r.emailStatus==='pending'?'שלח מייל':'שלח מייל שוב'}</Button>{form.smsEnabled&&<Button size="sm" variant="outline" disabled={smsActionsDisabled} onClick={()=>void sendSms(r)}>שלח SMS</Button>}<Button size="sm" variant="outline" disabled={dirty||!!form.draft||!form.identityMigrated} onClick={()=>setCorrection(r)}>תיקון שיוך</Button>{(r.rememberAlias||r.approvedAlias)&&<Button size="sm" variant="outline" disabled={dirty} onClick={()=>void run(async()=>{await api.post(base+'/'+form._id+'/revoke-alias/'+r._id);await loadRecords(form._id!);})}>בטל התאמה שמורה</Button>}</div></td></tr>)}
  </tbody></table></div>
  <h4 className="font-bold">רישומים הדורשים טיפול ({reviewRecords.length})</h4>
- {reviewRecords.map(r=><div key={r._id} className="border rounded p-3 space-y-2"><p className="font-bold">{r.fullName} · {r.city}</p><p>{r.tournamentId?.title}</p><p>{r.sourceMissing?'שורת המקור חסרה':r.reason}</p><p>שחקן משויך: {assigned(r)}</p><Button size="sm" variant="outline" disabled={!!form.draft||dirty||!form.identityMigrated||r.sourceMissing} onClick={()=>setCorrection(r)}>תיקון שיוך / בחירת שחקן</Button></div>)}
- {correction&&<RegistrationCorrection key={correction._id} integrationId={form._id} sourceName={correction.fullName} sourceCity={correction.city} assignedName={assigned(correction)} assignedId={correction.playerId?._id} onCancel={()=>setCorrection(null)} onApply={applyCorrection}/>}
+ {reviewRecords.map(r=><div key={r._id} className="border rounded p-3 space-y-2"><p className="font-bold">{r.fullName} · {r.city}</p><p>{r.tournamentId?.title}</p><p>{r.sourceMissing?'שורת המקור חסרה':r.reason}</p>{r.proposedName!==undefined&&<p>נתונים מעודכנים בגיליון: {r.proposedName} · {r.proposedCity} · {r.proposedTournamentId?.title}</p>}<p>שחקן משויך: {assigned(r)}</p><Button size="sm" variant="outline" disabled={!!form.draft||dirty||!form.identityMigrated||r.sourceMissing} onClick={()=>setCorrection(r)}>תיקון שיוך / בחירת שחקן</Button></div>)}
+ {correction&&<RegistrationCorrection key={correction._id} integrationId={form._id} sourceName={correction.proposedName??correction.fullName} sourceCity={correction.proposedCity??correction.city} assignedName={assigned(correction)} assignedId={correction.playerId?._id} onCancel={()=>setCorrection(null)} onApply={applyCorrection}/>}
  {historyRecords.length>0&&<details><summary className="font-bold">רשומות היסטוריות ({historyRecords.length})</summary>{historyRecords.map(r=><div key={r._id} className="border-b py-2 text-sm">{r.fullName} · {r.city} · {r.tournamentId?.title} — {r.state==='removed'?'הוסר ידנית (שחזור בניהול הטורניר)':'הוחלפה ברשומה תקינה'}</div>)}</details>}
  </Card>}
  </fieldset>{saveActions()}{busy&&<p role="status">מבצע פעולה…</p>}</>}
