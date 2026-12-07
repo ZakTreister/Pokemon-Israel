@@ -1,11 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { ReactNode,DragEvent,ClipboardEvent } from 'react';
-import { Bold, Italic, Underline, List, ListOrdered, Link2, Unlink, Quote, Undo2, Redo2, AlignCenter, AlignRight, Copy, Smartphone, X, ImagePlus } from 'lucide-react';
+import type { ReactNode,DragEvent,ClipboardEvent,MouseEvent } from 'react';
+import { Bold, Italic, Underline, List, ListOrdered, Link2, Unlink, Quote, Undo2, Redo2, AlignCenter, AlignRight, Copy, Smartphone, X, ImagePlus, ArrowUp, ArrowDown, AlignLeft, Trash2 } from 'lucide-react';
 import { escapeRichText, sanitizeRichHtml } from '../../../shared/richHtml.js';
 import Button from '../ui/Button';
 import SafeHtml from './SafeHtml';
 import { richHtmlClassName } from './richHtmlStyles';
 import { serializeEditor } from './serializeEditor';
+import { imageAlignments,imageSizes,setImageClass,moveImageAt,moveImageStep } from './editorImages';
 import { richHtmlPrompt } from './richHtmlPrompt';
 import { optimizeInlineImage } from './optimizeInlineImage';
 import { hasRichContent } from '../../../shared/richHtml.js';
@@ -54,12 +55,20 @@ function RichHtmlEditor({ value, onChange, label = 'תוכן', onBusyChange, dev
   const [linkUrl, setLinkUrl] = useState<string | null>(null);
   const [copied,setCopied]=useState(false);
   const [error, setError] = useState('');
+  const [selectedImage,setSelectedImage]=useState<HTMLImageElement|null>(null);
+  const draggedImage=useRef<HTMLImageElement|null>(null);
+  const imageHistory=useRef<{undo:string[];redo:string[]}>({undo:[],redo:[]});
+  const clearImageSelection=()=>{setSelectedImage(previous=>{previous?.removeAttribute('data-editor-selected');return null;});};
+  const selectImage=(image:HTMLImageElement|null)=>{setSelectedImage(previous=>{previous?.removeAttribute('data-editor-selected');image?.setAttribute('data-editor-selected','true');return image;});};
 
   // Do not overwrite the live DOM on every keystroke: that loses selection and undo history.
   useEffect(() => {
     if (mode !== 'visual' || !editor.current || lastValue.current === value) return;
     try {
       editor.current.innerHTML = sanitizeRichHtml(value);
+      setSelectedImage(null);
+      draggedImage.current=null;
+      imageHistory.current={undo:[],redo:[]};
       lastValue.current = value;
       savedRange.current = null;
     } catch {
@@ -85,23 +94,90 @@ function RichHtmlEditor({ value, onChange, label = 'תוכן', onBusyChange, dev
     }
     return true;
   };
-  const publish = () => {
+  const publish = ():boolean => {
     const node = editor.current;
-    if (!node) return;
+    if (!node) return false;
     try {
       const html = serializeEditor(node);
       lastValue.current = html;
       onChange(html);
       setError('');
       rememberSelection();
+      return true;
     } catch (e) {
       // Keep the parent value and visible editor consistent if a browser operation exceeds the limit.
       node.innerHTML = sanitizeRichHtml(lastValue.current ?? '');
       savedRange.current = null;
+      setSelectedImage(null);
+      imageHistory.current={undo:[],redo:[]};
       setError(e instanceof Error ? e.message : 'לא ניתן לעדכן את התוכן');
+      return false;
     }
   };
+  const editImage=(image:HTMLImageElement,change:()=>boolean,keepSelected=true)=>{
+    const node=editor.current;
+    if(!node||inFlight.current||!node.contains(image))return;
+    const before=serializeEditor(node);
+    if(!change())return;
+    if(!publish())return;
+    const after=lastValue.current;
+    if(after===before)return;
+    imageHistory.current.undo.push(before);
+    if(imageHistory.current.undo.length>30)imageHistory.current.undo.shift();
+    imageHistory.current.redo=[];
+    savedRange.current=null;
+    selectImage(keepSelected?image:null);
+    // Move/format actions mutate the actual DOM. Focus the editor without
+    // scrolling so the selected image remains editable after a move.
+    node.focus({preventScroll:true});
+    image.scrollIntoView?.({block:'nearest',inline:'nearest'});
+  };
+  const imageUndoRedo=(direction:'undo'|'redo')=>{
+    const node=editor.current,history=imageHistory.current;
+    const snapshot=history[direction].pop();
+    if(!node||snapshot===undefined)return false;
+    const opposite=direction==='undo'?'redo':'undo';
+    history[opposite].push(serializeEditor(node));
+    node.innerHTML=sanitizeRichHtml(snapshot);
+    clearImageSelection();savedRange.current=null;
+    publish();
+    return true;
+  };
+  const onEditorInput=()=>{
+    imageHistory.current={undo:[],redo:[]};
+    if(selectedImage&&!editor.current?.contains(selectedImage))clearImageSelection();
+    publish();
+  };
+  const editSelected=(action:'up'|'down'|'delete'|typeof imageAlignments[number]|typeof imageSizes[number])=>{
+    const node=editor.current,image=selectedImage;
+    if(!node||!image||!node.contains(image))return;
+    editImage(image,()=>{
+      if(action==='delete'){image.remove();return true;}
+      if(action==='up'||action==='down')return moveImageStep(node,image,action);
+      setImageClass(image,action);return true;
+    },action!=='delete');
+  };
+  const editorClick=(e:MouseEvent<HTMLDivElement>)=>{
+    const target=e.target as Element;
+    const image=target.closest('img');
+    if(image&&editor.current?.contains(image)){e.preventDefault();selectImage(image as HTMLImageElement);return;}
+    clearImageSelection();
+    if(target.closest('a'))e.preventDefault();
+  };
+  const dragStart=(e:DragEvent<HTMLDivElement>)=>{
+    const image=(e.target as Element).closest('img') as HTMLImageElement|null;
+    if(!image||!editor.current?.contains(image)||inFlight.current)return;
+    draggedImage.current=image;selectImage(image);
+    e.dataTransfer.clearData();e.dataTransfer.setData('application/x-cardschool-editor-image','move');
+    e.dataTransfer.effectAllowed='move';
+  };
+  const dragOver=(e:DragEvent<HTMLElement>)=>{
+    if(draggedImage.current){e.preventDefault();e.dataTransfer.dropEffect='move';}
+    else if(Array.from(e.dataTransfer.types).includes('Files'))e.preventDefault();
+  };
   const command = (name: string, argument?: string) => {
+    if ((name==='undo'||name==='redo')&&imageUndoRedo(name))return;
+    imageHistory.current={undo:[],redo:[]};clearImageSelection();
     if (!restoreSelection()) return;
     const doc = editor.current!.ownerDocument;
     try {
@@ -129,6 +205,7 @@ function RichHtmlEditor({ value, onChange, label = 'תוכן', onBusyChange, dev
       }
     }
     setLinkUrl(null);
+    clearImageSelection();draggedImage.current=null;
     savedRange.current = null;
     setError('');
     setMode(next);
@@ -185,7 +262,9 @@ function RichHtmlEditor({ value, onChange, label = 'תוכן', onBusyChange, dev
         const image=template.content.firstChild!;
         target.insertNode(image);target.setStartAfter(image);target.collapse(true);
         const selection=doc.getSelection();selection?.removeAllRanges();selection?.addRange(target);
+        imageHistory.current={undo:[],redo:[]};
         publish();
+        if(image.nodeType===1&&(image as Element).tagName==='IMG')selectImage(image as HTMLImageElement);
       }
     }catch(e){if(mounted.current)setError(e instanceof Error?e.message:'העלאת התמונה נכשלה');}
     finally{inFlight.current=false;if(mounted.current){setUploading(false);onBusyChange?.(false);}}
@@ -194,7 +273,13 @@ function RichHtmlEditor({ value, onChange, label = 'תוכן', onBusyChange, dev
   const dropImage=(e:DragEvent<HTMLElement>)=>{
     e.preventDefault();
     if(inFlight.current)return;
-    if(e.dataTransfer.files.length!==1){setError('יש לגרור תמונה אחת בכל פעם');return;}
+    const existing=draggedImage.current;draggedImage.current=null;
+    if(existing&&mode==='visual'&&editor.current){
+      const node=editor.current,target=e.target as Element;
+      editImage(existing,()=>moveImageAt(node,existing,target,e.clientY));
+      return;
+    }
+    if(e.dataTransfer.files.length!==1){if(e.dataTransfer.files.length>1)setError('יש לגרור תמונה אחת בכל פעם');return;}
     if(mode==='visual'&&editor.current){
       const doc=editor.current.ownerDocument;
       const range=doc.caretRangeFromPoint?.(e.clientX,e.clientY);
@@ -241,18 +326,26 @@ function RichHtmlEditor({ value, onChange, label = 'תוכן', onBusyChange, dev
             <Button type="button" variant="ghost" size="icon" aria-label="הוסף או ערוך קישור" title="הוסף או ערוך קישור" onMouseDown={e => e.preventDefault()} onClick={openLink}><Link2 size={18}/></Button>
             <Button type="button" variant="ghost" size="icon" aria-label="ציטוט" title="ציטוט" onMouseDown={e => e.preventDefault()} onClick={() => command('formatBlock', 'blockquote')}><Quote size={18}/></Button>
           </div>
+          {selectedImage&&<div role="group" aria-label="עריכת תמונה" className="flex flex-wrap items-center gap-1 p-2 border-b bg-muted/30">
+            <span className="text-xs font-medium me-1">תמונה</span>
+            {([{action:'up',label:'הזז תמונה למעלה',Icon:ArrowUp},{action:'down',label:'הזז תמונה למטה',Icon:ArrowDown},{action:'align-right',label:'יישר תמונה לימין',Icon:AlignRight},{action:'align-center',label:'מרכז תמונה',Icon:AlignCenter},{action:'align-left',label:'יישר תמונה לשמאל',Icon:AlignLeft}] as const).map(({action,label,Icon})=><Button key={action} type="button" variant="ghost" size="icon" aria-label={label} title={label} onMouseDown={e=>e.preventDefault()} onClick={()=>editSelected(action)}><Icon size={18}/></Button>)}
+            <span className="text-xs font-medium ms-1">גודל:</span>
+            {([{action:'image-small',label:'קטנה'},{action:'image-medium',label:'בינונית'},{action:'image-full',label:'רוחב מלא'}] as const).map(({action,label})=><Button key={action} type="button" size="sm" variant="outline" aria-label={'גודל תמונה: '+label} onMouseDown={e=>e.preventDefault()} onClick={()=>editSelected(action)}>{label}</Button>)}
+            <Button type="button" variant="ghost" size="icon" title="מחק תמונה" aria-label="מחק תמונה" onMouseDown={e=>e.preventDefault()} onClick={()=>editSelected('delete')}><Trash2 size={18} className="text-destructive"/></Button>
+            <Button type="button" variant="ghost" size="icon" aria-label="סגור עריכת תמונה" title="סגור עריכת תמונה" onClick={clearImageSelection}><X size={18}/></Button>
+          </div>}
           {linkUrl !== null && <div className="flex flex-wrap items-end gap-2 p-2 border-b">
             <label className="flex-1 min-w-40">כתובת הקישור<input autoFocus type="text" maxLength={2000} dir="ltr" className="block w-full border rounded p-2 bg-card" value={linkUrl} onChange={e => setLinkUrl(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); applyLink(); } if (e.key === 'Escape') { e.preventDefault(); setLinkUrl(null); restoreSelection(); } }}/></label>
             <Button type="button" size="sm" onClick={applyLink}>החל</Button>
             <Button type="button" size="sm" variant="outline" onClick={() => { setLinkUrl(null); restoreSelection(); }}>ביטול</Button>
           </div>}
-          <div ref={editor} role="textbox" aria-labelledby={id} aria-multiline="true" contentEditable={!uploading} suppressContentEditableWarning dir="rtl" className={richHtmlClassName + ' min-h-48 p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring'} onInput={publish} onKeyUp={rememberSelection} onMouseUp={rememberSelection} onBlur={rememberSelection} onPaste={e => { if(pasteImage(e))return; e.preventDefault(); if(inFlight.current)return; rememberSelection(); command('insertText', e.clipboardData.getData('text/plain')); }} onDragOver={e=>{if(Array.from(e.dataTransfer.types).includes('Files'))e.preventDefault();}} onDrop={dropImage} onClick={e => { if ((e.target as Element).closest('a')) e.preventDefault(); }}/>
+          <div ref={editor} role="textbox" aria-labelledby={id} aria-multiline="true" contentEditable={!uploading} suppressContentEditableWarning dir="rtl" className={richHtmlClassName + ' min-h-48 p-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_img]:cursor-grab [&_img[data-editor-selected=true]]:outline [&_img[data-editor-selected=true]]:outline-2 [&_img[data-editor-selected=true]]:outline-blue-500'} onInput={onEditorInput} onKeyUp={rememberSelection} onMouseUp={rememberSelection} onBlur={rememberSelection} onPaste={e => { if(pasteImage(e))return; e.preventDefault(); if(inFlight.current)return; rememberSelection(); command('insertText', e.clipboardData.getData('text/plain')); }} onDragStart={dragStart} onDragEnd={()=>{draggedImage.current=null;}} onDragOver={dragOver} onDrop={dropImage} onClick={editorClick} onKeyDown={e=>{if(e.key==='Escape'){clearImageSelection();return;}if((e.ctrlKey||e.metaKey)&&!e.altKey){const key=e.key.toLowerCase();const direction=key==='z'?(e.shiftKey?'redo':'undo'):key==='y'?'redo':null;if(direction&&imageHistory.current[direction].length){e.preventDefault();imageUndoRedo(direction);}}}}/>
         </div>
       ) : (
         <textarea ref={source} onDragOver={e=>{if(Array.from(e.dataTransfer.types).includes('Files'))e.preventDefault();}} onDrop={dropImage} onPaste={e=>{pasteImage(e);}} aria-labelledby={id} maxLength={50000} rows={10} className="block w-full border rounded-md p-3 bg-card font-mono text-sm" dir="ltr" value={value} onChange={e => { onChange(e.target.value); setError(''); }}/>
       )}
       {uploading&&<p role="status" className="text-sm">מעבד ומעלה תמונה… {progress}%</p>}
-      <p className="text-xs text-muted-foreground">אפשר לגרור או להדביק תמונה ישירות בשדה. ניתן להדביק HTML שנוצר בכלי AI במצב HTML. תמונות מותרות באמצעות HTTPS בפורמט JPEG, PNG או WebP.</p>
+      <p className="text-xs text-muted-foreground">אפשר לגרור או להדביק תמונה ישירות בשדה. לחיצה על תמונה קיימת מציגה פעולות הזזה, יישור וגודל; במחשב אפשר גם לגרור אותה בין הפסקאות. ניתן להדביק HTML שנוצר בכלי AI במצב HTML. תמונות מותרות באמצעות HTTPS בפורמט JPEG, PNG או WebP.</p>
       <details className="text-xs"><summary className="cursor-pointer">כללי עריכה</summary><pre dir="rtl" className="whitespace-pre-wrap break-words">{richHtmlPrompt}</pre></details>
       {error && <p role="alert" className="text-destructive">{error}</p>}
       {mode === 'source' && value && <details className="border rounded p-3"><summary className="cursor-pointer">תצוגה מקדימה</summary><SafeHtml html={value}/></details>}
