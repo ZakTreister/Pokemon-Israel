@@ -17,7 +17,7 @@ type Tournament={_id:string;title:string;date:string};
 type TicketCursor={through:string;after:string};
 type TicketResult={sent:number;failed:number;uncertain:number;skipped:number;remaining:number;nextCursor?:TicketCursor|null};
 type TicketCounts={pending:number;sent:number;failed:number;uncertain:number;retryable:number;smsPending:number;smsSent:number;smsFailed:number;smsUncertain:number;smsFallbackPending:number;review:number;history:number};
-type Registration={_id:string;fullName:string;city:string;state:string;reason:string;playerId?:{_id:string;firstName:string;lastName:string;city?:string}|null;tournamentId?:{_id:string;title:string;date:string}|null;sourceNeedsReview?:boolean;sourceMissing?:boolean;proposedName?:string;proposedCity?:string;proposedTournamentId?:{_id:string;title:string};smsStatus?:string;smsSentAt?:string;smsError?:string;emailStatus:string;emailSentAt?:string;emailError?:string;candidates:{id:string;name:string;city:string;active?:boolean}[]};
+type Registration={_id:string;emailMissing?:boolean;whatsappAvailable?:boolean;fullName:string;city:string;state:string;reason:string;playerId?:{_id:string;firstName:string;lastName:string;city?:string}|null;tournamentId?:{_id:string;title:string;date:string}|null;sourceNeedsReview?:boolean;sourceMissing?:boolean;proposedName?:string;proposedCity?:string;proposedTournamentId?:{_id:string;title:string};smsStatus?:string;smsSentAt?:string;smsError?:string;emailStatus:string;emailSentAt?:string;emailError?:string;candidates:{id:string;name:string;city:string;active?:boolean}[]};
 const base='/api/registration-integrations';
 const empty=():Integration=>({name:'',spreadsheetId:'',tab:'',fields:{fullName:'',city:'',email:'',phone:''},filterColumns:[],mappings:[],enabled:false,smsEnabled:false,smsMode:'manual',smsTemplate:'כרטיס הכניסה של {{playerName}} לטורניר: {{ticketUrl}}',smsSenderId:'',syncTime:'03:00',emailEnabled:false,emailSenderName:'',emailSubject:'',emailHtml:'',draft:true});
 const inputClass='w-full border rounded-md p-2 bg-background';
@@ -35,6 +35,7 @@ function IntegrationEditor({id}:{id:string}){
  const [tournaments,setTournaments]=useState<Tournament[]>([]),[form,setForm]=useState<Integration>(empty),[inspection,setInspection]=useState<Inspection>({tabs:[],columns:[],values:{}}),[registrations,setRegistrations]=useState<Registration[]>([]),[summary,setSummary]=useState<Record<string,number>|null>(null),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[loaded,setLoaded]=useState(creating),[dirty,setDirty]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
  const [ticketCounts,setTicketCounts]=useState<TicketCounts|null>(null);
  const [search,setSearch]=useState(''),[filterTournament,setFilterTournament]=useState(''),[filterStatus,setFilterStatus]=useState(''),[testPhone,setTestPhone]=useState('');
+ const [whatsappLink,setWhatsAppLink]=useState<{registrationId:string;url:string}|null>(null);
  const [ticketProgress,setTicketProgress]=useState<{processed:number;total:number}|null>(null);
  const requestInspection=async(f:Integration)=>(await api.post<Inspection>(base+'/inspect',{spreadsheet:f.spreadsheetId,tab:f.tab,filterColumns:f.filterColumns,privateColumns:[f.fields.fullName,f.fields.email,f.fields.phone]},{timeout:60000})).data;
  const inspect=async(f:Integration)=>setInspection(await requestInspection(f));
@@ -124,6 +125,23 @@ function IntegrationEditor({id}:{id:string}){
     await api.post(url,{...payload,resetArrival:true});
    }
    await loadRecords(form._id!);setMessage(release?'השיוך בוטל. ניתן לבחור שחקן ברישומים הדורשים טיפול.':'ההרשמה שויכה בהצלחה');
+  });
+ };
+ const missingEmail=(r:Registration)=>r.emailMissing??(!form.fields.email||r.emailError?.includes('[EMAIL_MISSING]')===true);
+ const openWhatsApp=async(r:Registration)=>{
+  if(!form._id||form.draft||dirty||busy||emailBusy||!form.fields.phone||!missingEmail(r)||r.whatsappAvailable===false)return;
+  // Open synchronously during the user gesture; mobile browsers may block a later popup.
+  const tab=window.open('about:blank','_blank');
+  if(tab)tab.opener=null;
+  setWhatsAppLink(null);
+  await run(async()=>{
+   try{
+    const {data}=await api.post<{url:string}>(base+'/'+form._id+'/whatsapp-ticket/'+r._id,{});
+    const url=new URL(data.url);
+    if(url.origin!=='https://wa.me'||!/^\/[1-9]\d{7,14}$/.test(url.pathname)||!url.searchParams.has('text'))throw new Error('קישור WhatsApp אינו תקין');
+    if(tab&&!tab.closed){tab.location.replace(url.href);setMessage('ההודעה הוכנה ב-WhatsApp. יש ללחוץ על שליחה שם.');}
+    else {setWhatsAppLink({registrationId:r._id,url:url.href});setMessage('ההודעה מוכנה. לחצו על פתיחת WhatsApp בכרטיס.');}
+   }catch(e){if(tab&&!tab.closed)tab.close();throw e;}
   });
  };
  const sendSms=async(record?:Registration,mode:'pending'|'failed'|'fallback'='pending')=>{
@@ -240,7 +258,9 @@ function IntegrationEditor({id}:{id:string}){
   <td className="block md:table-cell md:p-2 align-top min-w-0 break-words"><div><span className="text-xs text-muted-foreground">מייל: </span>{r.emailStatus==='sent'?'התקבל ב-SES':statusText(r.emailStatus)}{r.emailSentAt&&<div className="text-xs">{new Date(r.emailSentAt).toLocaleString('he-IL')}</div>}{r.emailError&&<div className="text-xs text-destructive break-words">{r.emailError}</div>}</div>
   {form.smsEnabled&&<div className="mt-2"><span className="text-xs text-muted-foreground">SMS: </span>{statusText(r.smsStatus)}{r.smsSentAt&&<div className="text-xs">{new Date(r.smsSentAt).toLocaleString('he-IL')}</div>}{r.smsError&&<div className="text-xs text-destructive break-words">{r.smsError}</div>}</div>}</td>
   <td className="block md:table-cell md:p-2 align-top"><div className="flex flex-wrap gap-2 md:gap-1">
-   <Button size="sm" variant="outline" disabled={mailActionsDisabled} onClick={()=>void sendTickets(r)}>{r.emailStatus==='pending'?'שלח מייל':'שלח מייל שוב'}</Button>
+   {missingEmail(r)?<Button size="sm" variant="outline" disabled={!!form.draft||dirty||busy||emailBusy||!form.fields.phone||r.whatsappAvailable===false} onClick={()=>void openWhatsApp(r)}>שלח בווצאפ</Button>:<Button size="sm" variant="outline" disabled={mailActionsDisabled} onClick={()=>void sendTickets(r)}>{r.emailStatus==='pending'?'שלח מייל':'שלח מייל שוב'}</Button>}
+   {missingEmail(r)&&(!form.fields.phone||r.whatsappAvailable===false)&&<p className="w-full text-xs text-muted-foreground">{!form.fields.phone?'יש להגדיר עמודת טלפון':'מספר טלפון חסר או אינו תקין'}</p>}
+   {whatsappLink?.registrationId===r._id&&<a className="w-full text-sm underline" href={whatsappLink.url} target="_blank" rel="noopener noreferrer" onClick={()=>setWhatsAppLink(null)}>פתיחת WhatsApp</a>}
    {form.smsEnabled&&<Button size="sm" variant="outline" disabled={smsActionsDisabled} onClick={()=>void sendSms(r)}>שלח SMS</Button>}
    <Button size="sm" variant="outline" disabled={dirty||!!form.draft||busy||emailBusy||inspection.canEdit!==true} onClick={()=>void applyChoice(r,'review')}>בטל שיוך</Button>
   </div></td>
