@@ -33,6 +33,7 @@ function IntegrationEditor({id}:{id:string}){
  const {showConfirm}=useConfirm();
  const [defaultTemplate,setDefaultTemplate]=useState<EmailTemplate|null>(null),[emailBusy,setEmailBusy]=useState(false);
  const [tournaments,setTournaments]=useState<Tournament[]>([]),[form,setForm]=useState<Integration>(empty),[inspection,setInspection]=useState<Inspection>({tabs:[],columns:[],values:{}}),[registrations,setRegistrations]=useState<Registration[]>([]),[summary,setSummary]=useState<Record<string,number>|null>(null),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[loaded,setLoaded]=useState(creating),[dirty,setDirty]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
+ const [smsAvailable,setSmsAvailable]=useState(false);
  const [ticketCounts,setTicketCounts]=useState<TicketCounts|null>(null);
  const [search,setSearch]=useState(''),[filterTournament,setFilterTournament]=useState(''),[filterStatus,setFilterStatus]=useState(''),[testPhone,setTestPhone]=useState('');
  const [whatsappLink,setWhatsAppLink]=useState<{registrationId:string;url:string}|null>(null);
@@ -47,6 +48,7 @@ function IntegrationEditor({id}:{id:string}){
    let active=true;
    async function load(){
      try{
+       try{const {data}=await api.get<{smsAvailable:boolean}>(base+'/capabilities');if(active)setSmsAvailable(data.smsAvailable===true);}catch{/* Fail closed without blocking email or WhatsApp. */}
        if(!creating){
          const {data:f}=await api.get<Integration>(base+'/'+id);
          if(!active)return;
@@ -108,7 +110,7 @@ function IntegrationEditor({id}:{id:string}){
    });
  };
  const mailActionsDisabled=!!form.draft||dirty||emailBusy||busy||!form.fields.email||inspection.canEdit!==true;
- const smsActionsDisabled=!!form.draft||dirty||emailBusy||busy||!form.smsEnabled||!form.fields.phone||inspection.canEdit!==true;
+ const smsActionsDisabled=!smsAvailable||!!form.draft||dirty||emailBusy||busy||!form.smsEnabled||!form.fields.phone||inspection.canEdit!==true;
  const applyChoice=async(r:Registration,choice:string,rotateTicket=false)=>{
   if(!form._id||dirty||form.draft||busy||emailBusy||r.sourceMissing)return;
   const release=choice==='review',create=choice==='new',mappingChanged=!!r.proposedTournamentId;
@@ -153,6 +155,7 @@ function IntegrationEditor({id}:{id:string}){
   }while(!record&&cursor);await loadRecords(form._id!);setMessage('SMS התקבלו בשירות: '+sent+'; לא הושלמו: '+failed);});
  };
  const testSms=async()=>{
+  if(!smsAvailable)return;
   if(!await showConfirm({title:'SMS לבדיקה',message:'לשלוח הודעת בדיקה למספר שהזנת? ההודעה עשויה להיות כרוכה בעלות.',confirmText:'שלח'}))return;
   await run(async()=>{await api.post(base+'/sms-test',{to:testPhone,template:form.smsTemplate,senderId:form.smsSenderId,confirm:true});setMessage('SMS בדיקה התקבל בשירות AWS');});
  };
@@ -218,7 +221,7 @@ function IntegrationEditor({id}:{id:string}){
  <label className="flex gap-2 items-center"><input type="checkbox" checked={override} disabled={!defaultTemplate} onChange={e=>patch(e.target.checked?{emailSubject:defaultTemplate?.subject||'',emailHtml:defaultTemplate?.html||''}:{emailSubject:'',emailHtml:''})}/>השתמש בתבנית מותאמת לאינטגרציה</label>
  {emailTemplate&&<RegistrationEmailTemplateFields template={emailTemplate} readOnly={!override} inheritedSenderName={defaultTemplate?.senderName||'CardSchool'} onChange={template=>patch(override?{emailSubject:template.subject,emailHtml:template.html,emailSenderName:template.senderName||''}:{emailSenderName:template.senderName||''})} onBusyChange={setEmailBusy}/>}
  </Card>
- <Card className="p-4 space-y-3">
+ {smsAvailable&&<Card className="p-4 space-y-3">
  <h3 className="font-bold">שליחת כרטיס ב-SMS</h3>
  <label className="flex gap-2"><input type="checkbox" checked={!!form.smsEnabled} disabled={!form.fields.phone} onChange={e=>patch({smsEnabled:e.target.checked})}/>הפעל SMS</label>
  {form.smsEnabled&&<>
@@ -228,10 +231,10 @@ function IntegrationEditor({id}:{id:string}){
   <p className="text-xs text-muted-foreground">משתנים: {'{{playerName}}, {{tournamentName}}, {{tournamentDate}}, {{tournamentLocation}}, {{ticketUrl}}'}. חובה לכלול קישור לכרטיס. מספרי הטלפון אינם נשמרים בשרת.</p>
   <label className="block">טלפון לבדיקה<input className={inputClass} dir="ltr" type="tel" value={testPhone} onChange={e=>setTestPhone(e.target.value)}/></label><Button variant="outline" disabled={busy||!testPhone.trim()} onClick={()=>void testSms()}>שלח SMS לבדיקה</Button>
  </>}
- </Card>
+ </Card>}
  {form._id&&<Card className="p-4 space-y-3"><h3 className="font-bold">סנכרון וסטטוס</h3>
- <div className="flex flex-wrap gap-2"><Button disabled={!!form.draft||dirty} variant="outline" onClick={()=>void run(()=>sync(true))}>בדיקה ללא שמירה</Button><Button disabled={!!form.draft||dirty||inspection.canEdit!==true} onClick={()=>void run(()=>sync(false))}>סנכרן ללא מיילים</Button><Button disabled={!!form.draft||dirty||emailBusy||busy||(!form.fields.email&&!form.smsEnabled)||inspection.canEdit!==true} onClick={()=>void run(()=>sync(false,true))}>סנכרן ושלח לחדשים</Button></div>
- {summary&&<div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{Object.entries(summary).map(([k,v])=><div key={k} className="border rounded p-2">{labels[k]||k}<p className="text-xl font-bold">{v}</p></div>)}</div>}
+ <div className="flex flex-wrap gap-2"><Button disabled={!!form.draft||dirty} variant="outline" onClick={()=>void run(()=>sync(true))}>בדיקה ללא שמירה</Button><Button disabled={!!form.draft||dirty||inspection.canEdit!==true} onClick={()=>void run(()=>sync(false))}>סנכרן ללא מיילים</Button><Button disabled={!!form.draft||dirty||emailBusy||busy||(!form.fields.email&&!(smsAvailable&&form.smsEnabled))||inspection.canEdit!==true} onClick={()=>void run(()=>sync(false,true))}>סנכרן ושלח לחדשים</Button></div>
+ {summary&&<div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{Object.entries(summary).filter(([k])=>smsAvailable||!k.startsWith('sms')).map(([k,v])=><div key={k} className="border rounded p-2">{labels[k]||k}<p className="text-xl font-bold">{v}</p></div>)}</div>}
  {(form.draft||dirty)&&<p className="text-sm text-muted-foreground">יש להשלים ולשמור את ההגדרות לפני סנכרון.</p>}
  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
  {([['pending','ממתינים'],['sent','התקבלו ב-SES'],['failed','נכשלו'],['uncertain','לא ודאי']] as const).map(([key,label])=><div key={key} className="border rounded-md p-3"><p className="text-sm text-muted-foreground">{label}</p><p className="font-bold text-xl">{ticketCounts?.[key]??'—'}</p></div>)}
@@ -242,7 +245,7 @@ function IntegrationEditor({id}:{id:string}){
  </div>
  <p className="text-xs text-muted-foreground">שליחה חוזרת מרוכזת אינה כוללת מיילים שכבר התקבלו ב-SES או שתוצאתם אינה ודאית. השליחה מתבצעת בקבוצות של עד 50, ברצף, ללא לחיצה נוספת.</p>
  {ticketProgress&&<div role="status" className="space-y-1"><p>כרטיסים שטופלו: {ticketProgress.processed} מתוך {ticketProgress.total}</p><progress className="w-full" value={ticketProgress.processed} max={Math.max(1,ticketProgress.total)}/></div>}
- {form.smsEnabled&&<div className="space-y-2"><h4 className="font-bold">סטטוס SMS</h4><p>ממתינים: {ticketCounts?.smsPending??'—'} · התקבלו בשירות: {ticketCounts?.smsSent??'—'} · נכשלו: {ticketCounts?.smsFailed??'—'} · לא ודאי: {ticketCounts?.smsUncertain??'—'}</p><div className="flex flex-wrap gap-2"><Button disabled={smsActionsDisabled||!ticketCounts?.smsPending} onClick={()=>void sendSms()}>שלח SMS לממתינים</Button><Button variant="outline" disabled={smsActionsDisabled||!ticketCounts?.smsFallbackPending} onClick={()=>void sendSms(undefined,'fallback')}>שלח SMS לממתינים ללא מייל ({ticketCounts?.smsFallbackPending??0})</Button><Button variant="outline" disabled={smsActionsDisabled||!ticketCounts?.smsFailed} onClick={()=>void sendSms(undefined,'failed')}>שלח SMS חוזר לנכשלים</Button></div></div>}
+ {smsAvailable&&form.smsEnabled&&<div className="space-y-2"><h4 className="font-bold">סטטוס SMS</h4><p>ממתינים: {ticketCounts?.smsPending??'—'} · התקבלו בשירות: {ticketCounts?.smsSent??'—'} · נכשלו: {ticketCounts?.smsFailed??'—'} · לא ודאי: {ticketCounts?.smsUncertain??'—'}</p><div className="flex flex-wrap gap-2"><Button disabled={smsActionsDisabled||!ticketCounts?.smsPending} onClick={()=>void sendSms()}>שלח SMS לממתינים</Button><Button variant="outline" disabled={smsActionsDisabled||!ticketCounts?.smsFallbackPending} onClick={()=>void sendSms(undefined,'fallback')}>שלח SMS לממתינים ללא מייל ({ticketCounts?.smsFallbackPending??0})</Button><Button variant="outline" disabled={smsActionsDisabled||!ticketCounts?.smsFailed} onClick={()=>void sendSms(undefined,'failed')}>שלח SMS חוזר לנכשלים</Button></div></div>}
  <h4 className="font-bold">סטטוס כרטיסים – הרשמות פעילות</h4>
  <div className="grid sm:grid-cols-3 gap-2">
  <input className={inputClass} placeholder="חפש שם או עיר" value={search} onChange={e=>setSearch(e.target.value)}/>
@@ -256,12 +259,12 @@ function IntegrationEditor({id}:{id:string}){
  {shownRecords.map(r=><tr key={r._id} className="block border rounded-lg p-3 space-y-3 md:table-row md:rounded-none md:border-0 md:border-b md:p-0 md:space-y-0">
   <td className="block md:table-cell md:p-2 align-top min-w-0 break-words"><p className="font-bold md:font-medium">{r.fullName}</p><p className="text-xs text-muted-foreground">{r.city}{r.city&&r.tournamentId?' · ':''}{r.tournamentId?.title}</p>{assigned(r)!==r.fullName&&<p className="text-amber-700 text-xs mt-1">משויך ל: {assigned(r)}</p>}</td>
   <td className="block md:table-cell md:p-2 align-top min-w-0 break-words"><div><span className="text-xs text-muted-foreground">מייל: </span>{r.emailStatus==='sent'?'התקבל ב-SES':statusText(r.emailStatus)}{r.emailSentAt&&<div className="text-xs">{new Date(r.emailSentAt).toLocaleString('he-IL')}</div>}{r.emailError&&<div className="text-xs text-destructive break-words">{r.emailError}</div>}</div>
-  {form.smsEnabled&&<div className="mt-2"><span className="text-xs text-muted-foreground">SMS: </span>{statusText(r.smsStatus)}{r.smsSentAt&&<div className="text-xs">{new Date(r.smsSentAt).toLocaleString('he-IL')}</div>}{r.smsError&&<div className="text-xs text-destructive break-words">{r.smsError}</div>}</div>}</td>
+  {smsAvailable&&form.smsEnabled&&<div className="mt-2"><span className="text-xs text-muted-foreground">SMS: </span>{statusText(r.smsStatus)}{r.smsSentAt&&<div className="text-xs">{new Date(r.smsSentAt).toLocaleString('he-IL')}</div>}{r.smsError&&<div className="text-xs text-destructive break-words">{r.smsError}</div>}</div>}</td>
   <td className="block md:table-cell md:p-2 align-top"><div className="flex flex-wrap gap-2 md:gap-1">
    {missingEmail(r)?<Button size="sm" variant="outline" disabled={!!form.draft||dirty||busy||emailBusy||!form.fields.phone||r.whatsappAvailable===false} onClick={()=>void openWhatsApp(r)}>שלח בווצאפ</Button>:<Button size="sm" variant="outline" disabled={mailActionsDisabled} onClick={()=>void sendTickets(r)}>{r.emailStatus==='pending'?'שלח מייל':'שלח מייל שוב'}</Button>}
    {missingEmail(r)&&(!form.fields.phone||r.whatsappAvailable===false)&&<p className="w-full text-xs text-muted-foreground">{!form.fields.phone?'יש להגדיר עמודת טלפון':'מספר טלפון חסר או אינו תקין'}</p>}
    {whatsappLink?.registrationId===r._id&&<a className="w-full text-sm underline" href={whatsappLink.url} target="_blank" rel="noopener noreferrer" onClick={()=>setWhatsAppLink(null)}>פתיחת WhatsApp</a>}
-   {form.smsEnabled&&<Button size="sm" variant="outline" disabled={smsActionsDisabled} onClick={()=>void sendSms(r)}>שלח SMS</Button>}
+   {smsAvailable&&form.smsEnabled&&<Button size="sm" variant="outline" disabled={smsActionsDisabled} onClick={()=>void sendSms(r)}>שלח SMS</Button>}
    <Button size="sm" variant="outline" disabled={dirty||!!form.draft||busy||emailBusy||inspection.canEdit!==true} onClick={()=>void applyChoice(r,'review')}>בטל שיוך</Button>
   </div></td>
  </tr>)}
