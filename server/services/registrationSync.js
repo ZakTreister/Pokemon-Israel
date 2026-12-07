@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import {israelScheduleClock,scheduledSyncDue} from './registrationSchedule.js';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import Player from '../models/playerModel.js';
 import User from '../models/userModel.js';
 import ClubParticipantRemoval from '../models/clubParticipantRemovalModel.js';
@@ -10,16 +10,10 @@ import { clubRegistrationOpen } from '../../shared/tournamentDomain.js';
 import { readSheet,ensureOwnedColumn,writeOwnedIds,OWNED_ID,validateOwnedIds,validRegistrationId } from './googleRegistrationSheets.js';
 import { matchRegistration,normalizeName } from './registrationMatching.js';
 
-export function registrationKey(row, fields, tournamentId='') {
-  const name=normalizeName(row[fields.fullName]);
-  const city=normalizeName(row[fields.city]);
-  const external=fields.externalId?String(row[fields.externalId]||'').trim():'';
-  return createHash('sha256').update(JSON.stringify(external?['external',external]:['identity',name,city,String(tournamentId)])).digest('hex');
-}
 // Permanent fail-closed invariant: active registrations must use the owned UUID.
 export async function assertStableRegistrationIdentity(integrationId){
- const legacy=await ExternalRegistration.exists({integrationId,state:{$in:['registered','review','pending']},sourceKey:{$not:/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/}});
- if(legacy){const error=new Error('רשומות פעילות ללא מזהה CardSchool תקין');error.code='MIGRATION_REQUIRED';throw error;}
+ const invalid=await ExternalRegistration.exists({integrationId,state:{$in:['registered','review','pending']},sourceKey:{$not:/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/}});
+ if(invalid){const error=new Error('רשומות פעילות ללא מזהה CardSchool תקין');error.code='INVALID_ACTIVE_REGISTRATION_ID';throw error;}
 }
 export function matchingMappings(row,mappings){
   return mappings.filter(m=>m.rules.length&&m.rules.every(r=>r.values.includes(row[r.column])));
@@ -128,7 +122,6 @@ export async function syncRegistrationIntegration(integration, dryRun=false, aut
       autoEmail=integration.emailEnabled===true;
       await RegistrationIntegration.updateOne({_id:integration._id},{$set:{lastScheduledAttemptAt:now}});
     }
-    if(!integration.identityMigrated){const error=new Error('יש להשלים את מעבר מזהי ההרשמה לפני סנכרון');error.code='MIGRATION_REQUIRED';throw error;}
     await assertStableRegistrationIdentity(integration._id);
     let sheet=dryRun?await readSheet(integration.spreadsheetId,integration.tab):await ensureOwnedColumn(integration.spreadsheetId,integration.tab);
     validateOwnedIds(sheet.rows);
@@ -257,7 +250,6 @@ export async function resolveRegistration(id,choice,remember=false){
     const integration=await RegistrationIntegration.findOne({_id:record.integrationId,deletedAt:null,draft:{$ne:true}});
     if(!integration)throw new Error('האינטגרציה אינה פעילה');
     if(choice!=='new'&&!record.candidates.some(c=>c.id===choice)) throw new Error('יש לבחור מועמד מוצג');
-    if(!integration.identityMigrated)throw new Error('יש להשלים מעבר מזהי הרשמה');
     await assertStableRegistrationIdentity(integration._id);
     const sheet=await ensureOwnedColumn(integration.spreadsheetId,integration.tab);validateOwnedIds(sheet.rows);
     const source=sheet.rows.find(row=>row[OWNED_ID]===record.sourceKey);
@@ -287,7 +279,7 @@ export function startRegistrationScheduler(){
 export async function correctRegistration(integrationId,id,{choice,remember=false,rotateTicket=false,resetArrival=false,approveMapping=false,keepPreviousPlayer=false,expectedName,expectedCity,actor}){
  return withRegistrationLock(async()=>{
   const integration=await RegistrationIntegration.findOne({_id:integrationId,deletedAt:null,draft:{$ne:true}});
-  if(!integration?.identityMigrated)throw registrationError('יש להשלים מעבר מזהי הרשמה');
+  if(!integration)throw registrationError('האינטגרציה אינה פעילה');
   const current=await ExternalRegistration.findOne({_id:id,integrationId,state:{$in:['registered','review']}}).select('+ticketToken +ticketHash +ticketViewToken +ticketViewHash');
   if(!current)throw registrationError('הרישום אינו פעיל');
   const sheet=await readSheet(integration.spreadsheetId,integration.tab);validateOwnedIds(sheet.rows);
