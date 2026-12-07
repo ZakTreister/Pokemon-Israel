@@ -133,7 +133,7 @@ export function ticketNextCursor(through,records,remaining){
 }
 // Caller holds global registration lock. No parent addresses are persisted.
 export async function sendTicketsLocked(integration,{ids=null,mode='pending',rows=null,bulk=false,cursor=null}={}){
- if(integration.draft||integration.deletedAt||!integration.identityMigrated||!integration.fields.email)throw new Error('יש להגדיר עמודת מייל ולשמור את האינטגרציה');
+ if(integration.draft||integration.deletedAt||!integration.fields.email)throw new Error('יש להגדיר עמודת מייל ולשמור את האינטגרציה');
  await assertStableRegistrationIdentity(integration._id);
  const template=await effectiveTemplate(integration);
  validateTemplate(template.subject,template.html,template.senderName);
