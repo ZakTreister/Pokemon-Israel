@@ -49,10 +49,11 @@ async function enroll(record, player, session){
   // A new source row must not undo a staff transfer of this identity.
   if(await ExternalRegistration.exists({tournamentId:{$ne:tournament._id},$or:[{sourceTournamentId:tournament._id},{'transfers.from':tournament._id}],playerId:player._id,state:{$in:['registered','removed']}}).session(session))
     throw registrationError('השחקן הועבר ידנית לטורניר אחר; אין לרשום מחדש [PLAYER_TRANSFERRED]');
-  if(await ExternalRegistration.exists({_id:{$ne:record._id},integrationId:record.integrationId,tournamentId:tournament._id,playerId:player._id,state:'registered'}).session(session))
+  if(await ExternalRegistration.exists({_id:{$ne:record._id},tournamentId:tournament._id,playerId:player._id,state:'registered'}).session(session))
     throw registrationError('קיימת הרשמה פעילה נוספת לשחקן בטורניר [DUPLICATE_PLAYER_TICKET]');
   const existing=tournament.clubRegistrations.some(r=>String(r.player)===String(player._id))||
     tournament.participants.some(r=>users.some(u=>String(u._id)===String(r.user)));
+  record.rosterOwned=!existing;
   if(!existing){
     const update=await Tournament.updateOne({_id:tournament._id,revision:tournament.revision,status:'upcoming',engineVersion:{$ne:'swiss-v1'},'clubRegistrations.player':{$ne:player._id}},{
       $set:{requireCheckIn:true},
@@ -64,7 +65,7 @@ async function enroll(record, player, session){
     const result=await Tournament.updateOne({_id:tournament._id,revision:tournament.revision,status:'upcoming',engineVersion:{$ne:'swiss-v1'}},{$set:{requireCheckIn:true},$inc:{revision:1,__v:1}},{session});
     if(!result.modifiedCount) throw registrationError('הטורניר השתנה במקביל [TOURNAMENT_CHANGED]');
   }
-  record.playerId=player._id;record.state='registered';record.manualReview=false;record.sourceNeedsReview=false;record.sourceMissing=false;record.reason='';record.candidates=[];
+  record.playerId=player._id;record.state='registered';record.manualReview=false;record.sourceNeedsReview=false;record.sourceMissing=false;record.proposedName=undefined;record.proposedCity=undefined;record.proposedTournamentId=undefined;record.reason='';record.candidates=[];
   await record.save({session});
 }
 async function processRecord(record, choice, approved=false, fillCity=false){
@@ -126,26 +127,29 @@ export async function syncRegistrationIntegration(integration, dryRun=false, aut
     let sheet=dryRun?await readSheet(integration.spreadsheetId,integration.tab):await ensureOwnedColumn(integration.spreadsheetId,integration.tab);
     validateOwnedIds(sheet.rows);
     const fields=integration.fields;
+    for(const col of [fields.fullName,fields.city,fields.email,fields.phone,...integration.filterColumns].filter(Boolean))
+      if(!sheet.columns.includes(col))throw new Error('עמודה שהוגדרה אינה קיימת בגיליון');
     const assignments=sheet.rows.flatMap((row,index)=>row[fields.fullName]&&!row[OWNED_ID]?[{index,value:randomUUID()}]:[]);
     if(!dryRun)sheet=await writeOwnedIds(integration.spreadsheetId,integration.tab,sheet,assignments);
     else for(const {index,value} of assignments)sheet.rows[index][OWNED_ID]=value;
-    const {columns,rows}=sheet;
-    for(const col of [fields.fullName,fields.city,fields.email,fields.phone,...integration.filterColumns].filter(Boolean))
-      if(!columns.includes(col)) throw new Error('עמודה שהוגדרה אינה קיימת בגיליון');
+    const {rows}=sheet;
     let players=await Player.find({}).select('firstName lastName city isActive').lean();
     const approved=await ExternalRegistration.find({state:{$in:['registered','removed']},rememberAlias:true,playerId:{$ne:null}}).select('fullName city playerId').lean();
     const stats={read:rows.length,registered:0,existing:0,review:0,unmapped:0,failed:0,removed:0,citiesFilled:0};
     const removedRows=await ClubParticipantRemoval.find({tournamentId:{$in:integration.mappings.map(m=>m.tournamentId)},restoredAt:null}).select('tournamentId playerId name city').lean();
     const newlyRegistered=[];
     const seenIds=rows.map(row=>row[OWNED_ID]).filter(validRegistrationId);
+    if(await ExternalRegistration.exists({integrationId:{$ne:integration._id},sourceKey:{$in:seenIds}}))throw registrationError('מזהה CardSchool משויך לאינטגרציה אחרת');
     if(!dryRun){await ExternalRegistration.updateMany({integrationId:integration._id,state:{$in:['registered','review','pending']},sourceKey:{$nin:seenIds}},{$set:{sourceMissing:true}});await ExternalRegistration.updateMany({integrationId:integration._id,sourceKey:{$in:seenIds}},{$set:{sourceMissing:false}});}
     const keys=new Map();
     for(const row of rows){if(!row[fields.fullName]) continue;const maps=matchingMappings(row,integration.mappings);if(maps.length!==1)continue;const key=row[OWNED_ID];keys.set(key,(keys.get(key)||0)+1);}
     for(const row of rows){
-      if(!row[fields.fullName]){stats.unmapped++;continue;}
       const mappings=matchingMappings(row,integration.mappings);
-      if(!mappings.length){stats.unmapped++;continue;}
-      if(mappings.length!==1){stats.review++;continue;}
+      if(!row[fields.fullName]||mappings.length!==1){
+        const reason=!row[fields.fullName]?'שם חסר בגיליון':!mappings.length?'שורת המקור אינה ממופה עוד לטורניר':'שורת המקור ממופה למספר טורנירים';
+        if(!dryRun&&row[OWNED_ID])await ExternalRegistration.updateOne({integrationId:integration._id,sourceKey:row[OWNED_ID],state:{$in:['registered','review']}},{$set:{sourceNeedsReview:true,reason}});
+        stats[mappings.length>1?'review':'unmapped']++;continue;
+      }
       const key=row[OWNED_ID];
       let record=await ExternalRegistration.findOne({integrationId:integration._id,sourceKey:key});
       if(record?.state==='removed'){stats[String(record.sourceTournamentId||record.tournamentId)===String(mappings[0].tournamentId)?'removed':'review']++;continue;}
@@ -160,7 +164,8 @@ export async function syncRegistrationIntegration(integration, dryRun=false, aut
         if(!dryRun){
           record.sourceNeedsReview=!safeUpdate;
           record.reason=safeUpdate?'':!sameMapping?'מיפוי הטורניר השתנה; נדרש אישור':'פרטי המקור השתנו; נדרש תיקון שיוך';
-          if(safeUpdate){record.fullName=name;record.city=city;}
+          if(safeUpdate){record.fullName=name;record.city=city;record.proposedName=undefined;record.proposedCity=undefined;record.proposedTournamentId=undefined;}
+          else{record.proposedName=name;record.proposedCity=city;record.proposedTournamentId=mappings[0].tournamentId;}
           await record.save();
         }
         stats[safeUpdate?'existing':'review']++;continue;
@@ -258,7 +263,7 @@ export function startRegistrationScheduler(){
   setInterval(()=>void tick(),60000).unref();
 }
 
-export async function correctRegistration(integrationId,id,{choice,remember=false,rotateTicket=false,resetArrival=false,approveMapping=false,actor}){
+export async function correctRegistration(integrationId,id,{choice,remember=false,rotateTicket=false,resetArrival=false,approveMapping=false,keepPreviousPlayer=false,actor}){
  return withRegistrationLock(async()=>{
   const integration=await RegistrationIntegration.findOne({_id:integrationId,deletedAt:null,draft:{$ne:true}});
   if(!integration?.identityMigrated)throw registrationError('יש להשלים מעבר מזהי הרשמה');
@@ -298,7 +303,7 @@ export async function correctRegistration(integrationId,id,{choice,remember=fals
    if(oldPlayer&&record.state==='registered'&&changing){
     const oldEntry=oldTournament.clubRegistrations.find(r=>String(r.player)===String(oldPlayer));
     const others=await ExternalRegistration.exists({_id:{$ne:record._id},playerId:oldPlayer,tournamentId:oldTournament._id,state:'registered'}).session(session);
-    if(!others){
+    if(!others&&!keepPreviousPlayer&&record.rosterOwned!==false){
      if(!oldEntry)throw registrationError('לשחקן רישום מסוג אחר; נדרש תיקון ידני בניהול הטורניר');
      if(oldEntry.checkedInAt&&!resetArrival)throw registrationError('כבר סומנה הגעה; נדרש אישור איפוס');
      const result=await Tournament.updateOne({_id:oldTournament._id,revision:oldTournament.revision,status:'upcoming',engineVersion:{$ne:'swiss-v1'},phase:{$nin:['running','completed']},'clubRegistrations.player':oldPlayer},{$pull:{clubRegistrations:{player:oldPlayer}},$inc:{currentParticipants:-1,revision:1,__v:1}},{session,runValidators:true});
@@ -312,7 +317,7 @@ export async function correctRegistration(integrationId,id,{choice,remember=fals
    }
    record.assignmentHistory.push({from:oldPlayer,to:next?._id,at:new Date(),by:actor,reason:mappingChanged?'mapping correction':'identity correction'});
    record.fullName=fullName;record.city=city;record.approvedAlias=false;record.rememberAlias=!!(remember&&next);
-   record.sourceNeedsReview=false;record.sourceMissing=false;
+   record.sourceNeedsReview=false;record.sourceMissing=false;record.proposedName=undefined;record.proposedCity=undefined;record.proposedTournamentId=undefined;
    if(rotateTicket){
     record.ticketToken=undefined;record.ticketHash=undefined;record.ticketViewToken=undefined;record.ticketViewHash=undefined;
     record.emailStatus='pending';record.emailSentAt=undefined;record.emailMessageId=undefined;record.emailError='';
