@@ -8,7 +8,7 @@ import Tournament from '../models/tournamentModel.js';
 import { RegistrationIntegration,ExternalRegistration } from '../models/registrationIntegrationModel.js';
 import { clubRegistrationOpen } from '../../shared/tournamentDomain.js';
 import { readSheet,ensureOwnedColumn,writeOwnedIds,OWNED_ID,validateOwnedIds,validRegistrationId } from './googleRegistrationSheets.js';
-import { matchRegistration,normalizeName } from './registrationMatching.js';
+import { matchRegistration,normalizeName,registrationDecision } from './registrationMatching.js';
 
 // Permanent fail-closed invariant: active registrations must use the owned UUID.
 export async function assertStableRegistrationIdentity(integrationId){
@@ -73,7 +73,7 @@ async function processRecord(record, choice, fillCity=false){
     if(!current||!['pending','review'].includes(current.state)||current.manualReview)throw registrationError('הרישום דורש החלטה ידנית');
     const latestPlayers=await Player.find({}).select('firstName lastName city isActive').session(session).lean();
     const latestMatch=matchRegistration({fullName:current.fullName,city:current.city},latestPlayers);
-    if(choice==='new'?latestMatch.candidates.length>0:latestMatch.playerId!==String(choice))throw registrationError('נמצאה התאמה שדורשת בדיקה; יש לסנכרן מחדש');
+    if(registrationDecision(latestMatch,{fullName:current.fullName,city:current.city}).choice!==String(choice))throw registrationError('נמצאה התאמה שדורשת בדיקה; יש לסנכרן מחדש');
     let player=choice==='new'?null:await Player.findById(choice).session(session);
     if(choice!=='new'&&!player) throw registrationError('שחקן לא נמצא [PLAYER_NOT_FOUND]');
     if(!player){
@@ -179,7 +179,7 @@ export async function syncRegistrationIntegration(integration, dryRun=false, aut
           record.sourceNeedsReview=!safeUpdate;
           record.reason=safeUpdate?'':!sameMapping?'מיפוי הטורניר השתנה; נדרש אישור':'פרטי המקור השתנו; נדרש תיקון שיוך';
           if(safeUpdate){record.candidates=[];record.fullName=name;record.city=city;record.proposedName=undefined;record.proposedCity=undefined;record.proposedTournamentId=undefined;}
-          else{record.candidates=match.candidates;record.proposedName=name;record.proposedCity=city;record.proposedTournamentId=mappings[0].tournamentId;}
+          else{record.candidates=match.candidates;record.proposedName=name;record.proposedCity=city;record.proposedTournamentId=sameMapping?undefined:mappings[0].tournamentId;}
           await record.save();
         }
         stats[safeUpdate?'existing':'review']++;continue;
@@ -199,10 +199,16 @@ export async function syncRegistrationIntegration(integration, dryRun=false, aut
         }catch{stats.failed++;}
         continue;
       }
-      const exact=result.candidates.find(c=>c.exact);
-      const reason=result.exactCount>1?'נמצאו מספר שחקנים עם אותו שם; נדרש אישור':exact&&!exact.active?'השחקן אינו פעיל':exact&&city&&normalizeName(exact.city)&&!exact.sameCity?'העיר בגיליון שונה מהעיר באתר; נדרש אישור':result.candidates.length?'התאמת שם דורשת בדיקה':(!city||fullName.split(/\s+/).length<2?'חסרים פרטי זיהוי':'');
-      const auto=record?.manualReview?null:(result.playerId||(!reason?'new':null));
-      if(dryRun){stats[auto?'registered':'review']++;if(result.fillCity)stats.citiesFilled++;continue;}
+      const {choice:auto,reason}=registrationDecision(result,{fullName,city,manualReview:record?.manualReview});
+      if(record&&String(record.sourceTournamentId||record.tournamentId)!==String(mappings[0].tournamentId)){
+        if(!dryRun){
+          record.state='review';record.sourceNeedsReview=true;record.reason='מיפוי הטורניר השתנה; נדרש אישור';
+          record.proposedName=fullName;record.proposedCity=city;record.proposedTournamentId=mappings[0].tournamentId;record.candidates=result.candidates;
+          await record.save();
+        }
+        stats.review++;continue;
+      }
+      if(dryRun){stats[auto?'registered':'review']++;if(auto&&result.fillCity)stats.citiesFilled++;continue;}
       try{
         if(!record) record=await ExternalRegistration.create({integrationId:integration._id,sourceKey:key,tournamentId:mappings[0].tournamentId,fullName,city});
         if(String(record.tournamentId)!==String(mappings[0].tournamentId)) {stats.review++;continue;}
@@ -260,6 +266,11 @@ export function startRegistrationScheduler(){
   setInterval(()=>void tick(),60000).unref();
 }
 
+// Release only the registration link. The Player, source UUID and ticket delivery state remain intact.
+export function releaseRegistrationAssignment(record,candidates){
+ record.playerId=undefined;record.state='review';record.manualReview=true;
+ record.reason='השיוך בוטל; יש לבחור שחקן או ליצור שחקן חדש';record.candidates=candidates;
+}
 export async function correctRegistration(integrationId,id,{choice,rotateTicket=false,resetArrival=false,approveMapping=false,keepPreviousPlayer=false,expectedName,expectedCity,actor}){
  return withRegistrationLock(async()=>{
   const integration=await RegistrationIntegration.findOne({_id:integrationId,deletedAt:null,draft:{$ne:true}});
@@ -289,6 +300,8 @@ export async function correctRegistration(integrationId,id,{choice,rotateTicket=
    if(choice==='new'){
     const parts=fullName.trim().split(/\s+/);
     if(parts.length<2||!city)throw registrationError('שם מלא ועיר נדרשים ליצירת שחקן');
+    const removals=await ClubParticipantRemoval.find({tournamentId:targetTournament._id,restoredAt:null}).select('name city').session(session);
+    if(removals.some(r=>normalizeName(r.name)===normalizeName(fullName)&&normalizeName(r.city)===normalizeName(city)))throw registrationError('קיים רישום שהוסר ידנית; יש לשחזר אותו בניהול הטורניר [PLAYER_REMOVED]');
     // Explicit creation is allowed even for an identical name: distinct children can share a name.
     // Staff confirmation is required by the route; never do this in automatic matching.
     next=new Player({firstName:parts.shift(),lastName:parts.join(' '),city,playerType:'quarterly',isActive:true});
@@ -324,9 +337,8 @@ export async function correctRegistration(integrationId,id,{choice,rotateTicket=
     record.smsStatus='pending';record.smsSentAt=undefined;record.smsMessageId=undefined;record.smsError='';
    }
    if(!next){
-    record.playerId=undefined;record.state='review';record.manualReview=true;record.reason='השיוך בוטל; יש לבחור שחקן או ליצור שחקן חדש';
     const candidates=await Player.find({}).select('firstName lastName city isActive').session(session).lean();
-    record.candidates=matchRegistration({fullName,city},candidates).candidates;
+    releaseRegistrationAssignment(record,matchRegistration({fullName,city},candidates).candidates);
     await record.save({session});
    }else if(changing||record.state==='review'){
     await enroll(record,next,session);
