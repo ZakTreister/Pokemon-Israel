@@ -14,26 +14,30 @@ function distance(a,b) {
   return row[b.length];
 }
 // A heuristic for surfacing candidates, not a calibrated probability of identity.
+const similarityScore=(a,b,edits)=>a&&b?Math.round(100*(1-edits/Math.max(a.length,b.length))):0;
 export function nameSimilarity(left,right){
   const a=compact(left),b=compact(right);
-  return a&&b?Math.round(100*(1-distance(a,b)/Math.max(a.length,b.length))):0;
+  return similarityScore(a,b,distance(a,b));
 }
 export function matchRegistration(fields, players) {
   const full=normalizeName(fields.fullName);
   const city=normalizeName(fields.city);
   const words=full.split(' ');
+  const compactFull=compact(full),skeletonFull=consonants(full),sortedWords=words.slice().sort().join(' ');
   const candidates=[];
   for(const p of players) {
     const name=normalizeName(p.firstName+' '+p.lastName);
     const parts=name.split(' ');
-    const exact=compact(name)===compact(full);
+    const compactName=compact(name);
+    const exact=compactName===compactFull;
     const sameCity=!!city&&city===normalizeName(p.city);
     const sameEdges=words.length>1&&parts.length>1&&words[0]===parts[0]&&words.at(-1)===parts.at(-1);
     const skeleton=consonants(name);
-    const similarity=nameSimilarity(name,full);
-    const similar=exact||similarity>=NAME_REVIEW_THRESHOLD||(skeleton.length>=4&&skeleton===consonants(full))||
-      words.slice().sort().join(' ')===parts.slice().sort().join(' ')||sameEdges||
-      (compact(full).length>=6&&distance(compact(name),compact(full))<=1);
+    const edits=distance(compactName,compactFull);
+    const similarity=similarityScore(compactName,compactFull,edits);
+    const similar=exact||similarity>=NAME_REVIEW_THRESHOLD||(skeleton.length>=4&&skeleton===skeletonFull)||
+      sortedWords===parts.slice().sort().join(' ')||sameEdges||
+      (compactFull.length>=6&&edits<=1);
     if(similar) candidates.push({id:String(p._id),name:p.firstName+' '+p.lastName,city:p.city||'',active:p.isActive,exact,sameCity,similarity,score:(exact?80:45)+(sameCity?20:0)});
   }
   candidates.sort((a,b)=>b.score-a.score);
