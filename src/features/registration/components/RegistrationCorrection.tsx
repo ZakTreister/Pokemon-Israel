@@ -3,13 +3,13 @@ import api from '../../../services/api';
 import {requestError} from '../../../utils/requestError';
 import Button from '../../../components/ui/Button';
 type Player={id:string;name:string;city:string};
-export type CorrectionRequest={choice:string;remember:boolean;rotateTicket:boolean;resetArrival:boolean;approveMapping:boolean;keepPreviousPlayer:boolean};
+export type CorrectionRequest={choice:string;remember:boolean;rotateTicket:boolean;resetArrival:boolean;approveMapping:boolean;keepPreviousPlayer:boolean;expectedName:string;expectedCity:string};
 type Props={integrationId:string;sourceName:string;sourceCity:string;assignedName:string;assignedId?:string;onCancel:()=>void;onApply:(value:CorrectionRequest)=>Promise<void>};
 export default function RegistrationCorrection({integrationId,sourceName,sourceCity,assignedName,assignedId,onCancel,onApply}:Props){
  const [mode,setMode]=useState<'existing'|'new'|'review'>('existing'),[query,setQuery]=useState(sourceName),[players,setPlayers]=useState<Player[]>([]),[choice,setChoice]=useState(assignedId||'');
  const [remember,setRemember]=useState(false),[rotateTicket,setRotate]=useState(false),[resetArrival,setResetArrival]=useState(false),[approveMapping,setApproveMapping]=useState(false),[keepPreviousPlayer,setKeepPreviousPlayer]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const search=async()=>{setBusy(true);setError('');try{const {data}=await api.get<Player[]>('/api/registration-integrations/'+integrationId+'/player-search',{params:{q:query}});setPlayers(data);}catch(e){setError(requestError(e));}finally{setBusy(false);}};
- const submit=async()=>{setBusy(true);setError('');try{await onApply({choice:mode==='existing'?choice:mode,remember:mode==='existing'&&remember,rotateTicket,resetArrival,approveMapping,keepPreviousPlayer});}catch(e){setError(requestError(e));}finally{setBusy(false);}};
+ const submit=async()=>{setBusy(true);setError('');try{await onApply({choice:mode==='existing'?choice:mode,remember:mode==='existing'&&remember,rotateTicket,resetArrival,approveMapping,keepPreviousPlayer,expectedName:sourceName,expectedCity:sourceCity});}catch(e){setError(requestError(e));}finally{setBusy(false);}};
  return <div role="dialog" aria-label="תיקון שיוך" className="border rounded-lg p-4 space-y-3 bg-background">
   <h4 className="font-bold text-lg">תיקון שיוך הרשמה</h4><p>בגיליון: <strong>{sourceName} · {sourceCity}</strong></p><p>משויך כרגע: <strong>{assignedName||'ללא שחקן'}</strong></p>
   <label className="block">פעולה<select className="w-full border rounded p-2 bg-background" value={mode} onChange={e=>setMode(e.target.value as typeof mode)}><option value="existing">בחירת שחקן קיים</option><option value="new">יצירת שחקן חדש לפי הגיליון</option><option value="review">החזרה לבדיקה ידנית</option></select></label>
