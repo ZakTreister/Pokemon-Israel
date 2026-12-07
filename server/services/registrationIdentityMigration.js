@@ -41,7 +41,7 @@ export function planIdentityMigration(sheet,integration,records){
   if(selected.has(str(r._id))||['removed','superseded'].includes(r.state))continue;
   const candidates=[...selected.values()].filter(x=>x.record.state==='registered'&&target(r)===x.tid&&
     (r.playerId?str(r.playerId)===str(x.record.playerId)&&str(r.tournamentId)===str(x.record.tournamentId):
-     r.state==='review'&&!r.city&&normalizeName(r.fullName)===normalizeName(x.record.fullName)));
+     r.state==='review'&&!r.city&&normalizeName(r.fullName)===normalizeName(x.record.fullName)&&sheet.rows.filter(row=>normalizeName(row[fields.fullName])===normalizeName(r.fullName)&&matchingMappings(row,integration.mappings).some(m=>str(m.tournamentId)===target(r))).length===1));
   if(candidates.length===1&&canArchive(r))archives.push({id:str(r._id),replacement:str(candidates[0].record._id)});
   else blockers.push({name:r.fullName,reason:'רשומה היסטורית ללא התאמה בטוחה או עם כרטיס שהונפק'});
  }
