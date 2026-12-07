@@ -46,3 +46,15 @@ export function matchRegistration(fields, players) {
   const playerId=best?.active&&(best.sameCity||fillCity)?best.id:null;
   return {playerId,fillCity:!!playerId&&fillCity,exactCount:exactMatches.length,candidates:candidates.slice(0,15)};
 }
+
+/** Decisions apply to this source row only. A released row must wait for staff. */
+export function registrationDecision(match,{fullName,city,manualReview=false}){
+ const exact=match.candidates.find(c=>c.exact);
+ const reason=manualReview?'הוחזר לבדיקה ידנית':
+   match.exactCount>1?'נמצאו מספר שחקנים עם אותו שם; נדרש אישור':
+   exact&&!exact.active?'השחקן אינו פעיל':
+   exact&&city&&normalizeName(exact.city)&&!exact.sameCity?'העיר בגיליון שונה מהעיר באתר; נדרש אישור':
+   match.candidates.length?'התאמת שם דורשת בדיקה':
+   !city||normalizeName(fullName).split(/\s+/).length<2?'חסרים פרטי זיהוי':'';
+ return {choice:manualReview?null:match.playerId||(!reason?'new':null),reason};
+}
