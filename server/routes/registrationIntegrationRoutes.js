@@ -127,7 +127,7 @@ router.get('/:id/registrations',safe(async(req,res)=>{
  // Read once for the whole list, including pending rows that have never attempted email.
  // A sheet outage must not prevent the existing registration list from loading.
  if(!integration.draft&&records.some(r=>r.state==='registered')){
-  try{sheet=await readSheet(integration.spreadsheetId,integration.tab);index=indexTicketSource(sheet.rows,integration);}catch{sheet=null;index=null;}
+  try{sheet=await readSheet(integration.spreadsheetId,integration.tab,{cacheMetadata:true});index=indexTicketSource(sheet.rows,integration);}catch{sheet=null;index=null;}
  }
  res.json(records.map(record=>{
   const {sourceKey,sourceTournamentId,...visible}=record;

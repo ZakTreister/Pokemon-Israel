@@ -1,5 +1,5 @@
 import {RegistrationIntegration,ExternalRegistration} from '../models/registrationIntegrationModel.js';
-import {readSheet,validateOwnedIds} from './googleRegistrationSheets.js';
+import {readRegistrationSourceRow} from './googleRegistrationSheets.js';
 import {withRegistrationLock,assertStableRegistrationIdentity} from './registrationSync.js';
 import {indexTicketSource,ticketSource,eligibleTournament,tournamentValues} from './registrationEmail.js';
 import {ticketLinkCredentials,publicTicketUrl} from './registrationSms.js';
@@ -40,8 +40,7 @@ export async function prepareWhatsAppTicket(integrationId,registrationId){
   await assertStableRegistrationIdentity(integration._id);
   const record=await ExternalRegistration.findOne({_id:registrationId,integrationId:integration._id,state:'registered',sourceNeedsReview:{$ne:true},sourceMissing:{$ne:true}}).select('+ticketToken +ticketHash +ticketViewToken +ticketViewHash');
   if(!record)throw error('הרישום אינו פעיל או דורש טיפול');
-  const sheet=await readSheet(integration.spreadsheetId,integration.tab);
-  validateOwnedIds(sheet.rows);
+  const sheet=await readRegistrationSourceRow(integration.spreadsheetId,integration.tab,record.sourceKey);
   const index=indexTicketSource(sheet.rows,integration);
   const source=ticketSource(record,integration,index);
   if(source.error)throw error(source.error);
