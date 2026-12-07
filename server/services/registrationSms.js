@@ -22,7 +22,7 @@ export function smsQuery(integration,{mode='pending',ids=null,automatic=false,fa
 }
 const failure=(record,uncertain)=>uncertain||['sending','uncertain'].includes(record.smsStatus)?'uncertain':record.smsStatus==='sent'||record.smsSentAt||record.smsMessageId?'sent':'failed';
 export async function sendSmsTicketsLocked(integration,{mode='pending',ids=null,automatic=false,fallbackOnly=false,bulk=false,cursor=null}={}){
- if(!integration.identityMigrated||integration.draft||integration.deletedAt||!integration.smsEnabled||!integration.fields.phone)throw new Error('יש להפעיל SMS ולהגדיר עמודת טלפון');
+ if(integration.draft||integration.deletedAt||!integration.smsEnabled||!integration.fields.phone)throw new Error('יש להפעיל SMS ולהגדיר עמודת טלפון');
  await assertStableRegistrationIdentity(integration._id);
  const sheet=await ensureOwnedColumn(integration.spreadsheetId,integration.tab),index=indexTicketSource(sheet.rows,integration);
  const query=smsQuery(integration,{mode,ids,automatic,fallbackOnly});
