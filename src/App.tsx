@@ -1,3 +1,4 @@
+import PublicRegistrationTicket from './pages/PublicRegistrationTicket';
 import AllStarsPlayerPage from './pages/AllStarsPlayerPage';
 import NewsPage from './pages/NewsPage';
 import ConstructionPage from './pages/ConstructionPage';
@@ -56,6 +57,7 @@ function App() {
           <Route path="/store" element={<ConstructionPage title="חנות" />} />
           <Route path="/birthday" element={<ConstructionPage title="הזמנת יום הולדת" />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/ticket" element={<PublicRegistrationTicket />} />
           
           <Route element={<ProtectedRoute />}>
             <Route path="/dashboard" element={<PlayerDashboardPage />} />
