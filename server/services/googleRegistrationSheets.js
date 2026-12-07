@@ -96,7 +96,7 @@ export function validateOwnedIds(rows){
  }
 }
 // Sheets has no conditional cell-write API. Recheck before and after writing; operators
-// must not sort/edit rows during migration or sync. Never overwrite a nonblank ID.
+// must not sort/edit rows during ID assignment or sync. Never overwrite a nonblank ID.
 export async function writeOwnedIds(id,tab,snapshot,assignments){
  if(!assignments.length)return snapshot;
  const before=await readSheet(id,tab),col=before.columns.indexOf(OWNED_ID);
