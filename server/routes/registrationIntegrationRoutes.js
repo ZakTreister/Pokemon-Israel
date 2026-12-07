@@ -8,8 +8,9 @@ import Player from '../models/playerModel.js';
 import {RegistrationIntegration,ExternalRegistration,RegistrationEmailTemplate} from '../models/registrationIntegrationModel.js';
 import {readSheet,spreadsheetId,sharingAccountInfo,ensureOwnedColumn,OWNED_ID} from '../services/googleRegistrationSheets.js';
 import {syncRegistrationIntegration,withRegistrationLock,correctRegistration} from '../services/registrationSync.js';
-import {getDefaultTemplate,validateTemplate,renderTicket,testValues,newTicket,sendRegistrationTickets,ticketSendQuery} from '../services/registrationEmail.js';
+import {getDefaultTemplate,validateTemplate,renderTicket,testValues,newTicket,sendRegistrationTickets,ticketSendQuery,indexTicketSource} from '../services/registrationEmail.js';
 import {sendEmail,validAddress,emailErrorDescription,validateSenderName} from '../services/emailService.js';
+import {prepareWhatsAppTicket,whatsappAvailability} from '../services/registrationWhatsApp.js';
 import {sendRegistrationSms,sendTestSms,smsQuery} from '../services/registrationSms.js';
 import {validateSmsTemplate,validateSmsSender} from '../services/smsService.js';
 import {normalizeName} from '../services/registrationMatching.js';
@@ -118,7 +119,21 @@ router.delete('/:id',safe(async(req,res)=>{
  res.json({ok:true});
 }));
 router.get('/:id',safe(async(req,res)=>res.json(await get(req.params.id))));
-router.get('/:id/registrations',safe(async(req,res)=>{await get(req.params.id);res.json(await ExternalRegistration.find({integrationId:req.params.id}).select('fullName city tournamentId playerId state reason candidates emailStatus emailSentAt emailError smsStatus smsSentAt smsError sourceNeedsReview sourceMissing proposedName proposedCity proposedTournamentId supersededBy').populate('playerId','firstName lastName city').populate('tournamentId','title date').populate('proposedTournamentId','title date').sort({createdAt:-1}).limit(2000));}));
+router.get('/:id/registrations',safe(async(req,res)=>{
+ const integration=await get(req.params.id);
+ const records=await ExternalRegistration.find({integrationId:req.params.id}).select('sourceKey sourceTournamentId fullName city tournamentId playerId state reason candidates emailStatus emailSentAt emailError smsStatus smsSentAt smsError sourceNeedsReview sourceMissing proposedName proposedCity proposedTournamentId supersededBy').populate('playerId','firstName lastName city').populate('tournamentId','title date').populate('proposedTournamentId','title date').sort({createdAt:-1}).limit(2000).lean();
+ let sheet=null,index=null;
+ // Read once for the whole list, including pending rows that have never attempted email.
+ // A sheet outage must not prevent the existing registration list from loading.
+ if(!integration.draft&&records.some(r=>r.state==='registered')){
+  try{sheet=await readSheet(integration.spreadsheetId,integration.tab);index=indexTicketSource(sheet.rows,integration);}catch{sheet=null;index=null;}
+ }
+ res.json(records.map(record=>{
+  const {sourceKey,sourceTournamentId,...visible}=record;
+  const availability=sheet&&index?whatsappAvailability({...record,tournamentId:record.tournamentId?._id},integration,index,sheet.columns):{};
+  return {...visible,...availability};
+ }));
+}));
 router.get('/:id/ticket-counts',safe(async(req,res)=>{
  const integration=await get(req.params.id);
  const active={integrationId:integration._id,state:'registered',sourceNeedsReview:{$ne:true},sourceMissing:{$ne:true}};
@@ -155,6 +170,11 @@ router.post('/:id/send-tickets',safe(async(req,res)=>{
  const cursor=req.body.cursor??null;
  if(cursor&&(!bulk||!mongoose.isValidObjectId(cursor.after)||!mongoose.isValidObjectId(cursor.through)||String(cursor.after)>=String(cursor.through)))return res.status(400).json({message:'סמן המשך שליחה אינו תקין'});
  res.json(await sendRegistrationTickets(req.params.id,{mode,bulk,cursor}));
+}));
+router.post('/:id/whatsapp-ticket/:registrationId',safe(async(req,res)=>{
+ if(!mongoose.isValidObjectId(req.params.registrationId))return res.status(404).json({message:'רישום לא נמצא'});
+ try{res.json(await prepareWhatsAppTicket(req.params.id,req.params.registrationId));}
+ catch(e){if(e.code==='WHATSAPP_TICKET_ERROR')return res.status(409).json({message:e.message});throw e;}
 }));
 router.post('/:id/send-ticket/:registrationId',safe(async(req,res)=>{
  await get(req.params.id);
