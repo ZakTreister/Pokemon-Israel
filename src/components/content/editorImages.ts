@@ -67,3 +67,16 @@ export function moveImageAt(root:HTMLElement,image:HTMLImageElement,target:Eleme
  const rect=block.getBoundingClientRect();
  return moveImageTo(root,image,parent,clientY<rect.top+rect.height/2?block:block.nextSibling);
 }
+
+export function deleteEditorImage(root:HTMLElement,image:HTMLImageElement):boolean{
+ const block=imageBlock(root,image);
+ if(!block)return false;
+ // Remove an image-only paragraph or link rather than leave an empty CTA.
+ if(standalone(block,image)&&['P','A','IMG'].includes(block.tagName))block.remove();
+ else{
+  const anchor=image.closest('a');
+  if(anchor&&standalone(anchor,image))anchor.remove();
+  else image.remove();
+ }
+ return true;
+}
