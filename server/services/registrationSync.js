@@ -211,6 +211,16 @@ export async function syncRegistrationIntegration(integration, dryRun=false, aut
         }
       }catch{stats.emailsPending=await ExternalRegistration.countDocuments({_id:{$in:newlyRegistered},state:'registered',emailStatus:'pending'});}
     }
+    if(!dryRun&&(scheduled||autoEmail)&&integration.smsEnabled&&integration.smsMode!=='manual'&&newlyRegistered.length){
+      try{
+        const {sendSmsTicketsLocked}=await import('./registrationSms.js');
+        stats.smsSent=0;stats.smsFailed=0;
+        for(let offset=0;offset<newlyRegistered.length;offset+=50){
+          const result=await sendSmsTicketsLocked(integration,{ids:newlyRegistered.slice(offset,offset+50),mode:'auto',automatic:true});
+          stats.smsSent+=result.sent;stats.smsFailed+=result.failed+result.uncertain+result.skipped;
+        }
+      }catch{stats.smsFailed=(stats.smsFailed||0)+1;}
+    }
     if(!dryRun){const finished=new Date();await RegistrationIntegration.updateOne({_id:integration._id},{$set:{lastRunAt:finished,lastSummary:stats,...(scheduledDay?{lastScheduledDay:scheduledDay,lastScheduledRunAt:finished}:{})}});}
     return stats;
   });
