@@ -2,6 +2,8 @@
 Updated 2026-11-24. Source of truth for implementation, supersedes conflicting older Stage A documents.
 
 ## Identity and navigation
+The admin event list (`/manage/events`) links to a dedicated creation page (`/manage/events/new`), reusing the existing event editor. Do not mount the creation form above the list. Use the shared management back action to return to the list; on successful creation replace the creation URL with the new event management URL. Preserve the form and show a normalized error on a failed save.
+
 Event is a public narrative container, not a score source. Public `/tournaments` becomes an **Event directory** with All/Club/All-Stars filters; `/events` may alias it. No public raw-tournament list. `/tournaments/:id` result/detail deep links must remain accessible. Public All-Stars has teams, official meetings, team standings, weekly internal tournament history and news. `/manage/events`, `/manage/tournaments` and `/manage/updates` are separate admin areas; the tournament list contains *all* competition types.
 
 Preserve the existing approved header and flat mobile navigation, including the original floating **בהקמה** micro-tags, as specified in [navigation-content.md](./navigation-content.md). Mobile-first page design does not authorize reorganizing the site menu or changing existing component styling without explicit approval.
