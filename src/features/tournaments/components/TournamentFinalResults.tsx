@@ -13,7 +13,9 @@ export default function TournamentFinalResults({ rows, teamPlayers = false, comp
   // The order and positions are supplied by the existing final standings.
   if (!rows.length) return <p>טרם הוזן דירוג סופי לטורניר זה.</p>;
   const top = rows.filter(row => row.position >= 1 && row.position <= 3);
-  const rest = rows.filter(row => row.position >= 4 && row.position <= 8);
+  // Places 4–8 need their own highlight only in the compact projection.
+  // On management and public pages the full standings already show them.
+  const rest = compact ? rows.filter(row => row.position >= 4 && row.position <= 8) : [];
   const colors = ['bg-amber-100 text-amber-950 border-amber-400', 'bg-slate-100 text-slate-900 border-slate-400', 'bg-orange-100 text-orange-950 border-orange-400'];
   const medals = ['🥇', '🥈', '🥉'];
   const heights = ['min-h-36', 'min-h-28', 'min-h-24'];
