@@ -34,6 +34,7 @@ export interface ClubParticipantsResponse {
   available: AvailableClubPlayer[];
   canAdd: boolean;
   canLateCheckIn?: boolean;
+  canLateAdd?: boolean;
   lateCurrentRound?: number | null;
   requireCheckIn?: boolean;
   isEventDay?: boolean;
@@ -67,6 +68,7 @@ export default function ClubParticipantsManager({
   const [rosterSearch,setRosterSearch]=useState('');
   const [onlyAbsent, setOnlyAbsent] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
+  const [lateAddChoice,setLateAddChoice]=useState<{player:AvailableClubPlayer;round:number}|null>(null);
   const [lateChoice,setLateChoice]=useState<{person:ClubRegistrant;round:number}|null>(null);
 
   const reload = useCallback(async () => {
@@ -108,18 +110,21 @@ export default function ClubParticipantsManager({
     );
   }, [data?.available, search]);
 
-  const add = async (player: AvailableClubPlayer) => {
+  const add = async (player: AvailableClubPlayer,lateRound?:'current'|'next',expectedRoundNumber?:number) => {
+    if(data?.canLateAdd&&data.lateCurrentRound&&!lateRound){setLateAddChoice({player,round:data.lateCurrentRound});return;}
+    setLateAddChoice(null);
     setPending(player.id);
     setError('');
     try {
-      const {data:result}=await api.post<{arrived:boolean}>(`/api/tournaments/${tournamentId}/club-participants`, {
-        playerId: player.id,
+      const {data:result}=await api.post<{arrived:boolean;lateArrival?:boolean;placement?:'current'|'next'}>(`/api/tournaments/${tournamentId}/club-participants`, {
+        playerId: player.id,lateRound,expectedRoundNumber,
       });
       await reload();
-      showToast(player.name+(result.arrived?' נוסף לטורניר וסומן שהגיע':' נוסף לטורניר'), 'success');
+      showToast(player.name+(result.lateArrival?' צורף לסבב '+(result.placement==='current'?'הנוכחי':'הבא'):result.arrived?' נוסף לטורניר וסומן שהגיע':' נוסף לטורניר'), 'success');
       onChanged?.();
     } catch (caught) {
       setError(requestError(caught));
+      try{await reload();}catch{/* preserve the original error */}
     } finally {
       setPending(null);
     }
@@ -167,8 +172,8 @@ export default function ClubParticipantsManager({
       <div className="flex flex-wrap items-center gap-3">
         {startAction}
         {(data?.canAdd||data?.canLateCheckIn)&&<Button variant="outline" disabled={pending!==null} onClick={()=>navigate('/manage/check-in',{state:{openScanner:true}})}>סרוק QR להגעה</Button>}
-        {data?.canAdd && (
-          <Button onClick={() => { setSearch(''); setShowPicker(true); }}>
+        {(data?.canAdd||data?.canLateAdd) && (
+          <Button disabled={pending!==null} onClick={() => { setSearch(''); setLateAddChoice(null); setShowPicker(true); }}>
             <UserPlus size={16} className="ml-1" /> הוסף משתתף
           </Button>
         )}
@@ -224,12 +229,13 @@ export default function ClubParticipantsManager({
         </CardContent>
       </Card>}
 
-      {showPicker && data?.canAdd && (
-        <Modal title="הוסף שחקן לטורניר חוגים" onClose={() => setShowPicker(false)}
+      {showPicker && (data?.canAdd||data?.canLateAdd) && (
+        <Modal title="הוסף שחקן לטורניר חוגים" onClose={() => {setShowPicker(false);setLateAddChoice(null);}}
           panelClassName="max-w-2xl">
           <div className="space-y-4">
             {error&&<p role="alert" className="text-destructive">{error}</p>}
-            {data.isEventDay&&<p className="text-sm text-muted-foreground">הוספה ידנית ביום הטורניר מסמנת הגעה אוטומטית.</p>}
+            {lateAddChoice?<div className="space-y-3"><p>לאיזה סבב לצרף את {lateAddChoice.player.name}?</p><div className="flex flex-col gap-2"><Button disabled={pending!==null} onClick={()=>void add(lateAddChoice.player,'current',lateAddChoice.round)}>הסבב הנוכחי ({lateAddChoice.round})</Button><Button variant="outline" disabled={pending!==null} onClick={()=>void add(lateAddChoice.player,'next')}>הסבב הבא</Button><Button variant="ghost" onClick={()=>setLateAddChoice(null)}>חזרה לבחירת שחקן</Button></div></div>:<>
+            {(data.isEventDay||data.canLateAdd)&&<p className="text-sm text-muted-foreground">הוספה ידנית מסמנת הגעה אוטומטית.</p>}
             <label className="block relative">
               <span className="sr-only">חיפוש שחקן</span>
               <Search className="absolute right-3 top-3 text-muted-foreground" size={19}/>
@@ -255,6 +261,7 @@ export default function ClubParticipantsManager({
             <div className="flex justify-end">
               <Button variant="outline" onClick={() => setShowPicker(false)}>סגור</Button>
             </div>
+            </>}
           </div>
         </Modal>
       )}

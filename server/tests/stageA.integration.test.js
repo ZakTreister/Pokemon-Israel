@@ -2381,7 +2381,25 @@ test('club roster combines QR and legacy signups, offers unregistered active Pla
   assert.equal((await request(base + '/player/' + club[0].id, 'DELETE', undefined, 'admin')).status, 409);
   const running = await ok(base);
   assert.equal(running.canAdd, false);
-  assert.equal(running.available.length, 0);
+  assert.equal(running.canLateAdd, true);
+  assert.ok(running.available.some(row => row.id === staffPlayer.id) === false);
+  const walkIn=await Player.create({firstName:'Late',lastName:'WalkIn',city:'Rehovot',playerType:'quarterly'});
+  const before=await Tournament.findById(event.id);
+  try{
+    assert.equal((await request(base,'POST',{playerId:walkIn.id,lateRound:'current',expectedRoundNumber:99},'judge')).status,409);
+    assert.equal((await request(base,'POST',{playerId:walkIn.id},'player')).status,403);
+    const admitted=await ok(base,'POST',{playerId:walkIn.id,lateRound:'current',expectedRoundNumber:1},'judge',201);
+    assert.equal(admitted.arrived,true);
+    assert.equal(admitted.placement,'current');
+    const saved=await Tournament.findById(event.id);
+    assert.equal(saved.rounds.length,1);
+    assert.equal(saved.currentParticipants,before.currentParticipants+1);
+    assert.ok(saved.clubRegistrations.some(row=>String(row.player)===walkIn.id&&row.checkedInAt));
+    assert.ok(saved.nextRoundParticipantIds.some(id=>String(id)===walkIn.id));
+    assert.ok(saved.rounds[0].matches.some(row=>String(row.player1)===walkIn.id||String(row.player2)===walkIn.id));
+    assert.deepEqual(saved.rounds[0].matches[0].toObject(),before.rounds[0].matches[0].toObject());
+    assert.equal((await request(base,'POST',{playerId:walkIn.id},'judge')).status,409);
+  }finally{await Tournament.deleteOne({_id:event.id});await Player.deleteOne({_id:walkIn._id});}
 });
 
 test('unified club participant routes reject team tournaments and invalid player IDs', async () => {
