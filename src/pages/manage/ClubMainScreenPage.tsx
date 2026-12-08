@@ -4,6 +4,8 @@ import {useParams,useSearchParams} from 'react-router-dom';
 import {Maximize2,Minimize2} from 'lucide-react';
 import Button from '../../components/ui/Button';
 import PublicMatchCard from '../../components/tournaments/PublicMatchCard';
+import TournamentFinalResults from '../../features/tournaments/components/TournamentFinalResults';
+import { PrizeRaffleProjection } from '../../features/tournaments/components/PrizeRaffle';
 import {publicTournaments,type PublicTournament,type LiveTournamentSummary} from '../../services/publicTournaments';
 import {subscribePublicTournament} from '../../services/tournamentLive';
 import {requestError} from '../../utils/requestError';
@@ -34,9 +36,9 @@ function LiveTournamentPanel({id,columns,full}:{id:string;columns:number;full:bo
    {data&&<>
      <div className="flex flex-wrap items-center justify-between gap-1">
        <h2 className="font-bold text-lg break-words">{data.title}</h2>
-       {!full&&<span title={connected?'מחובר לעדכונים חיים':'מתחבר מחדש'} className={connected?'text-green-600':'text-amber-600'} aria-label={connected?'מחובר לעדכונים חיים':'מתחבר מחדש'}>●</span>}
+       {!full&&data.lifecycle!=='completed'&&<span title={connected?'מחובר לעדכונים חיים':'מתחבר מחדש'} className={connected?'text-green-600':'text-amber-600'} aria-label={connected?'מחובר לעדכונים חיים':'מתחבר מחדש'}>●</span>}
      </div>
-     {data.phase!=='running'?<p>הטורניר אינו פעיל כעת.</p>:round?<>
+     {data.lifecycle==='completed'?<PrizeRaffleProjection id={id}><TournamentFinalResults rows={data.standings} compact/></PrizeRaffleProjection>:data.phase!=='running'?<p>הטורניר אינו פעיל כעת.</p>:round?<>
        <p className="text-center font-semibold">סבב {round.number}</p>
        <div className="grid gap-2" style={{gridTemplateColumns:'repeat('+columns+', minmax(0, 1fr))'}}>
          {round.matches.slice().sort((a,b)=>a.table-b.table).map(match=><PublicMatchCard key={match.table} match={match} compact/>)}

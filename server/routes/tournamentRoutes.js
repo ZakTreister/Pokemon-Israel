@@ -1,4 +1,5 @@
 import express from 'express';
+import { getPrizeRaffle, changePrizeRaffle } from '../controllers/prizeRaffleController.js';
 import { startClubTournament } from '../controllers/clubTournamentRoundsController.js';
 import { getRoundTimer, updateRoundTimer } from '../controllers/roundTimerController.js';
 import { getClubParticipants, addClubParticipant, removeClubParticipant, restoreClubParticipant, setClubCheckIn, checkInTicket, transferTicket } from '../controllers/clubParticipantsController.js';
@@ -54,6 +55,8 @@ router.get('/summary', getTournamentSummary);
 router.get('/live', getLiveClubTournaments);
 const clubRoundScope = (req, res, next) => { req.clubSwiss = true; next(); };
 const staff = [protect, authorize('admin', 'judge')];
+router.get('/:id/prize-raffle', ...staff, getPrizeRaffle);
+router.post('/:id/prize-raffle', ...staff, changePrizeRaffle);
 router.post('/check-in/scan', ...staff, checkInTicket);
 router.post('/check-in/transfer', ...staff, transferTicket);
 router.get('/:id/club-participants', ...staff, getClubParticipants);
