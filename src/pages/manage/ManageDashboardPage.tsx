@@ -25,6 +25,7 @@ import ManageTeams from './ManageTeams';
 import ManageBadges from './ManageBadges';
 import ManageTournaments from './ManageTournaments';
 import ManageEvents from './ManageEvents';
+import ManageEventCreatePage from './ManageEventCreatePage';
 import ManageEventPage from './ManageEventPage';
 import ManageGallery from './ManageGallery';
 import ManageContentPages from './ManageContentPages';
@@ -239,6 +240,7 @@ export default function ManageDashboardPage() {
               {admin && <Route path="integrations/email-template" element={<ManageRegistrationEmailTemplate />} />}
               {admin && <Route path="integrations/:id" element={<ManageRegistrationIntegrations />} />}
               {admin && <Route path="events" element={<ManageEvents />} />}
+              {admin && <Route path="events/new" element={<ManageEventCreatePage />} />}
               {admin && <Route path="gallery" element={<ManageGallery />} />}
               {admin && <Route path="content-pages" element={<ManageContentPages />} />}
               {admin && <Route path="content-pages/:id" element={<ManageContentPageEditor />} />}
