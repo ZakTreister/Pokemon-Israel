@@ -27,6 +27,7 @@ import StaffRoute from './components/auth/StaffRoute';
 import { ToastProvider } from './components/ui/ToastProvider';
 import { ConfirmProvider } from './components/ui/ConfirmProvider';
 import ManageDashboardPage from './pages/manage/ManageDashboardPage';
+import { FullscreenProvider } from './components/ui/Fullscreen';
 import ClubMainScreenPage from './pages/manage/ClubMainScreenPage';
 
 function App() {
@@ -40,7 +41,7 @@ function App() {
     <ThemeProvider defaultTheme="light" storageKey="pokemon-tournament-theme">
       <ToastProvider>
         <ConfirmProvider>
-          <Layout>
+          <FullscreenProvider><Layout>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/tournaments" element={<TournamentsPage />} />
@@ -74,7 +75,7 @@ function App() {
           
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
-      </Layout>
+      </Layout></FullscreenProvider>
         </ConfirmProvider>
       </ToastProvider>
     </ThemeProvider>

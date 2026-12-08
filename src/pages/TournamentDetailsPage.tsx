@@ -52,6 +52,12 @@ export default function TournamentDetailsPage() {
   // event (or a merely past-dated upcoming event) uses HTTP only.
   const live = (t?.type === 'quarterly' || t?.type === 'inter_team') && t.engineVersion === 'swiss-v1' &&
     t.phase === 'running' && t.lifecycle === 'active';
+  const awaitingStart = !!t && ['quarterly','inter_team'].includes(t.type) && t.status !== 'completed' && t.lifecycle !== 'completed' && !live;
+  useEffect(() => {
+    if (!awaitingStart) return;
+    const interval=window.setInterval(()=>void refresh(),15000);
+    return()=>window.clearInterval(interval);
+  },[awaitingStart,refresh]);
   useEffect(() => {
     if (!live) return;
     setLiveConnection('connecting');

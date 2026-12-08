@@ -1,175 +1,138 @@
 import PageBackButton from '../../components/ui/PageBackButton';
 import {useEffect,useRef,useState} from 'react';
 import {useParams,useSearchParams} from 'react-router-dom';
-import {Maximize2,Minimize2} from 'lucide-react';
 import Button from '../../components/ui/Button';
+import {FullscreenScope,FullscreenButton,useFullscreen} from '../../components/ui/Fullscreen';
+import {useConfirm} from '../../components/ui/ConfirmProvider';
 import PublicMatchCard from '../../components/tournaments/PublicMatchCard';
 import TournamentFinalResults from '../../features/tournaments/components/TournamentFinalResults';
 import { PrizeRaffleProjection } from '../../features/tournaments/components/PrizeRaffle';
-import {publicTournaments,type PublicTournament,type LiveTournamentSummary} from '../../services/publicTournaments';
-import {subscribePublicTournament} from '../../services/tournamentLive';
+import InterTeamScoreboard from '../../features/tournaments/components/InterTeamScoreboard';
+import PublicRoundBench from '../../features/tournaments/components/PublicRoundBench';
+import TournamentStandings from '../../features/tournaments/components/TournamentStandings';
+import {publicTournaments,type PublicTournament,type PublicTournamentRound,type LiveTournamentSummary} from '../../services/publicTournaments';
+import {subscribeTournament,subscribePublicTournament} from '../../services/tournamentLive';
 import {requestError} from '../../utils/requestError';
-import {changeMainScreenTimer,mainScreenSecondsLeft,readMainScreenState,writeMainScreenState,type MainScreenState} from '../../../shared/mainScreenTimer.js';
+import api from '../../services/api';
+import type {RoundTimerState} from '../../services/roundTimer';
+import {readMainScreenState,writeMainScreenState} from '../../../shared/mainScreenTimer.js';
 
-function LiveTournamentPanel({id,columns,full}:{id:string;columns:number;full:boolean}){
- const [data,setData]=useState<PublicTournament|null>(null);
- const [error,setError]=useState('');
- const [connected,setConnected]=useState(false);
- useEffect(()=>{
-   let active=true,sequence=0;
-   const refresh=async()=>{
-     const request=++sequence;
-     try{
-       const t=await publicTournaments.get(id);
-       if(active&&request===sequence){setData(t);setError('');}
-     }catch(e){if(active&&request===sequence)setError(requestError(e));}
-   };
-   void refresh();
-   const unsubscribe=subscribePublicTournament(id,()=>void refresh(),value=>{if(active)setConnected(value);});
-   const interval=window.setInterval(()=>void refresh(),15000);
-   return()=>{active=false;window.clearInterval(interval);unsubscribe();};
- },[id]);
- const round=data?.rounds.at(-1);
- return <section className="min-w-0 space-y-3" aria-label={data?.title||'טורניר'}>
-   {error&&<p role="alert" className="text-destructive">{error}</p>}
-   {!data&&!error&&<p role="status">טוען טורניר…</p>}
-   {data&&<>
-     <div className="flex flex-wrap items-center justify-between gap-1">
-       <h2 className="font-bold text-lg break-words">{data.title}</h2>
-       {!full&&data.lifecycle!=='completed'&&<span title={connected?'מחובר לעדכונים חיים':'מתחבר מחדש'} className={connected?'text-green-600':'text-amber-600'} aria-label={connected?'מחובר לעדכונים חיים':'מתחבר מחדש'}>●</span>}
-     </div>
-     {data.lifecycle==='completed'?<PrizeRaffleProjection id={id}><TournamentFinalResults rows={data.standings} compact/></PrizeRaffleProjection>:data.phase!=='running'?<p>הטורניר אינו פעיל כעת.</p>:round?<>
-       <p className="text-center font-semibold">סבב {round.number}</p>
-       <div className="grid gap-2" style={{gridTemplateColumns:'repeat('+columns+', minmax(0, 1fr))'}}>
-         {round.matches.slice().sort((a,b)=>a.table-b.table).map(match=><PublicMatchCard key={match.table} match={match} compact/>)}
-       </div>
-     </>:<p>ממתין לצימודי הסבב הראשון.</p>}
-   </>}
- </section>;
-}
+type Projection=Omit<PublicTournament,'rounds'>&{rounds:(PublicTournamentRound&{roundId:string})[]};
+type Clock={data:Projection;receivedAt:number};
+type Action='start'|'pause'|'reset'|'configure'|'synchronize';
+const secondsLeft=(timer:RoundTimerState,now:number)=>Math.max(0,Math.ceil(timer.remainingSeconds-
+ (timer.status==='running'&&timer.startedAt?Math.max(0,now-Date.parse(timer.startedAt))/1000:0)));
+const clockKey=(t:RoundTimerState)=>JSON.stringify([t.durationSeconds,t.status,t.status==='running'&&t.startedAt?Date.parse(t.startedAt)+t.remainingSeconds*1000:t.remainingSeconds]);
+const format=(seconds:number)=>String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
 
-// The URL owns the projection clock. Ticks change only the displayed number.
-function MainScreenTimer({state,onChange}:{state:MainScreenState;onChange:(patch:Partial<MainScreenState>)=>void}){
- const {full,timer,draftMinutes:minutes,draftSeconds:seconds}=state;
+function ProjectionClock({clocks,count,refresh,presentationFull}:{clocks:Clock[];count:number;refresh:()=>void;presentationFull:boolean}){
+ const {full,toggle}=useFullscreen();
+ const {showConfirm}=useConfirm();
  const [now,setNow]=useState(Date.now);
- const left=mainScreenSecondsLeft(timer,now);
- const running=timer.deadline!==null&&left>0;
- useEffect(()=>{
-   if(timer.deadline===null)return;
-   const deadline=timer.deadline;
-   const tick=()=>setNow(Date.now());
-   tick();
-   if(Date.now()>=deadline)return;
-   const interval=window.setInterval(()=>{
-     tick();
-     if(Date.now()>=deadline)window.clearInterval(interval);
-   },200);
-   return()=>window.clearInterval(interval);
- },[timer.deadline]);
- const total=minutes*60+seconds;
- const valid=Number.isInteger(minutes)&&Number.isInteger(seconds)&&minutes>=0&&seconds>=0&&seconds<60&&total>=1&&total<=10800;
- const format=(n:number)=>String(n).padStart(2,'0');
- const clock=format(Math.floor(left/60))+':'+format(left%60);
- const action=(name:'start'|'pause'|'reset'|'configure')=>{
-   const current=Date.now();
-   const next=changeMainScreenTimer(timer,name,current,total);
-   onChange({timer:next});setNow(current);
+ const [duration,setDuration]=useState<number|null>(null);
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState('');
+ useEffect(()=>{const interval=window.setInterval(()=>setNow(Date.now()),250);return()=>window.clearInterval(interval);},[]);
+ const entries=clocks.flatMap(({data,receivedAt})=>{
+   const round=data.rounds.at(-1);
+   return data.phase==='running'&&round?.timer&&data.serverTime?[{data,round,timer:round.timer,offset:Date.parse(data.serverTime)-receivedAt}]:[];
+ });
+ const first=entries[0];
+ const ready=count>0&&entries.length===count;
+ const synced=ready&&entries.every(e=>clockKey(e.timer)===clockKey(first.timer));
+ const running=synced&&first.timer.status==='running';
+ const left=synced?secondsLeft(first.timer,now+first.offset):0;
+ const total=duration??first?.timer.durationSeconds??3000;
+ const valid=Number.isInteger(total)&&total>=1&&total<=10800;
+ const action=async(name:Action)=>{
+   if(!ready||busy)return;
+   if(name==='synchronize'&&!(await showConfirm({title:'סנכרון מחדש',message:'כל השעונים שנבחרו ייעצרו ויוגדרו לזמן המוצג. יש להפעיל אותם מחדש במפורש.',confirmText:'סנכרן'})))return;
+   setBusy(true);setError('');
+   try{
+     await api.put('/api/tournaments/presentation/timers',{action:name,durationSeconds:total,targets:entries.map(e=>({id:e.data.id,roundId:e.round.roundId,roundNumber:e.round.number,expectedTimerVersion:e.timer.version}))});
+     setDuration(null);
+   }catch(e){setError(requestError(e));}finally{refresh();setBusy(false);}
  };
- return <section className="rounded-lg border bg-card p-3 text-center space-y-2" aria-label="טיימר משותף למסך הראשי">
-   <h2 className="font-bold">טיימר משותף</h2>
-   <div role="timer" dir="ltr" className={'font-mono font-extrabold tabular-nums '+(full?'text-6xl sm:text-7xl':'text-5xl')+' '+(left<=60?'text-red-600':left<=300?'text-amber-600':'text-foreground')}>{clock}</div>
-   <p className="text-sm font-semibold">{left===0?'הזמן הסתיים':running?'הטיימר פועל':'הטיימר מושהה / מוכן'}</p>
-   {!full&&<div className="flex flex-wrap items-end justify-center gap-2">
-     {running?<Button onClick={()=>action('pause')}>עצור</Button>:<Button disabled={left===0} onClick={()=>action('start')}>הפעל</Button>}
-     <Button variant="outline" disabled={running} onClick={()=>action('reset')}>איפוס</Button>
-     <label className="text-sm">דקות<input type="number" min={0} max={180} step={1} disabled={running} value={minutes} onChange={e=>onChange({draftMinutes:Math.max(0,Math.min(180,Math.trunc(Number(e.target.value)||0)))})} className="block w-20 border rounded p-2 bg-background"/></label>
-     <label className="text-sm">שניות<input type="number" min={0} max={59} step={1} disabled={running} value={seconds} onChange={e=>onChange({draftSeconds:Math.max(0,Math.min(59,Math.trunc(Number(e.target.value)||0)))})} className="block w-20 border rounded p-2 bg-background"/></label>
-     <Button variant="outline" disabled={running||!valid} onClick={()=>action('configure')}>עדכן זמן</Button>
+ return <section className={full?'fixed inset-0 z-[100] bg-background text-foreground overflow-auto p-6 flex flex-col justify-center gap-5':'rounded-lg border bg-card p-3 text-center space-y-2'} aria-label="טיימר משותף למסך ההקרנה">
+   <div className="flex items-center justify-between gap-2"><h2 className="font-bold">{count>1?'טיימר משותף':'טיימר סבב'}</h2><FullscreenButton full={full} onToggle={toggle} disabled={!ready&&!full} label="הגדל טיימר למסך מלא" exitLabel="צמצם טיימר"/></div>
+   {synced?<><div role="timer" dir="ltr" className={'text-center font-mono font-extrabold tabular-nums '+(full?'text-[clamp(4rem,18vw,17rem)]':'text-5xl')+' '+(left<=60?'text-red-600':left<=300?'text-amber-600':'text-foreground')}>{format(left)}</div>
+     <p className="text-center text-sm font-semibold">{left===0?'הזמן הסתיים':running?'הטיימר פועל':'הטיימר מושהה / מוכן'}</p></>:ready?<div className="space-y-2"><p role="status" className="font-bold text-amber-700">הטיימרים אינם מסונכרנים</p>{entries.map(e=><div key={e.data.id} className="flex justify-between gap-2"><span>{e.data.title} · סבב {e.round.number}</span><strong dir="ltr">{format(secondsLeft(e.timer,now+e.offset))}</strong></div>)}</div>:<p role="status">ממתין לטיימרים של הטורנירים שנבחרו</p>}
+   {!full&&!presentationFull&&ready&&<div className="flex flex-wrap items-end justify-center gap-2">
+     {synced&&(running?<Button disabled={busy} onClick={()=>void action('pause')}>עצור</Button>:<Button disabled={busy||left===0} onClick={()=>void action('start')}>הפעל</Button>)}
+     {synced&&<Button variant="outline" disabled={busy||running} onClick={()=>void action('reset')}>איפוס</Button>}
+     <label className="text-sm">דקות<input type="number" min={0} max={180} step={1} disabled={busy||running} value={Math.floor(total/60)} onChange={e=>setDuration(Math.max(0,Math.min(180,Math.trunc(Number(e.target.value)||0)))*60+total%60)} className="block w-20 border rounded p-2 bg-background"/></label>
+     <label className="text-sm">שניות<input type="number" min={0} max={59} step={1} disabled={busy||running} value={total%60} onChange={e=>setDuration(Math.floor(total/60)*60+Math.max(0,Math.min(59,Math.trunc(Number(e.target.value)||0))))} className="block w-20 border rounded p-2 bg-background"/></label>
+     <Button variant="outline" disabled={busy||!valid||running} onClick={()=>void action(synced?'configure':'synchronize')}>{synced?'עדכן זמן':'סנכרן מחדש'}</Button>
    </div>}
+   {error&&<p role="alert" className="text-destructive">{error}</p>}
  </section>;
 }
 
-export default function ClubMainScreenPage(){
+function MainScreen(){
  const {id=''}=useParams();
  const [params,setParams]=useSearchParams();
+ const kind=params.get('kind')==='team_internal'?'team_internal':params.get('kind')==='inter_team'?'inter_team':'quarterly';
+ const multi=kind==='quarterly';
+ const state=readMainScreenState(params,[id]);
+ const selected=multi?state.selected:[id];
+ const selectedKey=selected.join(',');
+ const {full,toggle}=useFullscreen(state.full);
  const [available,setAvailable]=useState<LiveTournamentSummary[]>([]);
+ const [clocks,setClocks]=useState<Record<string,Clock>>({});
+ const [errors,setErrors]=useState<Record<string,string>>({});
+ const [loading,setLoading]=useState(multi);
  const [error,setError]=useState('');
- const [loading,setLoading]=useState(true);
- const state=readMainScreenState(params,available.some(t=>t.id===id)?[id]:[]);
- const {selected,full}=state;
- const changeState=(patch:Partial<MainScreenState>)=>{
-   const next=writeMainScreenState(params,{...state,...patch});
-   if(!params.has('tournaments')&&(loading||error)&&patch.selected===undefined)next.delete('tournaments');
-   setParams(next,{replace:true,preventScrollReset:true});
- };
- const changeStateRef=useRef(changeState);
- changeStateRef.current=changeState;
- // Write defaults only once the initial available list is known, or when the URL already specifies selection.
+ const [refreshIndex,setRefreshIndex]=useState(0);
+ const setParamsRef=useRef(setParams);
+ setParamsRef.current=setParams;
+ useEffect(()=>{setParamsRef.current(current=>{const next=writeMainScreenState(current,{selected:multi?readMainScreenState(current,[id]).selected:[id],full});return next.toString()===current.toString()?current:next;},{replace:true,preventScrollReset:true});},[full,id,multi]);
  useEffect(()=>{
-   if(!params.has('tournaments')&&(loading||error))return;
-   const canonical=writeMainScreenState(params,state);
-   if(canonical.toString()!==params.toString())setParams(canonical,{replace:true,preventScrollReset:true});
- });
- const panel=useRef<HTMLDivElement>(null);
- useEffect(()=>{
+   if(!multi)return;
    let active=true;
-   const load=async()=>{
-     try{
-       const rows=await publicTournaments.live();
-       if(!active)return;
-       setAvailable(rows);setError('');
-     }catch(e){if(active)setError(requestError(e));}
-     finally{if(active)setLoading(false);}
-   };
-   void load();
-   const interval=window.setInterval(()=>void load(),15000);
+   const load=async()=>{try{const rows=await publicTournaments.live();if(active){setAvailable(rows);setError('');}}catch(e){if(active)setError(requestError(e));}finally{if(active)setLoading(false);}};
+   void load();const interval=window.setInterval(()=>void load(),15000);
    return()=>{active=false;window.clearInterval(interval);};
- },[id]);
+ },[multi]);
  useEffect(()=>{
-   if(!full)return;
-   const escape=(e:KeyboardEvent)=>{if(e.key==='Escape')changeStateRef.current({full:false});};
-   const exit=()=>{if(!document.fullscreenElement)changeStateRef.current({full:false});};
-   window.addEventListener('keydown',escape);
-   document.addEventListener('fullscreenchange',exit);
-   return()=>{
-     window.removeEventListener('keydown',escape);document.removeEventListener('fullscreenchange',exit);
-     if(document.fullscreenElement===panel.current)void document.exitFullscreen?.().catch(()=>{});
+   const ids=selectedKey.split(',').filter(Boolean);
+   let active=true;
+   const seq:Record<string,number>={};
+   const load=async(v:string)=>{
+     const request=(seq[v]??0)+1;seq[v]=request;
+     try{const {data}=await api.get<Projection>('/api/tournaments/presentation/'+v);if(active&&seq[v]===request){setClocks(old=>({...old,[v]:{data,receivedAt:Date.now()}}));setErrors(old=>({...old,[v]:''}));}}
+     catch(e){if(active&&seq[v]===request)setErrors(old=>({...old,[v]:requestError(e)}));}
    };
- },[full]);
- const toggleFull=()=>{
-   if(full){changeState({full:false});return;}
-   changeState({full:true});
-   if(panel.current?.requestFullscreen)void panel.current.requestFullscreen().catch(()=>{});
- };
- const back='/manage/tournaments/regular/'+id+(params.get('from')==='rounds'?'/rounds':'');
+   ids.forEach(v=>void load(v));
+   const unsub=ids.map(v=>kind==='team_internal'?subscribeTournament(v,()=>void load(v),()=>{},()=>void load(v)):subscribePublicTournament(v,()=>void load(v)));
+   const interval=window.setInterval(()=>ids.forEach(v=>void load(v)),15000);
+   return()=>{active=false;window.clearInterval(interval);unsub.forEach(fn=>fn());};
+ },[selectedKey,kind,refreshIndex]);
+ const back=kind==='inter_team'?'/manage/inter-team/'+id:kind==='team_internal'?'/manage/tournaments/'+id:'/manage/tournaments/regular/'+id+(params.get('from')==='rounds'?'/rounds':'');
+ const changeSelection=(next:string[])=>setParams(current=>writeMainScreenState(current,{selected:next,full}),{replace:true,preventScrollReset:true});
+ const clockList=selected.flatMap(v=>clocks[v]&&!errors[v]?[clocks[v]]:[]);
+ const completed=clockList.length===selected.length&&selected.length>0&&clockList.every(c=>c.data.lifecycle==='completed');
  return <main className="w-full px-3 py-5 space-y-4" dir="rtl">
-   <div className="space-y-3">
-     <div className="flex items-center justify-between gap-2">
-       <PageBackButton to={back} label={params.get('from')==='rounds'?'חזרה לניהול הסבבים':'חזרה לפרטי הטורניר'}/>
-       {!full&&<Button contextual variant="outline" size="icon" className="shrink-0" disabled={!selected.length} aria-label="הגדל מסך ראשי" title="הגדל מסך ראשי" onClick={toggleFull}><Maximize2 size={20}/></Button>}
-     </div>
-     <h1 className="text-2xl font-bold">מסך ראשי – טורנירי חוגים</h1>
-   </div>
-   <fieldset className="border rounded-lg p-3 space-y-2">
-     <legend className="font-bold px-2">בחר טורנירים פעילים (עד 4)</legend>
-     {loading&&<p role="status">טוען טורנירים…</p>}
-     {error&&<p role="alert" className="text-destructive">{error}</p>}
-     {!loading&&!error&&!available.length&&<p>אין טורנירי חוגים פעילים כרגע.</p>}
-     {available.map(t=>{
-       const order=selected.indexOf(t.id);
-       return <label key={t.id} className="flex gap-2 items-center"><input type="checkbox" checked={order>=0} disabled={order<0&&selected.length>=4} onChange={e=>changeState({selected:e.target.checked?[...selected,t.id]:selected.filter(v=>v!==t.id)})}/><span>{t.title}{order>=0?' · '+(order+1):''}</span></label>;
-     })}
-     {selected.filter(v=>!available.some(t=>t.id===v)).map(v=><Button key={v} size="sm" variant="outline" onClick={()=>changeState({selected:selected.filter(x=>x!==v)})}>הסר טורניר שאינו פעיל</Button>)}
-   </fieldset>
-   <div ref={panel} className={full?'fixed inset-0 z-[100] bg-background text-foreground overflow-auto p-3':'relative space-y-3'}>
-     {full&&<div className="absolute top-1 left-1 z-10">
-       <Button contextual variant="outline" size="icon" aria-label="צא ממסך מלא" onClick={toggleFull}><Minimize2 size={20}/></Button>
-     </div>}
-     <div className={full?'pt-8 mb-3':'mb-3'}><MainScreenTimer key={id} state={state} onChange={changeState}/></div>
+   <div className="space-y-3"><div className="flex items-center justify-between gap-2"><PageBackButton to={back} label="חזרה לניהול הטורניר"/>{!full&&<FullscreenButton full={false} onToggle={toggle} disabled={!selected.length} label="הגדל מסך הקרנה" exitLabel="צמצם מסך הקרנה"/>}</div><h1 className="text-2xl font-bold">מסך הקרנה</h1></div>
+   {multi&&<fieldset className="border rounded-lg p-3 space-y-2"><legend className="font-bold px-2">בחר טורנירים פעילים (עד 4)</legend>
+   {loading&&<p role="status">טוען טורנירים…</p>}{error&&<p role="alert" className="text-destructive">{error}</p>}
+   {available.map(t=><label key={t.id} className="flex gap-2 items-center"><input type="checkbox" checked={selected.includes(t.id)} disabled={!selected.includes(t.id)&&selected.length>=4} onChange={e=>changeSelection(e.target.checked?[...selected,t.id]:selected.filter(v=>v!==t.id))}/><span>{t.title}</span></label>)}
+   {selected.filter(v=>!available.some(t=>t.id===v)&&!loading).map(v=><Button key={v} variant="outline" size="sm" onClick={()=>changeSelection(selected.filter(x=>x!==v))}>הסר טורניר שאינו פעיל</Button>)}</fieldset>}
+   <div className={full?'fixed inset-0 z-[45] bg-background text-foreground overflow-auto p-3 space-y-3':'relative space-y-3'}>
+     {full&&<div className="flex justify-end"><FullscreenButton full onToggle={toggle} label="הגדל מסך הקרנה" exitLabel="צמצם מסך הקרנה"/></div>}
+     {!completed&&<ProjectionClock clocks={clockList} count={selected.length} presentationFull={full} refresh={()=>setRefreshIndex(v=>v+1)}/>}
      {!selected.length&&<p>בחר טורניר להצגת השולחנות.</p>}
-     <div className={'grid items-start gap-3'} style={{gridTemplateColumns:'repeat('+Math.max(1,selected.length)+', minmax(0, 1fr))'}}>
-       {selected.map((v,index)=><div key={v} className={'min-w-0 '+(index?'border-s border-border ps-3':'')}><LiveTournamentPanel id={v} columns={selected.length<=2?2:1} full={full}/></div>)}
-     </div>
+     <div className="grid items-start gap-3" style={{gridTemplateColumns:'repeat('+Math.max(1,selected.length)+', minmax(0, 1fr))'}}>
+     {selected.map(v=>{
+       const data=clocks[v]?.data;const round=data?.rounds.at(-1);
+       return <section key={v} className="min-w-0 space-y-3"><h2 className="font-bold text-lg">{data?.title||'טורניר'}</h2>
+       {errors[v]&&<p role="alert" className="text-destructive">{errors[v]}</p>}
+       {!data&&!errors[v]&&<p role="status">טוען טורניר…</p>}
+       {!full&&data?.type==='inter_team'&&<InterTeamScoreboard sides={data.teamScore||[]}/>}
+       {data?.lifecycle==='completed'?(data.type==='quarterly'?<PrizeRaffleProjection id={v}><TournamentFinalResults rows={data.standings} compact/></PrizeRaffleProjection>:<TournamentFinalResults rows={data.standings} teamPlayers={data.teamPlayers} compact/>):data&&data.phase!=='running'?<p>הטורניר אינו פעיל כעת.</p>:round?<><p className="text-center font-semibold">סבב {round.number}</p><div className="grid gap-2" style={{gridTemplateColumns:'repeat('+(selected.length<=2?2:1)+', minmax(0, 1fr))'}}>{round.matches.slice().sort((a,b)=>a.table-b.table).map(match=><PublicMatchCard key={match.table} match={match} compact/>)}</div>{!full&&data?.type==='inter_team'&&<PublicRoundBench round={round}/>}</>:data?<p>ממתין לצימודי הסבב הראשון.</p>:null}
+       {!full&&data?.type==='team_internal'&&data.lifecycle!=='completed'&&data.standings.length>0&&<TournamentStandings rows={data.standings} teamPlayers/>}
+       </section>;
+     })}</div>
    </div>
  </main>;
 }
+export default function ClubMainScreenPage(){return <FullscreenScope><MainScreen/></FullscreenScope>;}

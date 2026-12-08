@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Maximize2, Minimize2, Pause, Play, RotateCcw, Timer } from 'lucide-react';
+import { Pause, Play, RotateCcw, Timer } from 'lucide-react';
 import Button from '../ui/Button';
+import { FullscreenScope, FullscreenButton, useFullscreen } from '../ui/Fullscreen';
 import { requestError } from '../../utils/requestError';
 import {
   roundTimerApi,
@@ -32,7 +33,7 @@ const formatTime = (seconds: number) => {
     : `${two(Math.floor(total / 60))}:${two(rem)}`;
 };
 
-export default function RoundTimer({
+function TimerSurface({
   tournamentId, roundNumber, endpoint, notification, readOnly = false, compact = false, publicSnapshot, receivedAt,
 }: RoundTimerProps) {
   const [snapshot, setSnapshot] = useState<SyncedSnapshot | null>(null);
@@ -41,7 +42,7 @@ export default function RoundTimer({
   const [seconds, setSeconds] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [full, setFull] = useState(false);
+  const {full,toggle}=useFullscreen();
 
   const receive = useCallback((value: RoundTimerSnapshot, received?: number) => {
     if (value.roundNumber !== roundNumber) return;
@@ -91,19 +92,6 @@ export default function RoundTimer({
     return () => window.clearInterval(interval);
   }, []);
 
-  useEffect(() => {
-    if (!full) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setFull(false);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [full]);
 
   const timer = snapshot?.timer;
   const elapsed = timer?.status === 'running' && timer.startedAt
@@ -153,13 +141,7 @@ export default function RoundTimer({
         <h3 className={full ? 'flex items-center gap-2 text-xl font-bold sm:text-3xl' : 'flex items-center gap-2 font-bold'}>
           <Timer aria-hidden="true" /> טיימר סבב {roundNumber}
         </h3>
-        {!compact&&<Button type="button" variant="outline" size="icon"
-          className={full ? 'border-slate-400 bg-slate-900 text-white hover:bg-slate-800' : ''}
-          title={full ? 'צא ממסך מלא' : 'הגדל טיימר למסך מלא'}
-          aria-label={full ? 'צמצם טיימר' : 'הגדל טיימר למסך מלא'}
-          onClick={() => setFull(value => !value)}>
-          {full ? <Minimize2 aria-hidden="true" size={20} /> : <Maximize2 aria-hidden="true" size={20} />}
-        </Button>}
+        {!compact&&<FullscreenButton full={full} onToggle={toggle} label="הגדל טיימר למסך מלא" exitLabel="צמצם טיימר"/>}
       </div>
 
       <div className={full ? 'w-full max-w-6xl text-center' : 'text-center'}>
@@ -174,7 +156,7 @@ export default function RoundTimer({
         </div>}
       </div>
 
-      {!readOnly && timer && <div className="flex flex-wrap items-center justify-center gap-2">
+      {!readOnly && !full && timer && <div className="flex flex-wrap items-center justify-center gap-2">
         {timer.status === 'running' ? (
           <Button type="button" disabled={busy} onClick={() => void action('pause')}>
             <Pause size={17} aria-hidden="true" className="ml-2" /> עצור
@@ -191,7 +173,7 @@ export default function RoundTimer({
         </Button>
       </div>}
 
-      {!readOnly && timer && <div className={full ? 'flex flex-wrap items-center justify-center gap-3' : 'flex flex-wrap items-center justify-center gap-2 border-t pt-3'}>
+      {!readOnly && !full && timer && <div className={full ? 'flex flex-wrap items-center justify-center gap-3' : 'flex flex-wrap items-center justify-center gap-2 border-t pt-3'}>
         <span className="text-sm font-semibold">משך הסבב:</span>
         <label className="flex items-center gap-1 text-sm">
           <input type="number" min={0} max={180} step={1} value={minutes}
@@ -209,10 +191,12 @@ export default function RoundTimer({
           className={full ? 'border-slate-400 bg-slate-900 text-white hover:bg-slate-800' : ''}
           onClick={() => void action('configure', duration)}>עדכן זמן</Button>
       </div>}
-      {!readOnly && <p className={full ? 'text-center text-sm text-slate-300' : 'text-center text-xs text-slate-500'}>
+      {!readOnly && !full && <p className={full ? 'text-center text-sm text-slate-300' : 'text-center text-xs text-slate-500'}>
         הטיימר מתחיל רק בלחיצה על הפעל. סיום הזמן אינו מסיים את הסבב.
       </p>}
       {error && <p role="alert" className={full ? 'text-red-300' : 'text-sm text-red-700'}>{error}</p>}
     </section>
   );
 }
+
+export default function RoundTimer(props:RoundTimerProps){return <FullscreenScope><TimerSurface {...props}/></FullscreenScope>;}

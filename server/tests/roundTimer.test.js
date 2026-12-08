@@ -84,3 +84,24 @@ test('timer changes notify public viewers with an identifier only and retain ful
   notifyRoundTimer(request,{id:'internal',type:'team_internal'},timer);
   assert.equal(messages.length,1,'internal-team timers are not broadcast publicly');
 });
+
+test('group start and pause share a server instant and preserve independent versions',async()=>{
+ const {changePresentationTimers}=await import('../services/roundTimer.js');
+ const now=new Date('2026-12-08T07:00:00Z');
+ const timers=[createRoundTimer(600),{...createRoundTimer(600),version:9}];
+ const started=changePresentationTimers(timers,'start',undefined,now);
+ assert.equal(+started[0].startedAt,+started[1].startedAt);
+ assert.deepEqual(started.map(t=>t.version),[1,10]);
+ const paused=changePresentationTimers(started,'pause',undefined,new Date(+now+2500));
+ assert.deepEqual(paused.map(t=>t.remainingSeconds),[597.5,597.5]);
+ assert.deepEqual(timers.map(t=>t.status),['ready','ready']);
+});
+test('mixed clocks require explicit synchronization and do not mutate originals',async()=>{
+ const {changePresentationTimers}=await import('../services/roundTimer.js');
+ const timers=[createRoundTimer(600),createRoundTimer(1200)];
+ assert.throws(()=>changePresentationTimers(timers,'start'),/אינם מסונכרנים/);
+ const ready=changePresentationTimers(timers,'synchronize',900);
+ assert.deepEqual(ready.map(t=>t.durationSeconds),[900,900]);
+ assert.deepEqual(timers.map(t=>t.durationSeconds),[600,1200]);
+ assert.throws(()=>changePresentationTimers(timers,'synchronize',0));
+});

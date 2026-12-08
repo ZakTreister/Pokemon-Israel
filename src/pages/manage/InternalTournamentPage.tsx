@@ -167,7 +167,7 @@ export default function InternalTournamentPage({ mode = 'team', backAction }: { 
           connectedRef.current = value;
         }
       },
-      (event) => { if (active && club) setTimerEvent(event); },
+      (event) => { if (active) setTimerEvent(event); },
     );
     // Automatically recover canonical state while a socket connection is unavailable.
     const fallback = window.setInterval(() => {
@@ -397,7 +397,7 @@ export default function InternalTournamentPage({ mode = 'team', backAction }: { 
     );
   };
   return (
-    <FullscreenPairings enabled={club} title={`ניהול טורניר · ${tournament.title}`} backAction={backAction}>
+    <FullscreenPairings title={`ניהול טורניר · ${tournament.title}`} backAction={backAction}>
       <div className="space-y-3 sm:space-y-5">
       {trialDialog && !club && !readOnly && <TrialPlayerDialog
         tournamentId={id}
@@ -415,7 +415,7 @@ export default function InternalTournamentPage({ mode = 'team', backAction }: { 
           <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
             <h2 className="text-xl sm:text-2xl font-bold">{tournament.title}</h2>
             {role==='admin'&&<TournamentDetailsEditButton id={id} onSaved={()=>{void reload();}}/>}
-            {club&&<Button asChild variant="outline"><Link to={`/manage/main-screen/${id}?from=rounds`}>פתיחת מסך ראשי</Link></Button>}
+            {(club||tournament.source==='live')&&<Button asChild variant="outline"><Link to={`/manage/main-screen/${id}?from=rounds&kind=${club?'quarterly':'team_internal'}`}>מסך הקרנה</Link></Button>}
             {club&&!readOnly&&tournament.phase==='running'&&<Button asChild variant="outline"><Link to={`/manage/tournaments/regular/${id}`}>קליטת מאחרים</Link></Button>}
             {!club && (
               <Badge variant={tournament.practiceOnly ? 'warning' : 'info'}>
@@ -447,10 +447,10 @@ export default function InternalTournamentPage({ mode = 'team', backAction }: { 
           </span>
         )}
       </div>
-      {club && !readOnly && tournament.phase === 'running' && tournament.rounds.length > 0 && (
+      {!readOnly && tournament.phase === 'running' && tournament.rounds.length > 0 && (
         <RoundTimer key={`${id}:${tournament.rounds.length}`}
           tournamentId={id} roundNumber={tournament.rounds.at(-1)!.number}
-          endpoint={`/api/tournaments/${id}/round-management/rounds/${tournament.rounds.at(-1)!.number}/timer`}
+          endpoint={`${club?`/api/tournaments/${id}/round-management`:`/api/internal-tournaments/${id}`}/rounds/${tournament.rounds.at(-1)!.number}/timer`}
           notification={timerEvent} />
       )}
       {(tournament.rounds.length > 0 || live) && (

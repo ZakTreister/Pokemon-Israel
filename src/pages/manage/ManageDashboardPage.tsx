@@ -128,10 +128,7 @@ export default function ManageDashboardPage() {
           >
             ניהול
           </h1>
-          {tournamentOperation && !interTeamOperation && (
-            <PageBackButton to={interTeamOperation&&!fromFilteredList ? '/manage' : listReturn}
-              label={interTeamOperation&&!fromFilteredList ? 'חזרה לדשבורד' : 'חזרה לטורנירים'}/>
-          )}
+          
           <Button
             contextual
             className="lg:hidden"
@@ -252,7 +249,7 @@ export default function ManageDashboardPage() {
               {admin && <Route path="events/:id" element={<ManageEventPage />} />}
               <Route
                 path="tournaments/:id"
-                element={<InternalTournamentPage />}
+                element={<InternalTournamentPage backAction={<PageBackButton to={listReturn} label="חזרה לטורנירים"}/>} />}
               />
               <Route
                 path="internal-tournaments"

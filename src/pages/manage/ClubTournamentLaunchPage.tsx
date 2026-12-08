@@ -29,7 +29,7 @@ export default function ClubTournamentLaunchPage() {
       {!tournament && !error && <p role="status">טוען טורניר חוגים…</p>}
       {tournament && <>
         <h2 className="text-2xl font-bold">{tournament.title}</h2>
-        <Button asChild variant="outline"><Link to={`/manage/main-screen/${id}`}>פתיחת מסך ראשי</Link></Button>
+        <Button asChild variant="outline"><Link to={`/manage/main-screen/${id}`}>מסך הקרנה</Link></Button>
         <p>{new Date(tournament.date).toLocaleDateString('he-IL')} · {tournament.location}</p>
         <p>{tournament.currentParticipants} שחקנים רשומים</p>
         <p aria-live="polite">הגיעו: {attendance && attendance.tournamentId === id ? `${attendance.arrived} / ${attendance.registered}` : '—'}</p>

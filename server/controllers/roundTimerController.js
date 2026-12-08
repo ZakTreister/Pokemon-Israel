@@ -1,6 +1,8 @@
 import asyncHandler from 'express-async-handler';
+import mongoose from 'mongoose';
+import { publicTournament } from '../services/publicTournament.js';
 import Tournament from '../models/tournamentModel.js';
-import { changeRoundTimer, readRoundTimer } from '../services/roundTimer.js';
+import { changeRoundTimer, readRoundTimer, changePresentationTimers } from '../services/roundTimer.js';
 import { notifyRoundTimer } from '../services/tournamentLive.js';
 
 const validId = value => typeof value === 'string' && /^[a-f\d]{24}$/i.test(value);
@@ -79,4 +81,56 @@ export const updateRoundTimer = asyncHandler(async (req, res) => {
   const payload = dto(number, updated.roundTimers?.get(String(number)), new Date());
   notifyRoundTimer(req, updated, payload);
   res.json(payload);
+});
+
+const presentationTypes=['quarterly','team_internal','inter_team'];
+export const getPresentationTournament=asyncHandler(async(req,res)=>{
+  if(!validId(req.params.id))fail(404,'הטורניר לא נמצא');
+  const t=await Tournament.findOne({_id:req.params.id,engineVersion:'swiss-v1',source:'live',type:{$in:presentationTypes}});
+  if(!t)fail(404,'הטורניר לא נמצא');
+  const data=publicTournament(t,true);
+  data.rounds=data.rounds.map((round,i)=>({...round,roundId:String(t.rounds[i]._id),
+    timer:readRoundTimer(t.roundTimers?.get(String(round.number)))}));
+  res.set('Cache-Control','no-store').json(data);
+});
+
+export const updatePresentationTimers=asyncHandler(async(req,res)=>{
+  const {targets,action,durationSeconds}=req.body;
+  if(!Array.isArray(targets)||targets.length<1||targets.length>4||
+     targets.some(t=>!t||!validId(t.id)||!validId(t.roundId)||!Number.isInteger(t.roundNumber)||t.roundNumber<1||
+       !Number.isInteger(t.expectedTimerVersion)||t.expectedTimerVersion<0)||
+     new Set(targets.map(t=>t.id.toLowerCase())).size!==targets.length)fail(400,'בחירת טורנירים לא תקינה');
+  const updates=await mongoose.connection.transaction(async session=>{
+    const docs=await Tournament.find({_id:{$in:targets.map(t=>t.id)},type:{$in:presentationTypes},
+      source:'live',engineVersion:'swiss-v1',phase:'running',status:'upcoming'}).session(session);
+    if(docs.length!==targets.length)fail(409,'אחד הטורנירים אינו פעיל');
+    if(docs.length>1&&docs.some(t=>t.type!=='quarterly'))fail(400,'שליטה קבוצתית זמינה רק לטורנירי חוגים');
+    const selected=targets.map(target=>{
+      const tournament=docs.find(t=>String(t._id)===target.id.toLowerCase());
+      const round=tournament.rounds.at(-1);
+      if(!round||String(round._id)!==target.roundId.toLowerCase()||round.number!==target.roundNumber)fail(409,'אחד הסבבים השתנה. יש לרענן');
+      const stored=tournament.roundTimers?.get(String(round.number));
+      const timer=readRoundTimer(stored);
+      if(timer.version!==target.expectedTimerVersion)fail(409,'אחד הטיימרים השתנה. יש לרענן');
+      return {tournament,round,stored,timer};
+    });
+    const now=new Date();
+    let next;
+    try{next=changePresentationTimers(selected.map(s=>s.timer),action,durationSeconds,now);}
+    catch(error){fail(409,error.message);}
+    const saved=[];
+    for(let i=0;i<selected.length;i++){
+      const {tournament,round,stored}=selected[i];
+      const index=tournament.rounds.length-1,path='roundTimers.'+round.number;
+      const updated=await Tournament.findOneAndUpdate({_id:tournament._id,status:'upcoming',phase:'running',
+        ['rounds.'+index+'._id']:round._id,['rounds.'+(index+1)]:{$exists:false},
+        [path+'.version']:stored?.version==null?{$exists:false}:stored.version},
+        {$set:{[path]:next[i]}},{new:true,runValidators:true,session});
+      if(!updated)fail(409,'אחד הטיימרים השתנה. לא בוצע עדכון קבוצתי');
+      saved.push({tournament:updated,payload:dto(round.number,next[i],now)});
+    }
+    return saved;
+  });
+  for(const {tournament,payload} of updates)notifyRoundTimer(req,tournament,payload);
+  res.json(updates.map(({tournament,payload})=>({id:tournament.id,...payload})));
 });

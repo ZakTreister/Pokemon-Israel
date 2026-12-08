@@ -72,7 +72,8 @@ try {
   await act(async () => { renderer = mount(); });
   assert.equal(button().props['aria-label'], 'הגדל מסך ניהול טורניר');
   assert.equal(surface().props['data-fullscreen'], false);
-  assert.equal(renderer.root.findByProps({'data-page-back':'true'}).parent, button().parent?.parent);
+  const header=renderer.root.findByProps({'data-page-back':'true'}).parent;
+  assert.ok(header.findAllByType('button').includes(button()),'back and expand share a row');
   await act(async () => { input().props.onChange('2-1'); });
   assert.equal(input().props.value, '2-1');
 
@@ -113,7 +114,7 @@ try {
   const interTeam = await readFile('src/pages/manage/InterTeamManagePage.tsx', 'utf8');
   const matchEditor = await readFile('src/components/MatchEditor.tsx', 'utf8');
 
-  assert.match(club, /<FullscreenPairings enabled=\{club\} title=\{`ניהול טורניר/);
+  assert.match(club, /<FullscreenPairings title=\{`ניהול טורניר/);
   assert.match(club, /readOnly=\{readOnly\}/);
   assert.match(club, /round\.matches\.map/);
   assert.match(club, /group-data-\[fullscreen=true\]:!grid-cols-\[repeat\(auto-fit,minmax\(min\(100%,20rem\),1fr\)\)\]/);

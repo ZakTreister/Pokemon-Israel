@@ -2728,3 +2728,37 @@ test('obsolete weekly-series parameters cannot create or delete multiple tournam
   assert.ok(await Tournament.findById(other.id));
  }finally{await Tournament.deleteMany({title});}
 });
+
+test('projection clocks are atomic, round-scoped, staff-only and do not mutate pairings',async()=>{
+ const players=[new mongoose.Types.ObjectId(),new mongoose.Types.ObjectId()];
+ const date=new Date();
+ const common={title:'Projection atomic clock',description:'Test',date,location:'Hall',registrationDeadline:date,
+  type:'quarterly',engineVersion:'swiss-v1',source:'live',phase:'running',status:'upcoming',revision:7,currentParticipants:2,
+  playerParticipants:players.map((player,index)=>({player,nameSnapshot:'Player '+index})),
+  rounds:[{number:1,matches:[{table:1,player1:players[0],player2:players[1]}]}]};
+ const docs=await Tournament.create([common,common]);
+ try{
+  const snapshots=await Promise.all(docs.map(t=>ok('/tournaments/presentation/'+t.id)));
+  const targets=snapshots.map(t=>({id:t.id,roundId:t.rounds[0].roundId,roundNumber:1,expectedTimerVersion:0}));
+  const path='/tournaments/presentation/timers';
+  assert.equal((await request('/tournaments/presentation/'+docs[0].id,'GET',undefined,null)).status,401);
+  assert.equal((await request(path,'PUT',{targets,action:'start'},'player')).status,403);
+  assert.equal((await request(path,'PUT',{targets:[targets[0],{...targets[1],expectedTimerVersion:1}],action:'start'})).status,409);
+  assert.equal((await request(path,'PUT',{targets:[targets[0],{...targets[1],roundId:String(new mongoose.Types.ObjectId())}],action:'start'})).status,409);
+  const unchanged=await Tournament.find({_id:{$in:docs.map(t=>t._id)}});
+  assert.ok(unchanged.every(t=>!t.roundTimers?.get('1')));
+  const started=await ok(path,'PUT',{targets,action:'start'});
+  assert.equal(started.length,2);
+  assert.equal(started[0].timer.startedAt,started[1].timer.startedAt);
+  const publicClocks=await Promise.all(docs.map(t=>ok('/tournaments/'+t.id,'GET',undefined,null)));
+  assert.ok(publicClocks.every(t=>t.rounds[0].timer.status==='running'));
+  const saved=await Promise.all(docs.map(t=>Tournament.findById(t._id)));
+  for(let i=0;i<saved.length;i++){
+    assert.equal(saved[i].revision,7);
+    assert.deepEqual(saved[i].rounds[0].toObject(),docs[i].rounds[0].toObject());
+  }
+  assert.equal((await request(path,'PUT',{targets,action:'pause'})).status,409);
+  const paused=await ok(path,'PUT',{targets:targets.map(t=>({...t,expectedTimerVersion:1})),action:'pause'});
+  assert.equal(paused[0].timer.remainingSeconds,paused[1].timer.remainingSeconds);
+ }finally{await Tournament.deleteMany({_id:{$in:docs.map(t=>t._id)}});}
+});

@@ -1,16 +1,16 @@
 # Live round timers — staff management (2026-11-24)
 
 ## Scope and behavior
-- One shared `RoundTimer` UI is used in the **inter-team encounter** and **regular/club Swiss tournament** management screens. Internal one-team tournaments are unchanged.
+- One shared `RoundTimer` UI is used in inter-team, regular/club Swiss and internal one-team tournament management screens.
 - Every created round gets a server-persisted clock initially **ready and stopped**. Drawing pairings **never** starts it.
 - Staff can start, pause, resume, reset (only when stopped), and configure the clock from 1 second to 180 minutes (only when stopped). A new round inherits the preceding round's configured duration but remains ready until staff explicitly start it.
 - Expiry displays **00:00 / הזמן הסתיים** but never advances/closes the round or changes results. Staff can reset after pausing an expired running timer.
-- The timer appears above managed match tables and expands independently to a full-viewport overlay. The existing editable full-screen match presentation still works; Esc or the collapse icon closes the timer overlay.
+- The shared fullscreen coordinator allows one expanded area at a time. Management expansion retains the complete editor and hides site navigation; timer expansion displays the clock without controls. Expanded live projection displays clocks and matchups, while completed club projection retains final results and the prize raffle.
 - The UI derives remaining seconds from server-issued start timestamps plus a measured clock offset; it does not rely on a background browser interval for authoritative time.
 - All clock actions are server persisted. The current clock synchronizes to other staff via the already-authenticated tournament Socket.IO room (`tournament:timer:updated`) and reconciles over HTTP on mount and every 15 seconds.
 - Timer commands do not update the tournament structural revision, and the `roundTimers` Map is stored separately from `rounds`. Result/pairing writes that replace round arrays cannot overwrite running clocks.
 - Each round owns its own timer state and monotonically increasing version. The server rejects stale timer actions, non-staff access, completed tournaments, and attempts to change clocks for non-current rounds. On next-round generation or tournament close, the old timer is frozen if still running. A cancelled round's old map entry is replaced on a new round with the same number.
-- Public tournament pages are **not** subscribed to staff timer events.
+- Public club and inter-team pages refetch their read-only timer snapshot on public identifier-only socket updates, with HTTP fallback. Internal tournaments remain private.
 
 ## Staff HTTP API
 Both routes accept only authenticated judges/admins:
@@ -25,3 +25,9 @@ The response carries `roundNumber`, the canonical `timer` snapshot and `serverTi
 ## Verification
 - `server/tests/roundTimer.test.js` checks stopped initialization, timestamps across pause/resume, expiry, configurable duration, restrictions while running, and freezing the preceding clock.
 - Manual smoke test: run two judges in separate browsers; draw round 1, verify 50:00 stopped on both; start on one, verify both count down; pause, configure and resume from the other; expand the timer while match scores update; refresh; finish scores, draw the next round and verify its clock is stopped and inherits duration.
+
+## Projection
+- Authenticated `GET /api/tournaments/presentation/:id` returns the read-only presentation DTO, current round identity and server clock.
+- Authenticated `PUT /api/tournaments/presentation/timers` takes `{action, durationSeconds?, targets:[{id,roundId,roundNumber,expectedTimerVersion}]}`. A transaction updates all selected clocks at one server instant, or none. Multiple targets are limited to club tournaments (max four). `synchronize` explicitly resets mismatched clocks to a common stopped duration; selection and fullscreen do not write clocks. Socket updates emit after commit.
+- Internal management supports GET/PUT `/api/internal-tournaments/:id/rounds/:roundNumber/timer`.
+- URL stores selected tournament IDs and projection fullscreen only, not authoritative time.

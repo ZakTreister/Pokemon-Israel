@@ -73,3 +73,19 @@ export function stopRoundTimer(timer, now = new Date()) {
     version: (timer.version ?? 0) + 1,
   };
 }
+
+// Compare server deadlines rather than client render timestamps or version numbers.
+export function presentationTimerKey(timer) {
+  return JSON.stringify([timer.durationSeconds,timer.status,
+    timer.status==='running'&&timer.startedAt?new Date(timer.startedAt).getTime()+timer.remainingSeconds*1000:timer.remainingSeconds]);
+}
+export function changePresentationTimers(timers,action,durationSeconds,now=new Date()){
+  if(!timers.length)throw new Error('לא נבחרו טיימרים');
+  if(action==='synchronize'){
+    const ready=changeRoundTimer(createRoundTimer(),'configure',durationSeconds,now);
+    return timers.map(timer=>({...ready,version:timer.version+1}));
+  }
+  if(timers.some(timer=>presentationTimerKey(timer)!==presentationTimerKey(timers[0])))
+    throw new Error('הטיימרים אינם מסונכרנים. יש לסנכרן מחדש במפורש');
+  return timers.map(timer=>changeRoundTimer(timer,action,durationSeconds,now));
+}
