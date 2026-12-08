@@ -5,8 +5,7 @@ import Button from '../../components/ui/Button';
 import {FullscreenScope,FullscreenButton,useFullscreen} from '../../components/ui/Fullscreen';
 import {useConfirm} from '../../components/ui/ConfirmProvider';
 import PublicMatchCard from '../../components/tournaments/PublicMatchCard';
-import TournamentFinalResults from '../../features/tournaments/components/TournamentFinalResults';
-import { PrizeRaffleProjection } from '../../features/tournaments/components/PrizeRaffle';
+import TournamentFinalResults, { ProjectionStandingsCards } from '../../features/tournaments/components/TournamentFinalResults';
 import InterTeamScoreboard from '../../features/tournaments/components/InterTeamScoreboard';
 import PublicRoundBench from '../../features/tournaments/components/PublicRoundBench';
 import TournamentStandings from '../../features/tournaments/components/TournamentStandings';
@@ -83,6 +82,7 @@ function MainScreen(){
  const [loading,setLoading]=useState(multi);
  const [error,setError]=useState('');
  const [refreshIndex,setRefreshIndex]=useState(0);
+ const [view,setView]=useState<'tables'|'standings'>('tables');
  const setParamsRef=useRef(setParams);
  setParamsRef.current=setParams;
  useEffect(()=>{setParamsRef.current(current=>{const next=writeMainScreenState(current,{selected:multi?readMainScreenState(current,[id]).selected:[id],full});return next.toString()===current.toString()?current:next;},{replace:true,preventScrollReset:true});},[full,id,multi]);
@@ -110,7 +110,9 @@ function MainScreen(){
  const back=kind==='inter_team'?'/manage/inter-team/'+id:kind==='team_internal'?'/manage/tournaments/'+id:'/manage/tournaments/regular/'+id+(params.get('from')==='rounds'?'/rounds':'');
  const changeSelection=(next:string[])=>setParams(current=>writeMainScreenState(current,{selected:next,full}),{replace:true,preventScrollReset:true});
  const clockList=selected.flatMap(v=>clocks[v]&&!errors[v]?[clocks[v]]:[]);
- const completed=clockList.length===selected.length&&selected.length>0&&clockList.every(c=>c.data.lifecycle==='completed');
+ const activeCount=selected.length-clockList.filter(c=>c.data.lifecycle==='completed').length;
+ const canShowStandings=clockList.some(({data})=>data.lifecycle!=='completed'&&data.phase==='running'&&(data.rounds.at(-1)?.number??0)>=2);
+ const displayedView=canShowStandings?view:'tables';
  return <main className="w-full px-3 py-5 space-y-4" dir="rtl">
    <div className="space-y-3"><div className="flex items-center justify-between gap-2"><PageBackButton to={back} label="חזרה לניהול הטורניר"/>{!full&&<FullscreenButton full={false} onToggle={toggle} disabled={!selected.length} label="הגדל מסך הקרנה" exitLabel="צמצם מסך הקרנה"/>}</div><h1 className="text-2xl font-bold">מסך הקרנה</h1></div>
    {multi&&<fieldset className="border rounded-lg p-3 space-y-2"><legend className="font-bold px-2">בחר טורנירים פעילים (עד 4)</legend>
@@ -119,7 +121,15 @@ function MainScreen(){
    {selected.filter(v=>!available.some(t=>t.id===v)&&!loading).map(v=><Button key={v} variant="outline" size="sm" onClick={()=>changeSelection(selected.filter(x=>x!==v))}>הסר טורניר שאינו פעיל</Button>)}</fieldset>}
    <div className={full?'fixed inset-0 z-[45] bg-background text-foreground overflow-auto p-3 space-y-3':'relative space-y-3'}>
      {full&&<div className="flex justify-end"><FullscreenButton full onToggle={toggle} label="הגדל מסך הקרנה" exitLabel="צמצם מסך הקרנה"/></div>}
-     {!completed&&<ProjectionClock clocks={clockList} count={selected.length} presentationFull={full} refresh={()=>setRefreshIndex(v=>v+1)}/>}
+     {activeCount>0&&<div className={canShowStandings?'flex flex-wrap items-center gap-3':'block'}>
+       <div className={canShowStandings?'min-w-0 w-full sm:w-auto sm:max-w-lg':'w-full'}>
+         <ProjectionClock clocks={clockList} count={activeCount} presentationFull={full} refresh={()=>setRefreshIndex(v=>v+1)}/>
+       </div>
+       {canShowStandings&&<div role="group" aria-label="בחר תצוגת הקרנה" className="flex flex-wrap gap-2">
+         <Button type="button" aria-pressed={displayedView==='tables'} variant={displayedView==='tables'?'default':'outline'} onClick={()=>setView('tables')}>שולחנות</Button>
+         <Button type="button" aria-pressed={displayedView==='standings'} variant={displayedView==='standings'?'default':'outline'} onClick={()=>setView('standings')}>דירוג</Button>
+       </div>}
+     </div>}
      {!selected.length&&<p>בחר טורניר להצגת השולחנות.</p>}
      <div className="grid items-start gap-3" style={{gridTemplateColumns:'repeat('+Math.max(1,selected.length)+', minmax(0, 1fr))'}}>
      {selected.map(v=>{
@@ -128,8 +138,8 @@ function MainScreen(){
        {errors[v]&&<p role="alert" className="text-destructive">{errors[v]}</p>}
        {!data&&!errors[v]&&<p role="status">טוען טורניר…</p>}
        {!full&&data?.type==='inter_team'&&<InterTeamScoreboard sides={data.teamScore||[]}/>}
-       {data?.lifecycle==='completed'?(data.type==='quarterly'?<PrizeRaffleProjection id={v}><TournamentFinalResults rows={data.standings} compact/></PrizeRaffleProjection>:<TournamentFinalResults rows={data.standings} teamPlayers={data.teamPlayers} compact/>):data&&data.phase!=='running'?<p>הטורניר אינו פעיל כעת.</p>:round?<><p className="text-center font-semibold">סבב {round.number}</p><div className="grid gap-2" style={{gridTemplateColumns:'repeat('+(selected.length<=2?2:1)+', minmax(0, 1fr))'}}>{round.matches.slice().sort((a,b)=>a.table-b.table).map(match=><PublicMatchCard key={match.table} match={match} compact/>)}</div>{!full&&data?.type==='inter_team'&&<PublicRoundBench round={round}/>}</>:data?<p>ממתין לצימודי הסבב הראשון.</p>:null}
-       {!full&&data?.type==='team_internal'&&data.lifecycle!=='completed'&&data.standings.length>0&&<TournamentStandings rows={data.standings} teamPlayers/>}
+       {data?.lifecycle==='completed'?<TournamentFinalResults rows={data.standings} teamPlayers={data.teamPlayers} compact/>:data&&data.phase!=='running'?<p>הטורניר אינו פעיל כעת.</p>:round?<><p className="text-center font-semibold">סבב {round.number}</p>{displayedView==='standings'&&round.number>=2&&data?<ProjectionStandingsCards rows={data.standings}/>:<><div className="grid gap-2" style={{gridTemplateColumns:'repeat('+(selected.length<=2?2:1)+', minmax(0, 1fr))'}}>{round.matches.slice().sort((a,b)=>a.table-b.table).map(match=><PublicMatchCard key={match.table} match={match} compact/>)}</div>{!full&&data?.type==='inter_team'&&<PublicRoundBench round={round}/>}</>}</>:data?<p>ממתין לצימודי הסבב הראשון.</p>:null}
+       {!full&&displayedView==='tables'&&data?.type==='team_internal'&&data.lifecycle!=='completed'&&data.standings.length>0&&<TournamentStandings rows={data.standings} teamPlayers/>}
        </section>;
      })}</div>
    </div>
