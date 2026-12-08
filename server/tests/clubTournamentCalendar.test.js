@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   clubDateKey,
+  isTournamentDay,
   clubRegistrationOpen,
   tournamentLifecycle,
   isClubTournament,
@@ -33,4 +34,18 @@ test('team and inter-team events are never treated as club events', () => {
     assert.equal(isClubTournament(event), false);
     assert.equal(clubRegistrationOpen(event), false);
   }
+});
+
+test('event-day actions use the whole Israel calendar day, including winter and summer midnight', () => {
+  for (const [event, start, end] of [
+    ['2026-12-08T12:00:00Z', '2026-12-07T22:00:00Z', '2026-12-08T22:00:00Z'],
+    ['2026-07-08T12:00:00Z', '2026-07-07T21:00:00Z', '2026-07-08T21:00:00Z'],
+  ]) {
+    assert.equal(isTournamentDay(event, new Date(Date.parse(start) - 1)), false);
+    assert.equal(isTournamentDay(event, new Date(start)), true);
+    assert.equal(isTournamentDay(event, new Date(Date.parse(end) - 1)), true);
+    assert.equal(isTournamentDay(event, new Date(end)), false);
+  }
+  assert.equal(isTournamentDay(undefined), false);
+  assert.equal(isTournamentDay('invalid'), false);
 });

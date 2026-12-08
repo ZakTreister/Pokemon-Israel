@@ -209,7 +209,6 @@ export default function ManageDashboardPage() {
                 index
                 element={
                   <>
-                    <Button asChild className="mb-4"><Link to="/manage/check-in">קליטת משתתפים</Link></Button>
                     <ActiveInterTeamMeetings />
                     <LiveClubTournaments />
                     {admin && <AdminOverview />}

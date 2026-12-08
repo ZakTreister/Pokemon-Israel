@@ -1,5 +1,7 @@
+import { isTournamentDay } from '../../../shared/tournamentDomain.js';
 import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
+import Button from '../../components/ui/Button';
 import api from '../../services/api';
 import {requestError} from '../../utils/requestError';
 
@@ -18,6 +20,7 @@ export default function LiveClubTournaments(){
  },[]);
  if(!rows.length&&!error)return null;
  return <section className="space-y-3 mb-6" aria-label="טורנירי חוגים היום">
+   {rows.some(t=>isTournamentDay(t.date))&&<Button asChild className="mb-1"><Link to="/manage/check-in">קליטת משתתפים</Link></Button>}
    <h2 className="text-xl font-bold">טורנירי חוגים היום</h2>
    {error&&<p role="alert" className="text-destructive">{error}</p>}
    {rows.map(t=>{

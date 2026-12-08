@@ -171,7 +171,7 @@ export default function ClubParticipantsManager({
       {lateChoice&&<Modal title="קליטת מאחר" onClose={()=>setLateChoice(null)}><div className="space-y-3"><p>לאיזה סבב לצרף את {lateChoice.person.name}?</p><div className="flex flex-col gap-2"><Button onClick={()=>void checkIn(lateChoice.person,true,'current',lateChoice.round)}>הסבב הנוכחי ({lateChoice.round})</Button><Button variant="outline" onClick={()=>void checkIn(lateChoice.person,true,'next')}>הסבב הבא</Button><Button variant="ghost" onClick={()=>setLateChoice(null)}>ביטול</Button></div></div></Modal>}
       <div className="flex flex-wrap items-center gap-3">
         {startAction}
-        {(data?.canAdd||data?.canLateCheckIn)&&<Button variant="outline" disabled={pending!==null} onClick={()=>navigate('/manage/check-in',{state:{openScanner:true}})}>סרוק QR להגעה</Button>}
+        {data?.isEventDay&&(data.canAdd||data.canLateCheckIn)&&<Button variant="outline" disabled={pending!==null} onClick={()=>navigate('/manage/check-in',{state:{openScanner:true}})}>סרוק QR להגעה</Button>}
         {(data?.canAdd||data?.canLateAdd) && (
           <Button disabled={pending!==null} onClick={() => { setSearch(''); setLateAddChoice(null); setShowPicker(true); }}>
             <UserPlus size={16} className="ml-1" /> הוסף משתתף

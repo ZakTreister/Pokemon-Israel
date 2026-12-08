@@ -1,3 +1,4 @@
+import { isTournamentDay } from '../../../shared/tournamentDomain.js';
 import { isAxiosError } from 'axios';
 import TournamentDetailsEditButton from '../../features/tournaments/components/TournamentDetailsEditButton';
 import { subscribeTournament } from '../../services/tournamentLive';
@@ -415,8 +416,8 @@ export default function InternalTournamentPage({ mode = 'team', backAction }: { 
           <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
             <h2 className="text-xl sm:text-2xl font-bold">{tournament.title}</h2>
             {role==='admin'&&<TournamentDetailsEditButton id={id} onSaved={()=>{void reload();}}/>}
-            {(club||tournament.source==='live')&&<Button asChild variant="outline"><Link to={`/manage/main-screen/${id}?from=rounds&kind=${club?'quarterly':'team_internal'}`}>מסך הקרנה</Link></Button>}
-            {club&&!readOnly&&tournament.phase==='running'&&<Button asChild variant="outline"><Link to={`/manage/tournaments/regular/${id}`}>קליטת מאחרים</Link></Button>}
+            {isTournamentDay(tournament.date)&&<Button asChild variant="outline"><Link to={`/manage/main-screen/${id}?from=rounds&kind=${club?'quarterly':'team_internal'}`}>מסך הקרנה</Link></Button>}
+            {club&&isTournamentDay(tournament.date)&&!readOnly&&tournament.phase==='running'&&<Button asChild variant="outline"><Link to={`/manage/tournaments/regular/${id}`}>קליטת מאחרים</Link></Button>}
             {!club && (
               <Badge variant={tournament.practiceOnly ? 'warning' : 'info'}>
                 {tournament.practiceOnly

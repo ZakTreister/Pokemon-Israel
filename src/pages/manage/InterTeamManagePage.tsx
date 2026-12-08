@@ -1,3 +1,4 @@
+import { isTournamentDay } from '../../../shared/tournamentDomain.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import TournamentDetailsEditButton from '../../features/tournaments/components/TournamentDetailsEditButton';
 import { Link, useParams } from 'react-router-dom';
@@ -20,7 +21,7 @@ interface Participant {player:string;team:string;nameSnapshot:string}
 interface Match { _id:string; table:number;player1:string;player2:string; result:MatchResult|null; resultRevision?:number }
 interface Round {number:number;benchPlayerIds:string[];matches:Match[]}
 interface Meeting {
- id:string;title:string;phase:string;status:string;revision:number;
+ id:string;title:string;date:string;phase:string;status:string;revision:number;
  interTeamSides:{team:string;nameSnapshot:string;logoSnapshot:string}[];
  playerParticipants:Participant[];nextRoundParticipantIds:string[];
  rounds:Round[]; standings:{player:string;points:number;position:number}[];
@@ -196,7 +197,7 @@ export default function InterTeamManagePage({backAction}:{backAction?:ReactNode}
    <section className="space-y-5" dir="rtl">
    <header className="flex flex-wrap items-center justify-between gap-3">
      <div><h2 className="text-2xl font-extrabold">{data.title}</h2><p>{data.phase==='completed'?'הסתיים':data.phase==='running'?'🔴 LIVE':'בהכנה'}</p></div>
-     {data.phase==='running'&&<Button asChild variant="outline"><Link to={`/manage/main-screen/${id}?kind=inter_team`}>מסך הקרנה</Link></Button>}
+     {isTournamentDay(data.date)&&<Button asChild variant="outline"><Link to={`/manage/main-screen/${id}?kind=inter_team`}>מסך הקרנה</Link></Button>}
      {user?.role==='admin'&&<TournamentDetailsEditButton id={id} onSaved={()=>{void reload().catch(e=>setError(requestError(e)));}}/>}
    </header>
    {error&&<p role="alert" className="text-destructive">{error}</p>}

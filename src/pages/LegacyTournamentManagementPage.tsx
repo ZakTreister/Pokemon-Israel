@@ -16,7 +16,7 @@ import { useConfirm } from '../components/ui/ConfirmProvider';
 import ClubTournamentEditDialog from '../features/tournaments/components/ClubTournamentEditDialog';
 import ClubTournamentStartAction from '../features/tournaments/components/ClubTournamentStartAction';
 import ClubParticipantsManager, { type ClubAttendanceSummary } from '../features/tournaments/components/ClubParticipantsManager';
-import { clubDateKey, clubRegistrationOpen, isClubTournament } from '../../shared/tournamentDomain';
+import { clubDateKey, clubRegistrationOpen, isClubTournament, isTournamentDay } from '../../shared/tournamentDomain';
 
 export default function LegacyTournamentManagementPage() {
   const { id } = useParams<{ id: string }>();
@@ -229,7 +229,7 @@ export default function LegacyTournamentManagementPage() {
           <div className="border-b border-border pb-6">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
               <h1 className="text-3xl font-extrabold text-foreground">{activeTournament.title}</h1>
-              <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setEditingTournament(true)}>ערוך פרטים</Button>{clubTournament&&<Button variant="outline" onClick={()=>navigate(`/manage/main-screen/${id}`)}>מסך הקרנה</Button>}</div>
+              <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setEditingTournament(true)}>ערוך פרטים</Button>{clubTournament&&isTournamentDay(activeTournament.date)&&<Button variant="outline" onClick={()=>navigate(`/manage/main-screen/${id}`)}>מסך הקרנה</Button>}</div>
             </div>
             <p className="text-muted-foreground mb-4">{activeTournament.description}</p>
 
