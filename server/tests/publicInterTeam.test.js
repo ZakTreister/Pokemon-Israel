@@ -18,6 +18,7 @@ test('public meeting standings appear only after a full round and exclude unfini
   const finished = publicTournament(fixture([first]),true);
   assert.equal(finished.standings[0].points,3);
   assert.deepEqual(finished.standings.map(row=>row.matchesPlayed),[1,1]);
+  assert.deepEqual(finished.standings.map(row=>row.roundsCounted),[1,1]);
   assert.equal(finished.teamPlayers,true);
   const second = {number:2,matches:[match({...win,winner:'player2',score1:0,score2:2}),match(null)]};
   const live = publicTournament(fixture([first,second]),true);
@@ -108,11 +109,30 @@ test('public club match count updates with saved real matches, excluding byes an
   const pending=match(null);
   t.rounds=[{number:1,matches:[pending,{table:2,player1:'three',player2:null,result:{winner:'bye',score1:0,score2:0,drawnGames:0}}]}];
   const counts=()=>Object.fromEntries(publicTournament(t,true).standings.map(row=>[row.player,row.matchesPlayed]));
+  const roundsCounted=()=>Object.fromEntries(publicTournament(t,true).standings.map(row=>[row.player,row.roundsCounted]));
   assert.deepEqual(counts(),{one:0,two:0,three:0});
+  assert.deepEqual(roundsCounted(),{one:0,two:0,three:1});
   pending.result=win;
   assert.deepEqual(counts(),{one:1,two:1,three:0});
   t.rounds.push({number:2,matches:[match(null)]});
   assert.deepEqual(counts(),{one:1,two:1,three:0});
   t.rounds[1].matches[0].result=win;
   assert.deepEqual(counts(),{one:2,two:2,three:0});
+  assert.deepEqual(roundsCounted(),{one:2,two:2,three:1});
+});
+
+test('credited bench rounds count only for eligible ranked players and completed inter-team rounds',()=>{
+  const t=fixture([
+    {number:1,matches:[match(win)],benchPlayerIds:['bench-only']},
+    {number:2,matches:[{table:1,player1:'two',player2:'other',result:win}],benchPlayerIds:['one','bench-only']},
+    {number:3,matches:[{table:1,player1:'two',player2:'other',result:null}],benchPlayerIds:['one']},
+  ]);
+  t.playerParticipants=[...participants,{player:'other',nameSnapshot:'נוסף'},{player:'bench-only',nameSnapshot:'רק ספסל'}];
+  const row=publicTournament(t,true).standings.find(r=>r.player==='one');
+  assert.equal(row.points,6);
+  assert.equal(row.matchesPlayed,1);
+  assert.equal(row.roundsCounted,2);
+  assert.ok(!publicTournament(t,true).standings.some(r=>r.player==='bench-only'));
+  t.rounds[2].matches[0].result=win;
+  assert.equal(publicTournament(t,true).standings.find(r=>r.player==='one').roundsCounted,3);
 });

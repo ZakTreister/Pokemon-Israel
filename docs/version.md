@@ -882,3 +882,24 @@ Starts from main after PR #71 merged. Add the cumulative two-team scoreboard to 
 
 ## 2026-11-29 follow-up — public timer and played-only standings
 Based on main after PR #72 merged. Scope: read-only public round clock synchronized via existing identifier-only public updates, plus filtering Swiss public standings to Players who actually appear in matches, excluding bench-only and never-selected rows. User explicitly declined current-player activity checks for standings. Keep genuine played results and historical imports. No scoring or staff timer authority changes. Verification pending.
+
+
+---
+
+## Version 2026.12.1 — public credited-round count and consolidated release
+
+**Status:** `READY_FOR_DEVELOPMENT` — initial implementation committed to the version branch; full verification and release approval pending.  
+**Branch:** `release/2026.12.1`  
+**Implementation PR:** Not opened, at the owner's request. When requested, title it `[2026.12.1] Public tournament improvements` (adjust the descriptive suffix to the final scope).
+
+### Release workflow clarification (2026-12-08)
+- Keep one pending version branch per approved release batch and accumulate related changes there rather than opening a separate PR for each correction.
+- Use the canonical calendar version in the PR title, e.g. `[2026.12.1] ...`. GitHub's automatically assigned PR number is separate.
+- Do not merge or deploy during an active tournament without explicit approval. Do not open a PR for this version until requested.
+- After verification, record actual CI results and final implementation SHA, and update the status. Increment the calendar version for the next release batch.
+
+### Initial scope
+- Rename the public live standings column to סבבים; display the number of scored rounds included in the same ranking snapshot, including BYE and credited bench rounds, not unfinished matches or missed rounds.
+- Keep the existing matchesPlayed metric, point calculations, tie-breaks, and inter-team completed-round policy unchanged.
+- Bench-only players remain excluded from the personal standings until a real match has been completed.
+- Regression coverage for BYE, pending matches, credited bench rounds, and the live UI column. Full CI and browser verification pending.

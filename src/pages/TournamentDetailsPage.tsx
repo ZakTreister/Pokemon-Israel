@@ -148,7 +148,7 @@ export default function TournamentDetailsPage() {
           <section className="space-y-3" aria-live="polite">
             <h2 className="text-2xl font-bold">תוצאות נוכחיות</h2>
             {t.standings.length > 0
-              ? <TournamentStandings rows={t.standings} teamPlayers={t.teamPlayers} showMatchesPlayed={live} />
+              ? <TournamentStandings rows={t.standings} teamPlayers={t.teamPlayers} showRoundsCounted={live} />
               : <p role="status">הדירוג יוצג כאשר יהיו תוצאות זמינות.</p>}
           </section>
         )}

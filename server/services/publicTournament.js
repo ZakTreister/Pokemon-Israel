@@ -105,6 +105,16 @@ export function publicTournament(t, detail = false, eventCoverUrl = '') {
       : [];
     const completedRounds = (t.rounds || []).filter(round =>
       round.matches.length > 0 && round.matches.every(match => match.result));
+    // Count only rounds that contribute to this exact standings snapshot.
+    // Inter-team standings include credited bench rounds only after a completed round.
+    const creditedBenches = new Map();
+    if (type === 'inter_team' && t.engineVersion === 'swiss-v1' && lifecycle === 'active') {
+      for (const round of completedRounds) {
+        for (const player of new Set((round.benchPlayerIds || []).map(String))) {
+          creditedBenches.set(player, (creditedBenches.get(player) || 0) + 1);
+        }
+      }
+    }
     data.standings =
       lifecycle === 'upcoming' || (type === 'inter_team' && t.engineVersion === 'swiss-v1' && !completedRounds.length)
         ? []
@@ -118,6 +128,9 @@ export function publicTournament(t, detail = false, eventCoverUrl = '') {
               position: row.position,
               points: row.points,
               ...(Number.isInteger(row.matchesPlayed) ? {matchesPlayed: row.matchesPlayed} : {}),
+              ...(lifecycle === 'active' && Number.isInteger(row.matchesPlayed)
+                ? {roundsCounted: row.matchesPlayed + (row.byes || 0) + (creditedBenches.get(String(row.player)) || 0)}
+                : {}),
               ...(type === 'inter_team' ? {teamLogo: (t.interTeamSides || []).find(side => String(side.team) === participantTeams.get(String(row.player)))?.logoSnapshot || ''} : {}),
               omp: row.omp ?? null,
               gwp: row.gwp ?? null,
