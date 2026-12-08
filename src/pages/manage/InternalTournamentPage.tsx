@@ -409,8 +409,8 @@ export default function InternalTournamentPage({ mode = 'team' }: { mode?: 'team
         }}
       />}
       <div className="flex flex-wrap gap-3 justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-0 space-y-3">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
             <h2 className="text-xl sm:text-2xl font-bold">{tournament.title}</h2>
             {role==='admin'&&<TournamentDetailsEditButton id={id} onSaved={()=>{void reload();}}/>}
             {club&&<Button asChild variant="outline"><Link to={`/manage/main-screen/${id}?from=rounds`}>פתיחת מסך ראשי</Link></Button>}
@@ -428,7 +428,7 @@ export default function InternalTournamentPage({ mode = 'team' }: { mode?: 'team
               {tournament.teamNameSnapshot}
             </Link>
           )}
-          <p className="text-xs text-muted-foreground">
+          <p className="pt-1 text-xs text-muted-foreground">
             {new Date(tournament.date).toLocaleDateString('he-IL')} ·{' '}
             {tournament.currentParticipants} משתתפים ·{' '}
             {closed
