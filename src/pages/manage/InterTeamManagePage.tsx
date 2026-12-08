@@ -8,6 +8,7 @@ import type { TeamRosterPlayer } from '../../types/team';
 import { subscribeTournament } from '../../services/tournamentLive';
 import { requestError } from '../../utils/requestError';
 import InterTeamScoreboard from '../../features/tournaments/components/InterTeamScoreboard';
+import { PublicFinalResults } from '../../features/tournaments/components/TournamentFinalResults';
 import Button from '../../components/ui/Button';
 import MatchEditor from '../../components/MatchEditor';
 import FullscreenPairings from '../../components/tournaments/FullscreenPairings';
@@ -230,6 +231,7 @@ export default function InterTeamManagePage(){
    {round&&data.phase==='running'&&
      <RoundTimer key={`${id}:${round.number}`} tournamentId={id} roundNumber={round.number}
        endpoint={`/api/inter-team/${id}/rounds/${round.number}/timer`} notification={timerEvent}/>}
+   {data.phase==='completed'&&<PublicFinalResults id={id}/>}
    {round&&<section className="space-y-3">
      <div className="flex flex-wrap items-center justify-between gap-2">
        <h3 className="text-xl font-bold">סבב {round.number}</h3>

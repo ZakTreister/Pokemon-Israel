@@ -23,6 +23,8 @@ import RoundTimer from '../../components/tournaments/RoundTimer';
 import type { RoundTimerNotification } from '../../services/roundTimer';
 import TrialPlayerDialog from '../../components/tournaments/TrialPlayerDialog';
 import TournamentStandings from '../../features/tournaments/components/TournamentStandings';
+import { PublicFinalResults } from '../../features/tournaments/components/TournamentFinalResults';
+import { PrizeRaffleManager } from '../../features/tournaments/components/PrizeRaffle';
 import ParticipantList from '../../features/tournaments/components/ParticipantList';
 import {
   participantPlan,
@@ -638,7 +640,8 @@ export default function InternalTournamentPage({ mode = 'team' }: { mode?: 'team
           <h3 className="font-bold text-xl">
             {closed ? 'דירוג סופי' : 'דירוג נוכחי'}
           </h3>
-          <TournamentStandings rows={tournament.standings} />
+          {closed ? <PublicFinalResults id={id} /> : <TournamentStandings rows={tournament.standings} />}
+          {closed && club && tournament.source === 'live' && <PrizeRaffleManager key={id} id={id} />}
           <p className="text-xs text-muted-foreground">
             3 נקודות לניצחון, 1 לתיקו. שוברי שוויון: OMP, GWP, OGP. אחוזים שאינם
             ידועים בהזנה היסטורית מוצגים כ־—.
@@ -668,7 +671,7 @@ export default function InternalTournamentPage({ mode = 'team' }: { mode?: 'team
             )}
         />
       )}
-      {round && !resultsView && !pairingsView && (
+      {round && !resultsView && !closed && !pairingsView && (
         <div className="grid min-w-0 gap-3 xl:grid-cols-2 group-data-[fullscreen=true]:!grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))]">
           {round.matches.map((match) => (
             <MatchEditor

@@ -9,6 +9,7 @@ import { tournamentTypes, tournamentStatuses } from '../../shared/tournamentDoma
 import { requestError } from '../utils/requestError';
 import InterTeamScoreboard from '../features/tournaments/components/InterTeamScoreboard';
 import TournamentStandings from '../features/tournaments/components/TournamentStandings';
+import TournamentFinalResults from '../features/tournaments/components/TournamentFinalResults';
 import TournamentLiveIndicator from '../features/tournaments/components/TournamentLiveIndicator';
 import PublicRoundBench from '../features/tournaments/components/PublicRoundBench';
 import RoundTimer from '../components/tournaments/RoundTimer';
@@ -120,7 +121,7 @@ export default function TournamentDetailsPage() {
           <section className="space-y-3">
             <h2 className="text-2xl font-bold">דירוג סופי</h2>
             {t.standings.length
-              ? <TournamentStandings rows={t.standings} teamPlayers={t.teamPlayers} />
+              ? <TournamentFinalResults rows={t.standings} teamPlayers={t.teamPlayers} />
               : <p>טרם הוזן דירוג סופי לטורניר זה.</p>}
           </section>
         )}
