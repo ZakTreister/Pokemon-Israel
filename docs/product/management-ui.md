@@ -303,7 +303,7 @@ If a judge is assigned multiple teams, keep these three metrics scoped **per tea
 - All counts/rankings come from server-side count/group/summary queries or canonical derived competition results, not fetching entire Player/Team/Tournament collections just to calculate `.length`.
 - Reuse count and lifecycle semantics across lists, dashboards and soft-delete filters. Prefer one role-appropriate overview summary endpoint/shared query functions, avoiding repeated N+1 requests.
 - The official inter-team encounter engine/team standings are still future work. **They are not dependencies for `A26`.** Only the judge's `J2` league-position KPI remains pending official standings; do not synthesize it.
-- Preserve useful existing "nearest tournament" and team quick-operation context below the KPIs when applicable, without adding a fourth/seventh KPI.
+- Preserve team quick-operation context and today’s club tournament cards when applicable, without adding a fourth/seventh KPI. The admin overview no longer displays a separate nearest-tournament card.
 
 ## Player management table refinements — 2026.10.4
 In **ניהול → שחקנים**:
