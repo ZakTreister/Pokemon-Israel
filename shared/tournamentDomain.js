@@ -16,6 +16,11 @@ export function clubDateKey(value) {
   const part = type => parts.find(entry => entry.type === type).value;
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
+// Event-day actions are available for the full Israel calendar day, regardless of phase.
+export function isTournamentDay(value, now = new Date()) {
+  if (value == null || !Number.isFinite(new Date(value).getTime())) return false;
+  return clubDateKey(value) === clubDateKey(now);
+}
 export function isClubTournament(t) {
   return t.type === 'quarterly' || t.type == null;
 }

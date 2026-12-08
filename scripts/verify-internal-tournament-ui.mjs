@@ -53,6 +53,9 @@ try {
   );
   const { publicTournaments } = await load('services/publicTournaments.ts');
   publicTournaments.list = async () => [];
+  const { roundTimerApi } = await load('services/roundTimer.ts');
+  const { allStarsService } = await load('services/allStars.ts');
+  allStarsService.overview = async () => ({ standings: [], fixtures: [], recentMeetings: [] });
   const { default: teams } = await load('features/teams/teamsService.ts');
   teams.getTeachers = async () => [];
   const id = '012345678901234567890123';
@@ -86,6 +89,27 @@ try {
       player: p.id,
       nameSnapshot: `${p.firstName} ${p.lastName}`,
     })),
+  };
+  // Keep real timer rendering but provide deterministic HTTP snapshots in this UI fixture.
+  // Never allow a missing timer backend to introduce an unrelated alert.
+  roundTimerApi.get = async (endpoint) => {
+    const prefix = `/api/internal-tournaments/${id}/rounds/`;
+    assert.ok(endpoint.startsWith(prefix) && endpoint.endsWith('/timer'), endpoint);
+    const roundNumber = Number(endpoint.slice(prefix.length, -'/timer'.length));
+    assert.ok(serverState.rounds.some(round => round.number === roundNumber));
+    return {
+      roundNumber,
+      serverTime: new Date().toISOString(),
+      timer: { durationSeconds: 3000, remainingSeconds: 3000, status: 'ready', startedAt: null, version: 0 },
+    };
+  };
+  publicTournaments.get = async (requested) => {
+    assert.equal(requested, id);
+    return {
+      id, title: serverState.title, type: 'team_internal',
+      lifecycle: serverState.phase === 'completed' || serverState.status === 'completed' ? 'completed' : 'active',
+      standings: structuredClone(serverState.standings), teamPlayers: true,
+    };
   };
   teams.getTeam = async () => structuredClone(team);
   service.rankings = async () => ({ rankings: [] });
@@ -246,6 +270,7 @@ try {
     await flush();
   });
   const pageText = () => text(renderer.toJSON());
+  assert.equal(text(renderer.root.findByProps({ role: 'timer' })), '50:00', 'Round timer loads from the fixture');
   assert.ok(
     pageText().indexOf('טבלה') < pageText().indexOf('שולחן 1'),
   );
