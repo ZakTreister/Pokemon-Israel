@@ -37,13 +37,21 @@ export interface ClubParticipantsResponse {
   isEventDay?: boolean;
 }
 
+export interface ClubAttendanceSummary {
+  tournamentId: string;
+  arrived: number;
+  registered: number;
+}
+
 export default function ClubParticipantsManager({
   tournamentId,
   onChanged,
+  onAttendanceChange,
   startAction,
 }: {
   tournamentId: string;
   onChanged?: () => void;
+  onAttendanceChange?: (summary: ClubAttendanceSummary) => void;
   startAction?: ReactNode;
 }) {
   const { showConfirm } = useConfirm();
@@ -55,6 +63,7 @@ export default function ClubParticipantsManager({
   const [showPicker, setShowPicker] = useState(false);
   const [search, setSearch] = useState('');
   const [rosterSearch,setRosterSearch]=useState('');
+  const [onlyAbsent, setOnlyAbsent] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
@@ -79,6 +88,15 @@ export default function ClubParticipantsManager({
     });
     return () => { active = false; };
   }, [tournamentId]);
+
+  useEffect(() => {
+    if (data) onAttendanceChange?.({ tournamentId, arrived: data.registered.filter(person => !!person.checkedInAt).length, registered: data.registered.length });
+  }, [data, tournamentId, onAttendanceChange]);
+
+  const visibleRegistrants = (data?.registered ?? []).filter(person =>
+    (!onlyAbsent || !person.checkedInAt) &&
+    (!rosterSearch || person.name.includes(rosterSearch) || person.city.includes(rosterSearch)),
+  );
 
   const available = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('he-IL');
@@ -155,13 +173,15 @@ export default function ClubParticipantsManager({
           <CardTitle>רשימת משתתפים ({data?.registered.length ?? 0})</CardTitle>
         </CardHeader>
         <CardContent>
-          {data&&<div className="space-y-2 mb-3"><p>הגיעו: {data.registered.filter(r=>r.checkedInAt).length} מתוך {data.registered.length}{data.requireCheckIn&&" · רק מי שהגיע ייכלל בהגרלה"}</p><input className="border rounded-md p-2 w-full bg-background" aria-label="חפש ברשימת נרשמים" placeholder="חפש ילד לפי שם או עיר" value={rosterSearch} onChange={e=>setRosterSearch(e.target.value)}/></div>}
+          {data&&<div className="space-y-2 mb-3"><p>הגיעו: {data.registered.filter(r=>r.checkedInAt).length} מתוך {data.registered.length}{data.requireCheckIn&&" · רק מי שהגיע ייכלל בהגרלה"}</p><div className="flex flex-wrap items-center gap-2"><input className="border rounded-md p-2 flex-1 min-w-0 bg-background" aria-label="חפש ברשימת נרשמים" placeholder="חפש ילד לפי שם או עיר" value={rosterSearch} onChange={e=>setRosterSearch(e.target.value)}/><Button type="button" variant={onlyAbsent?'default':'outline'} size="sm" aria-pressed={onlyAbsent} onClick={()=>setOnlyAbsent(value=>!value)}>{onlyAbsent?'הצג את כולם':'הצג רק מי שלא הגיע'} ({onlyAbsent?data.registered.length:data.registered.filter(person=>!person.checkedInAt).length})</Button></div></div>}
           {loading && <p role="status">טוען משתתפים…</p>}
           {error && <p role="alert" className="text-destructive">{error}</p>}
           {!loading && data && (!data.registered.length
             ? <p className="text-muted-foreground">אין משתתפים רשומים עדיין</p>
-            : <div className="space-y-2">
-                {data.registered.filter(person=>!rosterSearch||person.name.includes(rosterSearch)||person.city.includes(rosterSearch)).map((person, index) => (
+            : !visibleRegistrants.length
+              ? <p className="text-muted-foreground">{onlyAbsent&&!rosterSearch?'כל המשתתפים הגיעו':'לא נמצאו משתתפים התואמים לסינון'}</p>
+              : <div className="space-y-2">
+                {visibleRegistrants.map((person, index) => (
                   <div key={person.key} className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-md border border-border">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm text-muted-foreground">#{index + 1}</span>

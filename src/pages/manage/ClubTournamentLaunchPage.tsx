@@ -4,11 +4,12 @@ import { publicTournaments, type PublicTournament } from '../../services/publicT
 import { requestError } from '../../utils/requestError';
 import ClubTournamentStartAction from '../../features/tournaments/components/ClubTournamentStartAction';
 import Button from '../../components/ui/Button';
-import ClubParticipantsManager from '../../features/tournaments/components/ClubParticipantsManager';
+import ClubParticipantsManager, { type ClubAttendanceSummary } from '../../features/tournaments/components/ClubParticipantsManager';
 export default function ClubTournamentLaunchPage() {
   const { id = '' } = useParams();
   const [tournament, setTournament] = useState<PublicTournament | null>(null);
   const [error, setError] = useState('');
+  const [attendance, setAttendance] = useState<ClubAttendanceSummary | null>(null);
   useEffect(() => {
     let active = true;
     setError('');
@@ -31,7 +32,8 @@ export default function ClubTournamentLaunchPage() {
         <Button asChild variant="outline"><Link to={`/manage/main-screen/${id}`}>פתיחת מסך ראשי</Link></Button>
         <p>{new Date(tournament.date).toLocaleDateString('he-IL')} · {tournament.location}</p>
         <p>{tournament.currentParticipants} שחקנים רשומים</p>
-        <ClubParticipantsManager tournamentId={id}
+        <p aria-live="polite">הגיעו: {attendance && attendance.tournamentId === id ? `${attendance.arrived} / ${attendance.registered}` : '—'}</p>
+        <ClubParticipantsManager key={id} tournamentId={id} onAttendanceChange={setAttendance}
           startAction={<ClubTournamentStartAction tournament={tournament} />}
           onChanged={() => { void publicTournaments.get(id).then(setTournament); }} />
       </>}

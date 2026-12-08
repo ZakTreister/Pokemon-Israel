@@ -5,7 +5,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../hooks/redux';
 import { fetchTournamentById, registerForTournament, unregisterFromTournament, clearError } from '../features/tournaments/tournamentsSlice';
 import { fetchDecks } from '../features/decks/decksSlice';
-import { Calendar, MapPin, User, Trophy, Medal, Award } from 'lucide-react';
+import { Calendar, MapPin, User, UserCheck, Trophy, Medal, Award } from 'lucide-react';
 import Button from '../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import type { Deck } from '../types/deck';
@@ -15,7 +15,7 @@ import { useToast } from '../components/ui/ToastProvider';
 import { useConfirm } from '../components/ui/ConfirmProvider';
 import ClubTournamentEditDialog from '../features/tournaments/components/ClubTournamentEditDialog';
 import ClubTournamentStartAction from '../features/tournaments/components/ClubTournamentStartAction';
-import ClubParticipantsManager from '../features/tournaments/components/ClubParticipantsManager';
+import ClubParticipantsManager, { type ClubAttendanceSummary } from '../features/tournaments/components/ClubParticipantsManager';
 import { clubDateKey, clubRegistrationOpen, isClubTournament } from '../../shared/tournamentDomain';
 
 export default function LegacyTournamentManagementPage() {
@@ -31,6 +31,7 @@ export default function LegacyTournamentManagementPage() {
   const { decks } = useAppSelector((state) => state.decks);
   const { isAuthenticated, user } = useAppSelector((state) => state.auth);
   const [editingTournament, setEditingTournament] = useState(false);
+  const [attendance, setAttendance] = useState<ClubAttendanceSummary | null>(null);
 
   const isAdmin = user?.role === 'admin';
   // Public tournament responses deliberately omit child/registration details.
@@ -232,7 +233,7 @@ export default function LegacyTournamentManagementPage() {
             </div>
             <p className="text-muted-foreground mb-4">{activeTournament.description}</p>
 
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            <div className={`grid grid-cols-2 ${clubTournament ? 'md:grid-cols-4' : 'md:grid-cols-3'} gap-4`}>
               <div className="flex items-center gap-2">
                 <Calendar className="h-5 w-5 text-blue-500" />
                 <div>
@@ -256,6 +257,13 @@ export default function LegacyTournamentManagementPage() {
                   <p className="font-bold text-foreground">{activeTournament.currentParticipants}{!clubTournament && ` / ${activeTournament.maxParticipants}`}</p>
                 </div>
               </div>
+              {clubTournament && <div className="flex items-center gap-2">
+                <UserCheck className="h-5 w-5 text-blue-500" />
+                <div>
+                  <p className="text-sm text-muted-foreground">הגיעו</p>
+                  <p className="font-bold text-foreground" aria-live="polite">{attendance && attendance.tournamentId === id ? `${attendance.arrived} / ${attendance.registered}` : '—'}</p>
+                </div>
+              </div>}
             </div>
           </div>
 
@@ -385,7 +393,9 @@ export default function LegacyTournamentManagementPage() {
           {clubTournament && id && (
             <ClubParticipantsManager
               startAction={<ClubTournamentStartAction tournament={activeTournament} />}
+              key={id}
               tournamentId={id}
+              onAttendanceChange={setAttendance}
               onChanged={() => {
                 void api.get<Tournament>(`/api/tournaments/management/legacy/${id}`)
                   .then(({ data }) => setManagedTournament(data));
