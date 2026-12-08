@@ -3,6 +3,32 @@ import jsQR from 'jsqr';
 import Button from '../../../components/ui/Button';
 import Modal from '../../../components/ui/Modal';
 
+type CameraCapabilities = MediaTrackCapabilities & {
+  focusMode?: string[];
+  zoom?: {min:number;max:number};
+};
+type CameraConstraintSet = MediaTrackConstraintSet & {focusMode?:string;zoom?:number};
+
+// Camera controls are optional: unsupported hardware or denied zoom must not prevent scanning.
+async function configureScannerCamera(track:MediaStreamTrack|undefined){
+  if(!track?.getCapabilities||!track.applyConstraints)return;
+  try{
+    const capabilities=track.getCapabilities() as CameraCapabilities;
+    const advanced:CameraConstraintSet[]=[];
+    if(capabilities.focusMode?.includes('continuous'))advanced.push({focusMode:'continuous'});
+    const zoom=capabilities.zoom;
+    if(zoom&&Number.isFinite(zoom.min)&&Number.isFinite(zoom.max)&&zoom.min<=zoom.max){
+      advanced.push({zoom:Math.min(zoom.max,Math.max(zoom.min,1))});
+    }
+    if(advanced.length){
+      const current=track.getConstraints();
+      await track.applyConstraints({...current,advanced:[...(current.advanced??[]),...advanced]});
+    }
+  }catch{
+    // Keep the working camera stream with its default settings.
+  }
+}
+
 const ticketPattern=/^CS:[A-F0-9]{32}$/i;
 const ticketToken=(value:string)=>ticketPattern.test(value.trim())?value.trim().toUpperCase():null;
 export default function TicketScanner({onClose,onScan}:{onClose:()=>void;onScan:(token:string)=>void}){
@@ -25,16 +51,18 @@ export default function TicketScanner({onClose,onScan}:{onClose:()=>void;onScan:
    let element:HTMLVideoElement|null=null;
    const canvas=document.createElement('canvas');
    const context=canvas.getContext('2d',{willReadFrequently:true});
-   let lastScan=-Infinity,lastForeignNotice=-Infinity;
+   let lastScan=-Infinity,lastForeignNotice=-Infinity,scanCount=0;
    const stop=()=>{stream?.getTracks().forEach(t=>t.stop());if(element)element.srcObject=null;};
    async function start(){
      if(!navigator.mediaDevices?.getUserMedia||!context){setNotice('סריקת מצלמה אינה זמינה בדפדפן זה. אפשר להזין את הקוד ידנית.');setCamera(false);return;}
      try{
-       stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+       stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false});
        if(disposed){stop();return;}
        element=video.current;
        if(!element)throw new Error('camera unavailable');
        element.srcObject=stream;await element.play();
+       if(disposed)return;
+       await configureScannerCamera(stream.getVideoTracks()[0]);
        if(disposed)return;
        setNotice('כוונו את המצלמה לקוד ה-QR בכרטיס הכניסה.');
        const scan=(now:number)=>{
@@ -47,7 +75,8 @@ export default function TicketScanner({onClose,onScan}:{onClose:()=>void;onScan:
              const width=Math.max(1,Math.round(element.videoWidth*scale)),height=Math.max(1,Math.round(element.videoHeight*scale));
              if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
              context.drawImage(element,0,0,width,height);
-             const result=jsQR(context.getImageData(0,0,width,height).data,width,height,{inversionAttempts:'attemptBoth'});
+             // Prefer the normal black-on-white ticket; periodically retain inverted-code compatibility.
+             const result=jsQR(context.getImageData(0,0,width,height).data,width,height,{inversionAttempts:++scanCount%5===0?'attemptBoth':'dontInvert'});
              if(result){
                const token=ticketToken(result.data);
                if(token){delivered.current=true;stop();setCamera(false);callback.current(token);return;}
