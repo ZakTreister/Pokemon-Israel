@@ -122,13 +122,15 @@ test('registration failures expose safe codes and known validation fields only',
  assert.doesNotMatch(registrationFailureReason(new Error('private@example.test')),/private/);
 });
 
-import {canTransferTicket} from '../controllers/clubParticipantsController.js';
+import {assertClubEventDay,canTransferTicket} from '../controllers/clubParticipantsController.js';
 import {ExternalRegistration} from '../models/registrationIntegrationModel.js';
 test('ticket transfer compares calendar days in Israel and excludes started or non-club tournaments',()=>{
  const now=new Date('2026-12-10T08:00:00Z');
  const a={_id:'a',type:'quarterly',status:'upcoming',date:'2026-12-09T22:00:00Z'};
  const b={...a,_id:'b',date:'2026-12-10T20:00:00Z'};
  assert.equal(canTransferTicket(a,b,now),true);
+ assert.equal(canTransferTicket(a,b,new Date('2026-12-09T21:59:59Z')),false);
+ assert.equal(canTransferTicket(a,b,new Date('2026-12-10T22:00:00Z')),false);
  assert.equal(canTransferTicket(a,{...b,date:'2026-12-10T22:00:00Z'},now),false);
  assert.equal(canTransferTicket(a,a,now),false);
  assert.equal(canTransferTicket(a,{...b,phase:'running'},now),false);
@@ -176,4 +178,18 @@ test('tournament schedule hours can be used in subject and body without affectin
  const rendered=renderTicket(template,{...testValues,doorsOpenTime:'13:00',gamesStartTime:'13:30',estimatedEndTime:'17:00'},token);
  assert.equal(rendered.subject,'משחקים 13:30');
  assert.match(rendered.html,/13:00 \| 13:30 \| 17:00/);
+});
+
+test('check-in rejects early and late scans at Israel calendar boundaries',()=>{
+ for(const [date,start,end] of [
+   ['2026-12-10T12:00:00Z','2026-12-09T22:00:00Z','2026-12-10T22:00:00Z'],
+   ['2026-07-10T12:00:00Z','2026-07-09T21:00:00Z','2026-07-10T21:00:00Z'],
+ ]){
+   const tournament={date,status:'upcoming',type:'quarterly',requireCheckIn:true};
+   const wrongDay=error=>error.statusCode===409&&error.code==='CHECK_IN_WRONG_DAY'&&error.message.includes('ההגעה לא סומנה');
+   assert.throws(()=>assertClubEventDay(tournament,new Date(Date.parse(start)-1)),wrongDay);
+   assert.doesNotThrow(()=>assertClubEventDay(tournament,new Date(start)));
+   assert.doesNotThrow(()=>assertClubEventDay(tournament,new Date(Date.parse(end)-1)));
+   assert.throws(()=>assertClubEventDay(tournament,new Date(end)),wrongDay);
+ }
 });

@@ -7,7 +7,7 @@ import {withRegistrationLock} from '../services/registrationSync.js';
 import Tournament from '../models/tournamentModel.js';
 import Player from '../models/playerModel.js';
 import User from '../models/userModel.js';
-import { clubRegistrationOpen, isClubTournament, clubDateKey } from '../../shared/tournamentDomain.js';
+import { clubRegistrationOpen, isClubTournament, isTournamentDay } from '../../shared/tournamentDomain.js';
 import { notifyTournament } from '../services/tournamentLive.js';
 import {lateRoundChoice,planLateClubArrival} from '../services/lateClubArrival.js';
 
@@ -77,7 +77,15 @@ async function registeredRoster(tournament,session=null) {
   return { registered, registeredPlayerIds };
 }
 
-const lateAddOpen = t => t.status === 'upcoming' && t.phase === 'running' && t.source === 'live' && t.engineVersion === 'swiss-v1';
+// Registration may open in advance, but attendance can only be recorded on the event day.
+export function assertClubEventDay(t, now = new Date()) {
+  if (!isTournamentDay(t.date, now)) {
+    const date = new Date(t.date);
+    const display = Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat('he-IL', {timeZone:'Asia/Jerusalem',day:'numeric',month:'numeric',year:'numeric'}).format(date) : 'תאריך לא תקין';
+    fail(409, 'ניתן לסמן הגעה רק ביום הטורניר ('+display+'). ההגעה לא סומנה.', 'CHECK_IN_WRONG_DAY');
+  }
+}
+const lateAddOpen = t => isTournamentDay(t.date) && t.status === 'upcoming' && t.phase === 'running' && t.source === 'live' && t.engineVersion === 'swiss-v1';
 const lateCheckInOpen = t => t.requireCheckIn && lateAddOpen(t);
 
 // Shared pairing and participant changes for both registered and walk-in late arrivals.
@@ -135,7 +143,7 @@ export const getClubParticipants = asyncHandler(async (req, res) => {
     registered,
     removed:removed.map(row=>({id:String(row._id),source:row.source,registrationId:String(row.registrationId),playerId:row.playerId?String(row.playerId):null,name:row.name,city:row.city,removedAt:row.removedAt})),
     requireCheckIn: !!tournament.requireCheckIn,
-    isEventDay: clubDateKey(tournament.date)===clubDateKey(new Date()),
+    isEventDay: isTournamentDay(tournament.date),
     available: (clubRegistrationOpen(tournament)||lateAddOpen(tournament)) ? availablePlayers
       .filter(player => !player.user || !excludedUsers.has(String(player.user)))
       .map(player => ({
@@ -157,7 +165,7 @@ export const addClubParticipant = asyncHandler(async (req, res) => {
   if (!clubRegistrationOpen(tournament,now)&&!late) fail(409, 'ההרשמה לטורניר נסגרה');
   const { playerId } = req.body;
   // Staff walk-ins on the event day arrive immediately; advance signups do not.
-  const arrived=late||clubDateKey(tournament.date)===clubDateKey(now);
+  const arrived=isTournamentDay(tournament.date,now);
   if (!isId(playerId)) fail(400, 'מזהה שחקן לא תקין');
   const player = await Player.findById(playerId);
   if (!player || !player.isActive || !['quarterly', 'team'].includes(player.playerType))
@@ -273,6 +281,8 @@ export const setClubCheckIn = asyncHandler(async (req,res)=>{
   const tournament=await getClub(req.params.id);
   const {source,registrationId}=req.params;
   if(!isId(registrationId)||!['user','player'].includes(source)||typeof req.body.arrived!=='boolean') fail(400,'נתוני הגעה לא תקינים');
+  // Allow removing an erroneous advance check-in while registration is open.
+  if (req.body.arrived) assertClubEventDay(tournament);
   if (lateCheckInOpen(tournament) && req.body.arrived) {
     const {registered}=await registeredRoster(tournament);
     const person=registered.find(row=>row.source===source&&row.registrationId===registrationId);
@@ -303,7 +313,7 @@ async function findTicket(token,session=null){
 const rosterPath=person=>person.source==='user'?['participants','user']:['clubRegistrations','player'];
 const openRevision=t=>({_id:t._id,revision:t.revision,status:'upcoming',engineVersion:{$ne:'swiss-v1'},phase:{$nin:['running','completed']}});
 export function canTransferTicket(from,to,now=new Date()){
-  return String(from._id)!==String(to._id)&&clubRegistrationOpen(from,now)&&clubRegistrationOpen(to,now)&&clubDateKey(from.date)===clubDateKey(to.date);
+  return String(from._id)!==String(to._id)&&isTournamentDay(from.date,now)&&isTournamentDay(to.date,now)&&clubRegistrationOpen(from,now)&&clubRegistrationOpen(to,now);
 }
 async function ticketPerson(record,tournament,session=null){
   const {registered}=await registeredRoster(tournament,session);
@@ -325,6 +335,7 @@ async function ticketResult(tournament,person,alreadyArrived,extra={}){
 export const checkInTicket=asyncHandler(async(req,res)=>{
   const record=await findTicket(req.body.token);
   const tournament=await getClub(String(record.tournamentId));
+  assertClubEventDay(tournament);
   if(!tournament.requireCheckIn||(!clubRegistrationOpen(tournament)&&!lateCheckInOpen(tournament)))fail(409,'אין אפשרות לסמן הגעה לטורניר זה כעת');
   const person=await ticketPerson(record,tournament);
   const alreadyArrived=!!person.checkedInAt;
@@ -356,6 +367,8 @@ export const transferTicket=asyncHandler(async(req,res)=>{
     if(String(record.tournamentId)!==expectedTournamentId)fail(409,'שיוך הכרטיס השתנה. יש לסרוק שוב');
     const from=await getClub(String(record.tournamentId),session);
     const to=await getClub(targetTournamentId,session);
+    assertClubEventDay(from);
+    assertClubEventDay(to);
     if(!canTransferTicket(from,to))fail(409,'ניתן להעביר רק בין טורנירי חוגים פתוחים באותו יום');
     const person=await ticketPerson(record,from,session);
     if(!person.checkedInAt)fail(409,'יש לסמן הגעה לפני העברה');

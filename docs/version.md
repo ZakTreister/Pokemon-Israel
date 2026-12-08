@@ -903,3 +903,8 @@ Based on main after PR #72 merged. Scope: read-only public round clock synchroni
 - Keep the existing matchesPlayed metric, point calculations, tie-breaks, and inter-team completed-round policy unchanged.
 - Bench-only players remain excluded from the personal standings until a real match has been completed.
 - Regression coverage for BYE, pending matches, credited bench rounds, and the live UI column. Full CI and browser verification pending.
+
+### Event-day check-in enforcement
+- A ticket scan or manual positive check-in must be rejected by the server outside the assigned tournament's Israel calendar day, before attendance mutations, even when advance registration is open or the ticket was previously scanned. Ticket transfers require both tournaments to be today. Late admission is day-bound as well.
+- Advance registration stays open under existing rules; erroneous advance attendance can be manually cleared while registration is open. No automatic retroactive database changes.
+- Show the scheduled date in the rejection message; cover winter/summer midnight and advance ticket transfer in regression tests. Verification pending.
