@@ -3,8 +3,7 @@
 This repository is the Cardschool IL Pokémon league and tournament system.
 
 ## Source of truth
-Before implementing a feature, read `docs/version.md` first, then the relevant files under `docs/product/`, `docs/architecture/`, and `docs/decisions.md`.
-For substantial work, also read the active execution plan under `docs/exec-plans/active/`.
+Start with [docs/README.md](docs/README.md), then only relevant current product/architecture documents. For release work check [docs/version.md](docs/version.md). Latest explicit owner requirements override older text; code and tests establish implemented behavior. Resolve disagreements within approved scope. Historical plans/decisions are reference only; do not read them by default or resurrect retired features.
 
 ### Version workflow
 `docs/version.md` is the canonical implementation-batch tracker.
@@ -38,7 +37,7 @@ Current product decisions override older code, comments, and earlier implementat
 - Backend authorization is authoritative; hiding UI is not sufficient.
 - Tournament state must be server-persisted. The browser must not be the canonical tournament state.
 - Use the existing Socket.IO infrastructure for live tournament synchronization when possible; do not make manual “refresh from server” UX part of the normal workflow.
-- Do not create login accounts for children in Stage A.
+- Do not create login accounts for children without explicit approval of a new feature.
 - Prefer Player references for new tournament-domain work; legacy User-based tournament data must remain backward compatible until migrated intentionally.
 - Ranking data should be derived from tournament/result records, not manually maintained counters, unless a spec explicitly says otherwise.
 - Do not fabricate competitive statistics that cannot be derived from real data.
@@ -47,27 +46,8 @@ Current product decisions override older code, comments, and earlier implementat
 - Run the existing build/lint/tests after implementation. As formatting and CI checks are added, treat those checks as required too.
 - Keep changes focused and report the commit SHA when finished.
 
-## Important product documents
-- `docs/product/overview.md`
-- `docs/product/teams.md`
-- `docs/product/players.md`
-- `docs/product/tournaments.md`
-- `docs/product/rankings.md`
-- `docs/product/badges-seasons.md`
-- `docs/product/homepage.md`
-- `docs/product/news-events.md`
-- `docs/product/navigation-content.md`
-- `docs/product/management-ui.md`
-- `docs/product/internal-tournament-ui.md`
-- `docs/architecture/frontend-standards.md`
-- `docs/architecture/security.md`
-- `docs/architecture/permissions.md`
-- `docs/architecture/media-upload.md`
-- `docs/decisions.md`
-
-## Active execution plan
-Read `docs/exec-plans/active/stage-a.md` before implementing Stage A or Stage A corrections.
-
+## Documentation maintenance
+The index is the single map of current specs, engineering, testing, roadmap and history. Keep one authoritative requirement per topic. Replace superseded text in place; preserve history in Git. Move deferred ideas to roadmap, not active specs. Do not treat archived Stage A as a standing task list.
 
 ## Efficient implementation and verification
 Use the smallest useful verification loop while developing a version.
@@ -106,7 +86,7 @@ If the full suite finds a failure:
 4. rerun the full final verification only after the focused failure is resolved
 
 ### Reading and refactoring efficiency
-- At the start of a numbered version, read `AGENTS.md`, `docs/version.md`, and the relevant referenced product/architecture/decision docs.
+- At the start of a numbered version, read `AGENTS.md`, `docs/README.md`, `docs/version.md` and only relevant current product/architecture documents.
 - During subsequent feature batches in the same version, reread only documents needed for that batch unless a dependency is unclear.
 - Do not repeatedly reread unrelated project docs.
 - Refactor only when required for the approved feature, to remove real duplication, or to establish an already-approved shared boundary.
