@@ -4,6 +4,7 @@ import TournamentSummaryRow from '../../features/tournaments/components/Tourname
 import TournamentFilters from '../../features/tournaments/components/TournamentFilters';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Pencil } from 'lucide-react';
 import api from '../../services/api';
 import { useAppSelector } from '../../hooks/redux';
 import { requestError } from '../../utils/requestError';
@@ -90,8 +91,8 @@ export default function ManageTournaments() {
               tournament={t}
               actions={
                 <>
-                  {user?.role==='admin'&&<Button size="sm" variant="outline" onClick={()=>setEditing(t)}>ערוך פרטים</Button>}
-                  {t.eventId && <Button asChild size="sm" variant="outline"><Link to={`/manage/events/${t.eventId}`}>אירוע משויך</Link></Button>}
+                  {user?.role==='admin'&&<Button size="icon" variant="outline" aria-label="ערוך פרטים" title="ערוך פרטים" onClick={()=>setEditing(t)}><Pencil size={16} aria-hidden="true" /></Button>}
+                  {t.eventId && <Button asChild size="sm" variant="outline"><Link to={`/manage/events/${t.eventId}`}>לאירוע</Link></Button>}
                   <Button asChild size="sm" variant="outline">
                     <Link
                       to={{pathname:
