@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import TournamentStandings from './TournamentStandings';
 import type { Standing } from '../../../types/internalTournament';
 import type { Deck } from '../../../types/deck';
@@ -7,11 +7,11 @@ import { requestError } from '../../../utils/requestError';
 
 type Row = Standing & { deck?: Deck | null };
 
-export default function TournamentFinalResults({ rows, teamPlayers = false, compact = false }: {
-  rows: Row[]; teamPlayers?: boolean; compact?: boolean;
+export default function TournamentFinalResults({ rows, teamPlayers = false, compact = false, afterPodium }: {
+  rows: Row[]; teamPlayers?: boolean; compact?: boolean; afterPodium?: ReactNode;
 }) {
   // The order and positions are supplied by the existing final standings.
-  if (!rows.length) return <p>טרם הוזן דירוג סופי לטורניר זה.</p>;
+  if (!rows.length) return <><p>טרם הוזן דירוג סופי לטורניר זה.</p>{afterPodium}</>;
   const top = rows.filter(row => row.position >= 1 && row.position <= 3);
   // Places 4–8 need their own highlight only in the compact projection.
   // On management and public pages the full standings already show them.
@@ -34,6 +34,7 @@ export default function TournamentFinalResults({ rows, teamPlayers = false, comp
           </div>)}
       </div>)}
     </div>
+    {afterPodium}
     {!!rest.length && <div className="rounded-lg border bg-card p-3 space-y-2">
       <h4 className="font-bold text-center">⭐ TOP 8 · מקומות 4–8</h4>
       {rest.map(row => <div key={row.player} className="flex items-center gap-2 border-b last:border-0 py-2">
@@ -48,7 +49,7 @@ export default function TournamentFinalResults({ rows, teamPlayers = false, comp
 }
 
 // Mounted only after completion; consumes the same final projection as spectators.
-export function PublicFinalResults({ id }: { id: string }) {
+export function PublicFinalResults({ id, afterPodium }: { id: string; afterPodium?: ReactNode }) {
   const [data, setData] = useState<PublicTournament | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -59,8 +60,8 @@ export function PublicFinalResults({ id }: { id: string }) {
     }).catch(e => { if (active) setError(requestError(e)); });
     return () => { active = false; };
   }, [id, attempt]);
-  if (error) return <div role="alert">{error} <button type="button" className="underline" onClick={() => setAttempt(v => v+1)}>נסה שוב</button></div>;
+  if (error) return <><div role="alert">{error} <button type="button" className="underline" onClick={() => setAttempt(v => v+1)}>נסה שוב</button></div>{afterPodium}</>;
   if (!data || data.id !== id) return <p role="status">טוען דירוג סופי…</p>;
   if (data.lifecycle !== 'completed') return <p>הדירוג הסופי עדיין אינו זמין.</p>;
-  return <TournamentFinalResults rows={data.standings} teamPlayers={data.teamPlayers}/>;
+  return <TournamentFinalResults rows={data.standings} teamPlayers={data.teamPlayers} afterPodium={afterPodium}/>;
 }

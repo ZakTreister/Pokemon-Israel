@@ -641,8 +641,12 @@ export default function InternalTournamentPage({ mode = 'team', backAction }: { 
           <h3 className="font-bold text-xl">
             {closed ? 'דירוג סופי' : 'דירוג נוכחי'}
           </h3>
-          {closed ? <PublicFinalResults id={id} /> : <TournamentStandings rows={tournament.standings} />}
-          {closed && club && tournament.source === 'live' && <PrizeRaffleManager key={id} id={id} />}
+          {closed ? (
+            <PublicFinalResults
+              id={id}
+              afterPodium={club && tournament.source === 'live' ? <PrizeRaffleManager key={id} id={id} /> : undefined}
+            />
+          ) : <TournamentStandings rows={tournament.standings} />}
           <p className="text-xs text-muted-foreground">
             3 נקודות לניצחון, 1 לתיקו. שוברי שוויון: OMP, GWP, OGP. אחוזים שאינם
             ידועים בהזנה היסטורית מוצגים כ־—.
