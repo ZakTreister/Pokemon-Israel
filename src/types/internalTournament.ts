@@ -33,6 +33,8 @@ export interface Standing {
   gwp: number | null;
   ogp: number | null;
   matchesPlayed?: number;
+  /** Public live standings: real matches plus BYEs and credited bench rounds. */
+  roundsCounted?: number;
   wins?: number;
   draws?: number;
   losses?: number;

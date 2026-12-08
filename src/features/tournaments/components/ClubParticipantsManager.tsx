@@ -203,7 +203,7 @@ export default function ClubParticipantsManager({
                       {person.needsPlayerLink &&
                         <span className="text-sm text-amber-700">· נדרש שיוך לפרופיל שחקן לפני הגרלת סבבים</span>}
                     </div>
-                    <label className="flex items-center gap-2"><input type="checkbox" aria-label={`הגיע: ${person.name}`} checked={!!person.checkedInAt} disabled={pending!==null||(!data.canAdd&&(!data.canLateCheckIn||!!person.checkedInAt||person.needsPlayerLink))} onChange={e=>void checkIn(person,e.target.checked)}/>הגיע</label>
+                    <label className="flex items-center gap-2"><input type="checkbox" aria-label={`הגיע: ${person.name}`} checked={!!person.checkedInAt} disabled={pending!==null||(!data.isEventDay&&!person.checkedInAt)||(!data.canAdd&&(!data.canLateCheckIn||!!person.checkedInAt||person.needsPlayerLink))} onChange={e=>void checkIn(person,e.target.checked)}/>הגיע</label>
                     {data.canAdd && (
                       <Button contextual variant="destructive" size="sm"
                         disabled={pending !== null}

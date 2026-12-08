@@ -6,11 +6,11 @@ import type { Standing } from '../../../types/internalTournament';
 export default function TournamentStandings({
   rows,
   teamPlayers = false,
-  showMatchesPlayed = false,
+  showRoundsCounted = false,
 }: {
   rows: (Standing & { deck?: Deck | null })[];
   teamPlayers?: boolean;
-  showMatchesPlayed?: boolean;
+  showRoundsCounted?: boolean;
 }) {
   const percentage = (value: number | null) =>
     value === null ? '—' : `${(value * 100).toFixed(2)}%`;
@@ -39,7 +39,7 @@ export default function TournamentStandings({
               row.playerName
             ),
         },
-        ...(showMatchesPlayed ? [{ key: 'matchesPlayed', label: 'משחקים', value: (row: Standing) => row.matchesPlayed }] : []),
+        ...(showRoundsCounted ? [{ key: 'roundsCounted', label: 'סבבים', value: (row: Standing) => row.roundsCounted }] : []),
         { key: 'points', label: 'Points', value: (row) => row.points },
         ...(rows.some((row) => row.deck)
           ? [

@@ -882,3 +882,29 @@ Starts from main after PR #71 merged. Add the cumulative two-team scoreboard to 
 
 ## 2026-11-29 follow-up — public timer and played-only standings
 Based on main after PR #72 merged. Scope: read-only public round clock synchronized via existing identifier-only public updates, plus filtering Swiss public standings to Players who actually appear in matches, excluding bench-only and never-selected rows. User explicitly declined current-player activity checks for standings. Keep genuine played results and historical imports. No scoring or staff timer authority changes. Verification pending.
+
+
+---
+
+## Version 2026.12.1 — public credited-round count and consolidated release
+
+**Status:** `READY_FOR_DEVELOPMENT` — initial implementation committed to the version branch; full verification and release approval pending.  
+**Branch:** `release/2026.12.1`  
+**Implementation PR:** [#100 — [2026.12.1] Public standings and event-day check-in enforcement](https://github.com/ZakTreister/Pokemon-Israel/pull/100) — draft; owner approved opening the PR on 2026-12-08.
+
+### Release workflow clarification (2026-12-08)
+- Keep one pending version branch per approved release batch and accumulate related changes there rather than opening a separate PR for each correction.
+- Use the canonical calendar version in the PR title, e.g. `[2026.12.1] ...`. GitHub's automatically assigned PR number is separate.
+- Do not merge or deploy during an active tournament without explicit approval. Do not open a PR for this version until requested.
+- After verification, record actual CI results and final implementation SHA, and update the status. Increment the calendar version for the next release batch.
+
+### Initial scope
+- Rename the public live standings column to סבבים; display the number of scored rounds included in the same ranking snapshot, including BYE and credited bench rounds, not unfinished matches or missed rounds.
+- Keep the existing matchesPlayed metric, point calculations, tie-breaks, and inter-team completed-round policy unchanged.
+- Bench-only players remain excluded from the personal standings until a real match has been completed.
+- Regression coverage for BYE, pending matches, credited bench rounds, and the live UI column. Full CI and browser verification pending.
+
+### Event-day check-in enforcement
+- A ticket scan or manual positive check-in must be rejected by the server outside the assigned tournament's Israel calendar day, before attendance mutations, even when advance registration is open or the ticket was previously scanned. Ticket transfers require both tournaments to be today. Late admission is day-bound as well.
+- Advance registration stays open under existing rules; erroneous advance attendance can be manually cleared while registration is open. No automatic retroactive database changes.
+- Show the scheduled date in the rejection message; cover winter/summer midnight and advance ticket transfer in regression tests. Verification pending.
