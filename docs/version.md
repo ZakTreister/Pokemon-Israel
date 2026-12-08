@@ -890,7 +890,7 @@ Based on main after PR #72 merged. Scope: read-only public round clock synchroni
 
 **Status:** `READY_FOR_DEVELOPMENT` — initial implementation committed to the version branch; full verification and release approval pending.  
 **Branch:** `release/2026.12.1`  
-**Implementation PR:** Not opened, at the owner's request. When requested, title it `[2026.12.1] Public tournament improvements` (adjust the descriptive suffix to the final scope).
+**Implementation PR:** [#100 — [2026.12.1] Public standings and event-day check-in enforcement](https://github.com/ZakTreister/Pokemon-Israel/pull/100) — draft; owner approved opening the PR on 2026-12-08.
 
 ### Release workflow clarification (2026-12-08)
 - Keep one pending version branch per approved release batch and accumulate related changes there rather than opening a separate PR for each correction.
