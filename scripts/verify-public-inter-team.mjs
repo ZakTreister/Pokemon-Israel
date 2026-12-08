@@ -69,6 +69,8 @@ try {
   const viewButton = label => renderer.root.findAllByType('button').find(node=>node.children.join('')===label);
   const switchView = async label => act(async()=>{viewButton(label).props.onClick();await flush();});
   assert.equal(viewButton('סבבים').props['aria-pressed'],true);
+  assert.ok(viewButton('סבבים').props.className.includes('sm:flex-none'));
+  assert.ok(viewButton('טבלת ניקוד').props.className.includes('sm:flex-none'));
   await switchView('טבלת ניקוד');
   assert.ok(JSON.stringify(renderer.toJSON()).includes('הדירוג יוצג כאשר יהיו תוצאות זמינות'));
   assert.equal(renderer.root.findAllByProps({role:'timer'}).length,0);
@@ -84,15 +86,19 @@ try {
   data={...data,rounds:data.rounds.map(round=>round.number===1?{...round,bench:[{teamName:'נבחרת א',playerNames:['ספסל מעודכן']}]}:round)};
   await act(async()=>{changed();await flush();});
   assert.ok(bench(1).findAllByType('li').some(node=>node.children.join('')==='ספסל מעודכן'));
-  data={...data,teamScore:[{...data.teamScore[0],matchWins:1,matchDraws:1,gameWins:3},{...data.teamScore[1],matchDraws:1,gameWins:1}],standings:[{player:'one',playerName:'ראשון',position:1,points:3,omp:null,gwp:1,ogp:0}]};
+  data={...data,teamScore:[{...data.teamScore[0],matchWins:1,matchDraws:1,gameWins:3},{...data.teamScore[1],matchDraws:1,gameWins:1}],standings:[{player:'one',playerName:'ראשון',position:1,points:3,matchesPlayed:1,omp:null,gwp:1,ogp:0}]};
   await act(async()=>{changed();await flush();});
   assert.equal(renderer.root.findAllByType('table').length,0);
   await switchView('טבלת ניקוד');
   assert.equal(renderer.root.findAllByType('table').length,1);
   assert.equal(viewButton('טבלת ניקוד').props['aria-pressed'],true);
-  data={...data,standings:[{...data.standings[0],points:6}]};
+  const matchCountColumn=()=>renderer.root.findAllByType('th').findIndex(th=>th.findAllByType('button').some(b=>b.children.join('')==='משחקים'));
+  const matchCount=()=>renderer.root.findAllByType('td')[matchCountColumn()].children.join('');
+  assert.equal(matchCount(),'1');
+  data={...data,standings:[{...data.standings[0],points:6,matchesPlayed:2}]};
   await act(async()=>{changed();await flush();});
   assert.equal(viewButton('טבלת ניקוד').props['aria-pressed'],true,'Live refresh preserves selected view');
+  assert.equal(matchCount(),'2','Saved results update the match count');
   assert.equal(renderer.root.findAllByType('table').length,1);
   await switchView('סבבים');
   assert.ok(bench(1),'Returning to rounds preserves selected round');
@@ -107,6 +113,7 @@ try {
   assert.equal(renderer.root.findAllByProps({'aria-label':'מצב עדכונים חיים'}).length,0);
   assert.ok(JSON.stringify(renderer.toJSON()).includes('דירוג סופי'));
   assert.equal(viewButton('טבלת ניקוד').props['aria-pressed'],true,'Completion defaults to final standings');
+  assert.equal(matchCountColumn(),-1,'Match count column is only shown in the live table');
   await switchView('סבבים');
   assert.ok(bench(1));
   await act(async()=>{renderer.root.findByType('select').props.onChange({target:{value:'2'}});});

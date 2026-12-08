@@ -17,6 +17,7 @@ test('public meeting standings appear only after a full round and exclude unfini
   first.matches[0].result = win;
   const finished = publicTournament(fixture([first]),true);
   assert.equal(finished.standings[0].points,3);
+  assert.deepEqual(finished.standings.map(row=>row.matchesPlayed),[1,1]);
   assert.equal(finished.teamPlayers,true);
   const second = {number:2,matches:[match({...win,winner:'player2',score1:0,score2:2}),match(null)]};
   const live = publicTournament(fixture([first,second]),true);
@@ -100,4 +101,18 @@ test('public timer projection uses persisted clocks without operational metadata
   assert.ok(!JSON.stringify(data).includes('staff-only'));
   t.roundTimers.set('1',{...timer,status:'paused',startedAt:null,remainingSeconds:200,version:4});
   assert.equal(publicTournament(t,true).rounds[0].timer.remainingSeconds,200);
+});
+
+test('public club match count updates with saved real matches, excluding byes and pending results',()=>{
+  const t={...fixture([]),type:'quarterly',playerParticipants:[...participants,{player:'three',nameSnapshot:'שלישי'}]};
+  const pending=match(null);
+  t.rounds=[{number:1,matches:[pending,{table:2,player1:'three',player2:null,result:{winner:'bye',score1:0,score2:0,drawnGames:0}}]}];
+  const counts=()=>Object.fromEntries(publicTournament(t,true).standings.map(row=>[row.player,row.matchesPlayed]));
+  assert.deepEqual(counts(),{one:0,two:0,three:0});
+  pending.result=win;
+  assert.deepEqual(counts(),{one:1,two:1,three:0});
+  t.rounds.push({number:2,matches:[match(null)]});
+  assert.deepEqual(counts(),{one:1,two:1,three:0});
+  t.rounds[1].matches[0].result=win;
+  assert.deepEqual(counts(),{one:2,two:2,three:0});
 });

@@ -117,6 +117,7 @@ export function publicTournament(t, detail = false, eventCoverUrl = '') {
               playerName: row.playerName,
               position: row.position,
               points: row.points,
+              ...(Number.isInteger(row.matchesPlayed) ? {matchesPlayed: row.matchesPlayed} : {}),
               ...(type === 'inter_team' ? {teamLogo: (t.interTeamSides || []).find(side => String(side.team) === participantTeams.get(String(row.player)))?.logoSnapshot || ''} : {}),
               omp: row.omp ?? null,
               gwp: row.gwp ?? null,

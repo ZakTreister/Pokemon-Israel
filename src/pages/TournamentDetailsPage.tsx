@@ -104,9 +104,9 @@ export default function TournamentDetailsPage() {
         {hasRounds && (
           <div role="group" aria-label="בחר תצוגת טורניר" className="flex gap-2">
             <button type="button" aria-pressed={view === 'rounds'} onClick={() => setSelectedView({view:'rounds',completed})}
-              className={`flex-1 rounded-lg border p-3 font-bold ${view === 'rounds' ? 'bg-navy-700 text-white' : 'bg-background text-foreground'}`}>סבבים</button>
+              className={`flex-1 sm:flex-none sm:px-6 rounded-lg border p-3 font-bold ${view === 'rounds' ? 'bg-navy-700 text-white' : 'bg-background text-foreground'}`}>סבבים</button>
             <button type="button" aria-pressed={view === 'standings'} onClick={() => setSelectedView({view:'standings',completed})}
-              className={`flex-1 rounded-lg border p-3 font-bold ${view === 'standings' ? 'bg-navy-700 text-white' : 'bg-background text-foreground'}`}>טבלת ניקוד</button>
+              className={`flex-1 sm:flex-none sm:px-6 rounded-lg border p-3 font-bold ${view === 'standings' ? 'bg-navy-700 text-white' : 'bg-background text-foreground'}`}>טבלת ניקוד</button>
           </div>
         )}
         {hasRounds && view === 'rounds' && (
@@ -148,7 +148,7 @@ export default function TournamentDetailsPage() {
           <section className="space-y-3" aria-live="polite">
             <h2 className="text-2xl font-bold">תוצאות נוכחיות</h2>
             {t.standings.length > 0
-              ? <TournamentStandings rows={t.standings} teamPlayers={t.teamPlayers} />
+              ? <TournamentStandings rows={t.standings} teamPlayers={t.teamPlayers} showMatchesPlayed={live} />
               : <p role="status">הדירוג יוצג כאשר יהיו תוצאות זמינות.</p>}
           </section>
         )}
