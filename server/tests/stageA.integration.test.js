@@ -2376,6 +2376,10 @@ test('club roster combines QR and legacy signups, offers unregistered active Pla
   const restored = await ok(base);
   assert.ok(restored.registered.some(row => row.playerId === club[2].id));
   assert.ok(!restored.removed.some(row => row.id === removal.id));
+  // Advance registration was tested above. Move the fixture to the event day
+  // before testing late arrivals, which are no longer permitted in advance.
+  const {clubDateKey}=await import('../../shared/tournamentDomain.js');
+  await Tournament.findByIdAndUpdate(event.id, {$set:{date:new Date(clubDateKey(new Date())+'T12:00:00Z')}});
   await ok('/tournaments/' + event.id + '/start', 'POST', {}, 'judge', 201);
   assert.equal((await request(base, 'POST', { playerId: club[1].id }, 'admin')).status, 409);
   assert.equal((await request(base + '/player/' + club[0].id, 'DELETE', undefined, 'admin')).status, 409);
@@ -2662,6 +2666,31 @@ test('manual club registration marks arrival only on the Israel event day, regar
   const advance=await ok(futureBase,'GET',undefined,'judge');
   assert.equal(advance.isEventDay,false);
   assert.equal(advance.registered[0].checkedInAt,null);
+  const futureCheckIn=futureBase+'/player/'+players[0].id+'/check-in';
+  const early=await request(futureCheckIn,'PUT',{arrived:true},'judge');
+  assert.equal(early.status,409);
+  assert.equal(early.body.code,'CHECK_IN_WRONG_DAY');
+  assert.equal((await ok(futureBase)).registered[0].checkedInAt,null);
+  // A real ticket for tomorrow must not write attendance, even when today's
+  // global scanner is available for a different tournament.
+  const {ExternalRegistration}=await import('../models/registrationIntegrationModel.js');
+  const token='CS:'+randomBytes(16).toString('hex').toUpperCase();
+  const ticket=await ExternalRegistration.create({integrationId:new mongoose.Types.ObjectId(),sourceKey:randomUUID(),tournamentId:future.id,fullName:'Arrival Present',playerId:players[0].id,state:'registered',ticketHash:createHash('sha256').update(token).digest('hex')});
+  try{
+    await Tournament.findByIdAndUpdate(future.id,{$set:{requireCheckIn:true}});
+    const earlyScan=await request('/tournaments/check-in/scan','POST',{token},'judge');
+    assert.equal(earlyScan.status,409,JSON.stringify(earlyScan.body));
+    assert.equal(earlyScan.body.code,'CHECK_IN_WRONG_DAY');
+    assert.equal((await ok(futureBase)).registered[0].checkedInAt,null);
+    // An incorrect prior check-in can still be cleared before the event.
+    await Tournament.updateOne({_id:future.id,'clubRegistrations.player':players[0]._id},{$set:{'clubRegistrations.$.checkedInAt':new Date(),'clubRegistrations.$.checkedInBy':staffIds.judge}});
+    await ok(futureCheckIn,'PUT',{arrived:false},'judge');
+    assert.equal((await ok(futureBase)).registered[0].checkedInAt,null);
+    await Tournament.findByIdAndUpdate(future.id,{$set:{date:new Date(date+'T12:00:00Z')}});
+    const scanned=await ok('/tournaments/check-in/scan','POST',{token},'judge');
+    assert.equal(scanned.tournamentId,future.id);
+    assert.ok((await ok(futureBase)).registered[0].checkedInAt);
+  }finally{await ExternalRegistration.deleteOne({_id:ticket._id});}
   const saved=await Tournament.findById(event.id);
   assert.equal(String(saved.clubRegistrations.find(p=>String(p.player)===players[0].id).checkedInBy),staffIds.judge);
   await ok(base+'/player/'+players[0].id+'/check-in','PUT',{arrived:false},'judge');
