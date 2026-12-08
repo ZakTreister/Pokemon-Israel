@@ -1,6 +1,6 @@
 # Permissions
 
-This document is the authoritative role matrix for Stage A.
+This document is the authoritative current role matrix.
 
 Backend authorization is mandatory. Frontend visibility is only a UX layer and must not be treated as security.
 
@@ -62,7 +62,7 @@ It must not:
 
 ## Completed tournaments
 
-Once a tournament is closed/completed, the judge's mutation permissions end.
+Once a tournament is closed/completed, the judge's score and tournament-structure mutation permissions end. Staff may operate the isolated completed club prize raffle; this does not edit results.
 
 Any later administrative correction, soft/permanent deletion or historical operation is admin-only.
 

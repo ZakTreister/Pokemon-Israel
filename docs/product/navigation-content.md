@@ -6,17 +6,7 @@
 The approved main site navigation is part of Stage A.
 
 ## Main public navigation
-The header/menu should contain:
-
-- **ניהול** — visible only to authenticated judges/admins; contents filtered by permission
-- **הליגה הישראלית** — links to the national lifetime ranking of regular/club players
-- **All Stars** — links to the All Stars team area: teams, team standings when available, and team pages
-- **אירועים** — links to the events/tournaments page
-- **חדשות** — links to the news feed
-- **חנות** — show **בהקמה** in Stage A
-- **הזמנת יום הולדת** — repository-managed static HTML/content page; show **בהקמה** in Stage A
-
-Do not expose child/player login navigation in Stage A.
+Header/Footer use server-authoritative ordered public navigation arrays from site settings, including published CMS pages. Admin controls visibility/order. Staff-only **ניהול** is separate and role-gated. Fixed destinations include national ranking, All Stars, Events, News and enabled construction links; shop/birthday remain last when enabled. Retired About and deck-stats routes cannot be restored via settings. No child login navigation.
 
 ## “בהקמה” status treatment in the main menu
 Do not use the previous pill/elliptical treatment.
@@ -67,9 +57,8 @@ The menu item should lead to the user-facing News experience.
 Stage A needs only the menu presence plus the attached **בהקמה** badge.
 Do not build commerce functionality.
 
-### על הליגה
-This is intended to be a static repository-managed page.
-For Stage A, a repository-managed under-construction page/state is sufficient.
+### Retired About route
+The built-in About route and menu item are permanently retired. Old direct URLs return 404/noindex.
 
 ### הזמנת יום הולדת
 This is intended to be a static repository-managed page.
@@ -146,7 +135,7 @@ The management menu must work as a closable mobile drawer/panel:
 - must remain usable in RTL
 
 ## Static pages
-About the League and Birthday Booking are repository-managed static content, not CMS-managed pages, unless a future decision changes this.
+Birthday Booking remains a fixed construction route when enabled. About and deck-stats are retired. Published CMS pages are managed separately.
 
 
 ## Shared registration destination
@@ -159,7 +148,7 @@ This is the approved registration URL.
 Do not duplicate it independently in homepage or other public components. Keep one shared configuration value.
 
 ## Owner update — remove About navigation (2026-11-25)
-Remove the built-in על הליגה item from desktop/mobile header and footer navigation. Retain the existing /about route for old direct links; dynamic admin-managed content navigation is unaffected.
+Remove the built-in על הליגה item and route. Dynamic admin-managed content navigation is unaffected.
 
 ## Owner clarification — trailing construction links
 Keep dynamic content-page links before the final two built-in header links: חנות and הזמנת יום הולדת, in that order, for all roles and desktop/mobile. Keep the same final two links in footer navigation. Preserve construction indicators.

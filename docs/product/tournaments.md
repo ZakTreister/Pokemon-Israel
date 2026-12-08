@@ -27,7 +27,6 @@ Judge may NOT:
 - delete tournaments
 - edit historical/completed tournament data after the event is closed
 - manually enter historical internal-team tournaments
-- import historical regular/club tournaments from Excel
 - manage badges/Seasons or other league configuration
 
 Admin retains those administrative permissions as specified elsewhere.
@@ -35,44 +34,11 @@ Admin retains those administrative permissions as specified elsewhere.
 See `docs/architecture/permissions.md`.
 
 ## Public tournament/event exposure
-The public **אירועים** experience exposes all non-deleted canonical tournament types through one public list and public-safe detail/result views.
-
-Public list requirements:
-- include `quarterly`, `team_internal`, and `inter_team`
-- support lifecycle/status filtering
-- support tournament-type filtering
-- support useful text search
-- allow filters to be combined
-- do not exclude `swiss-v1` / internal-team tournaments merely because they use a newer engine
-
-Public detail/result requirements:
-- a public tournament link must resolve for every supported canonical tournament type
-- the public tournament page is primarily the **results page for that specific tournament**, not an aggregate league-ranking page
-- completed tournaments show the final standings/results of that tournament
-- active tournaments may show the current standings/results already recorded for that tournament, clearly labeled as current/in progress
-- upcoming tournaments do not invent results; show event details/registration state until results exist
-- results must be derived only from that tournament's canonical stored participants/rounds/final standings/results
-- adapt the result presentation to the tournament type rather than sending public users to management
-- for All Stars/team-player result rows, link/navigate to the public player profile where applicable
-- expose only public-safe fields/standings/results
-- never expose staff/audit/revision/deletion/permission metadata
-- use HTTP/API loading only; no public tournament WebSocket subscription
-- exclude soft-deleted tournaments
-
-Registration actions are type-aware: show registration only where public registration is supported.
-
-The public and management tournament lists should share presentation/filter primitives and canonical lifecycle/type semantics instead of reimplementing two disconnected tournament-list systems.
-
-Visually, **אירועים** should be recognizably the public version of management **טורנירים**:
-- reuse the same tournament summary/card/row component or a thin shared presentation component
-- reuse the same filter bar/options where relevant
-- keep the same status/type badges and summary-field ordering
-- public rows/cards navigate to public tournament details/results
-- management rows/cards add only management-specific actions/permissions
-
-Do not duplicate nearly identical tournament-list markup merely because one page is public and one is authenticated.
-
-See `docs/product/news-events.md`.
+Public **אירועים** (`/tournaments`, `/events`) lists published Event entities with club/All-Stars filters; see [event hub](event-hub-rollout.md). Staff tournament list includes all types. Public tournament URLs `/tournaments/:id` remain for every supported type.
+- Upcoming: public details, no invented results or logged-in self-registration.
+- Running Swiss: read-only round/table matchups, scores, BYEs and public-safe standings. Subscribe only while running to anonymous identifier-only updates; refetch public HTTP DTO.
+- Completed: final standings and optional round history; disconnect live subscription. Exclude soft-deleted tournaments. Link eligible All-Stars rows to public profiles.
+- Never expose staff/audit/revision/private identity metadata. Share applicable presentation primitives without conflating Event and Tournament entities.
 
 ## Unified management page
 The user-facing management page is **טורנירים** and contains all tournament types.
@@ -280,32 +246,7 @@ Every material mutation must persist to the server:
 Refreshing, leaving the page, or opening the tournament from another device must reload the current server state.
 
 ### Live synchronization
-Use the project's existing Socket.IO infrastructure **only inside the operational management screen of a live tournament**.
-
-Expected behavior while an authorized user is actively operating a live tournament:
-- initial page entry fetches canonical server state
-- the client subscribes to that tournament's live channel/room
-- after canonical server mutations, connected tournament operators receive an update event
-- clients reconcile to the server state
-- multiple judges can see new results/state without pressing a manual refresh button
-
-Do **not** keep a WebSocket/Socket.IO connection for:
-- the public site
-- homepage
-- rankings
-- events/news pages
-- management overview
-- tournament list/history pages
-- team/player administration
-- historical tournament entry
-- other non-live-management screens
-
-Those screens use normal HTTP/API loading and explicit refetch/state updates after mutations.
-
-The Socket.IO connection must be created when entering live tournament management and cleaned up when leaving it.
-
-Remove the normal-user **refresh from server** button from live tournament operation.
-A browser refresh or fresh navigation still works by loading state from the server.
+Staff live management joins authenticated tournament rooms while mounted; reconcile on entry, updates and reconnect, clean up on exit, preserve dirty drafts and reject stale versions. No routine manual refresh button. Running public tournament detail uses its separate anonymous identifier-only channel. Projection subscribes to selected tournament(s); other lists and completed/upcoming details use HTTP. See [timers](../ROUND_TIMERS.md).
 
 ### Network and live-sync errors
 Do not show raw “Network Error” or similar technical messages.
@@ -449,7 +390,7 @@ The current checkbox/table workflow for individually selecting players and typin
 It may remain only as a fallback/editing aid if useful, but paste + parse + match is the normal workflow.
 
 ## Inter-team encounters
-When implemented:
+Implemented official meetings; see [inter-team specification](../INTER_TEAM_MEETINGS.md):
 - pairings must not pair teammates against one another in the team-vs-team context
 - team encounter standings are separate from internal player ranking
 - team league scoring follows the dedicated ranking rules
@@ -459,55 +400,8 @@ Regular tournaments remain separate from the team tournament world for scoring p
 They do not depend on badge Seasons.
 Their player ranking accumulates over the player's lifetime.
 
-## Future regular-tournament historical import
-The unified **טורנירים** page should reserve a visible future action/button for importing historical regular/club tournament results from approximately the last five years.
-
-That future import action is **admin-only**. Judges must not see or invoke it.
-
-Stage A must NOT implement the Excel workflow itself.
-
-Known future Excel fields are expected to include at least:
-- first name
-- last name
-- city
-- score/points
-
-It is not yet known whether the file will contain one lifetime aggregate row per player or tournament-by-tournament data.
-Do not design the actual importer until the real file is available and inspected.
-
-
-## Tournament list pagination
-Tournament collection/list screens must use server-side pagination and must not load the entire tournament collection into the browser.
-
-This applies to:
-- management **טורנירים**
-- public **אירועים**
-
-Requirements:
-- default page size: **25**
-- filters/search/lifecycle/type restrictions are applied on the server before pagination
-- soft-deleted tournament exclusion happens before counting/pagination
-- use a stable deterministic sort
-- response includes pagination metadata such as `total`, `page`, `pageSize`, and `totalPages`
-- changing filters/search resets to page 1
-- page navigation fetches only the requested page
-- public and management list endpoints/presentation may share pagination/query primitives where appropriate
-- do not fetch all tournaments and slice client-side
-
-### Count-only usage
-Where a UI needs only a count, do not load full tournament records merely to count them.
-
-Prefer:
-- pagination metadata `total` from the relevant filtered query, or
-- a lightweight count-only form of the same canonical query
-
-Examples:
-- completed tournament count on a team summary
-- number of matching tournaments for a filter
-- homepage/overview counters that do not render tournament rows
-
-The count query must apply the same canonical visibility/deletion/filter rules as the corresponding list query.
-
+## Historical national ranking baseline
+The one-time November 2026 import is complete and its importer/source workflow retired. Do not add an import button or resurrect scripts. Preserve the stored baseline, Player links and cutoff. Manual historical internal-team entry is separate and retained. See [baseline](../HISTORICAL_RANKINGS_IMPORT.md).
 
 ## Tournament list pagination
 Tournament collection/list endpoints must use server-side pagination rather than returning the entire tournament collection.
@@ -518,7 +412,7 @@ This applies to:
 - other growing tournament-list/history surfaces where loading the full collection is unnecessary
 
 Requirements:
-- default page size: **25**
+- default management tournament page size: **25** (public Event directory has its own page size)
 - return current-page items plus pagination metadata: `total`, `page`, `pageSize`, `totalPages`
 - apply visibility/deletion rules, lifecycle/type filters and text search on the server before pagination
 - use a stable deterministic sort
@@ -547,16 +441,13 @@ This section supersedes the October 2026 HTTP-only public tournament decision fo
 - After the first round has been created and while the tournament is running, the public details page displays round/table matchups, entered scores and BYEs. Subscribe to the tournament-scoped, **anonymous public Socket.IO channel** only during this interval. The channel emits only the tournament identifier; the browser refetches the public-safe DTO using HTTP.
 - When the tournament closes, show final standings and optional round history, immediately stop the socket subscription. Visiting a completed tournament uses HTTP only.
 - Staff management Socket.IO authorization remains unchanged. Public subscribers must not receive staff events, raw match documents, audit trails or private player identifiers.
-- The QR registration success link opens the canonical managed club tournament route, not public details.
+- Current ticket check-in uses the staff scanner; see [registration](registration-integrations.md).
 - On desktop, the start/round-management action and the add-participant action share one responsive action row.
 - Live operators can edit **only the latest active round** via tap-to-swap players or swapping table numbers. The server validates one appearance per player, unique tables and preserving the exact participant set. Score-bearing matches changed by a reassignment require explicit confirmation; only affected scores are reset, with originals archived. Concurrent edits are revision-guarded.
-- This iteration applies to **team-internal** and **club/quarterly** tournaments. Inter-team encounters are not implemented and are out of scope.
+- Running inter-team encounters also support public-safe live updates.
 
-## November 2026 — club-only public Events and improved results
-
-The public **אירועים** list shows **club/quarterly tournaments only**, including legacy `type: null` club records. Apply the quarterly filter in the server-paginated request (before count/pagination), not after slicing the displayed rows. Remove the tournament-type picker from the public Events page. Staff management lists still offer all types. Internal All-Stars tournaments retain their existing direct public detail links and team history; their visibility is not affected by the public index restriction.
-
-During an active tournament, public matchups use touch-friendly, two-column (desktop) read-only cards inspired by round-management layout. Present table number, both player names, centrally aligned scores, clear winner/draw/BYE state and a round selector. Show the same visual cards for completed round history; do not expose any action to change a score or pairing. Preserve the existing anonymous read-only Socket.IO subscription only while the tournament is actually running.
+## Public matchups
+Active tournament public matchups use touch-friendly read-only cards: table number, both names, centered scores, winner/draw/BYE state and round selector. Completed history uses the same cards, without score/pairing mutation controls.
 
 ## November 2026 — fullscreen pairings presentation
 - **Club tournament management** has a four-corner fullscreen control at the top of the management area. It expands the **existing interactive management screen** with the round selector, editable match tables, save-result buttons, pairing editor, participants, standings, errors, live connection state and next-round/completion actions. No read-only conversion or hidden management controls; in-progress edits retain their local state.
@@ -592,3 +483,8 @@ For Swiss public tournament standings, include only Players appearing in a saved
 
 - Admins and the judge assigned as team teacher can open an unranked practice from team management. It uses the existing internal tournament workflow and appears in the team's tournament history. Its results contribute neither points nor a participation to the internal team ranking. Each mode can have one open tournament per team. The team dashboard provides a separate start or resume action for each mode. Existing internal tournaments continue to count toward the team ranking.
 - Active All-Stars players can enter club tournaments through the staff roster or QR registration. Use the existing Player ID and leave team membership unchanged. Results earned in completed club tournaments contribute to the national league ranking. The All-Stars filter controls their visibility in that table.
+
+## Credited rounds and completed club prize raffle
+Public live standings label the round count **סבבים**: count scored rounds included in the ranking snapshot, including credited BYE/bench rounds, not pending/missed rounds. Keep matchesPlayed, scores and tie-breaks unchanged. Bench-only players remain excluded until a completed real match.
+
+A completed live Swiss club tournament offers a staff-only prize raffle below the podium and above standings. Eligible final rows must appear in a scored match; exclude top positions (default eight), manual exclusions and prior winners. Default three prizes, editable. The server chooses a uniform random winner and persists winner/spin with version CAS before animation; no repeated winners. Projection displays persisted raffle state; hiding returns to results. No score changes.

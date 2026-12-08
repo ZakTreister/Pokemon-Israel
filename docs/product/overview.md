@@ -6,14 +6,14 @@ Cardschool IL manages the Israeli Pokémon league, All Stars teams, tournaments,
 
 ### Club / regular-league players
 - Children who participate in regular club tournaments.
-- No login in Stage A.
+- No child login.
 - No public individual player page.
 - Appear in the national regular-player ranking.
 - Their regular-tournament ranking points accumulate for the lifetime of the player and do not reset by season or year.
 
 ### All Stars / team players
 - Children assigned to an All Stars team.
-- No login in Stage A.
+- No child login.
 - May have a public-facing child profile that is linked only from their team page.
 - Team-related scoring is separate from regular club scoring.
 - Team-player score accumulates during a team competition year and resets only when a new team competition year is explicitly started.
@@ -21,7 +21,7 @@ Cardschool IL manages the Israeli Pokémon league, All Stars teams, tournaments,
 ## Staff roles
 - `admin`: super-admin / highest management. Owns configuration, teams, players, historical data and destructive administration.
 - `judge`: live-tournament operator only.
-- Children do not log in during Stage A.
+- Children do not log in.
 
 ### Team teacher assignment
 A team has one assigned **teacher**. This is not a third authorization role.
@@ -34,7 +34,7 @@ Being assigned as a team's teacher does not elevate that user's global permissio
 
 Teacher assignment is an operational ownership/context relationship used to surface the teacher's teams and quick tournament actions.
 
-Judge permissions are intentionally narrow. A judge may open and operate a live tournament, including managing the tournament's saved participants for the next uncreated round, result entry/correction while active, round transitions and tournament completion. A judge may not create/edit/delete teams or players, change rosters, manage badges/Seasons, delete tournaments, or enter/import historical tournament data.
+Judge permissions are intentionally narrow. A judge may open and operate a live tournament, including managing the tournament's saved participants for the next uncreated round, result entry/correction while active, round transitions and tournament completion. A judge may not administer teams/players, change permanent rosters, manage badges/Seasons, delete tournaments or enter historical tournament data. Bounded trial-player intake and club attendance are operational exceptions defined in the permissions matrix.
 
 See `docs/architecture/permissions.md` for the authoritative permission matrix.
 
@@ -53,7 +53,7 @@ Canonical tournament types:
 Tournament and result records are the source of truth. Rankings and statistics are calculations over those records.
 
 ## Product phases
-The current implementation target is Stage A. Product specs include future features as well, but Codex must implement only what the active execution plan requests.
+The Stage A plan is historical. Current requirements are indexed in [docs/README.md](../README.md); future features are separate in the roadmap and require approval.
 
 ### Admin overview — upcoming tournaments
 The admin overview does not display a separate nearest-tournament card. Keep today’s club tournament cards and the tournament management list unchanged. The existing overview API nearest-tournament field is retained for compatibility.
