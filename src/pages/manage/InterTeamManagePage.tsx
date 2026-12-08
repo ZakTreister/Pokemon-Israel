@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import TournamentDetailsEditButton from '../../features/tournaments/components/TournamentDetailsEditButton';
 import { useParams } from 'react-router-dom';
 import { useAppSelector } from '../../hooks/redux';
@@ -26,7 +26,7 @@ interface Meeting {
  teamScore:{team:string;matchWins:number;matchDraws:number;gameWins:number}[];
 }
 const getId=(v:string|{_id:string}|null|undefined):string=>v==null?'':typeof v==='string'?v:v._id;
-export default function InterTeamManagePage(){
+export default function InterTeamManagePage({backAction}:{backAction?:ReactNode}={}){
  const {id=''}=useParams();
  const {user}=useAppSelector(state=>state.auth);
  const isAdmin=user?.role==='admin';
@@ -191,7 +191,7 @@ export default function InterTeamManagePage(){
      <Button variant="outline" disabled={busy} onClick={cancelPairingsEdit}>ביטול</Button>
    </div>
  );
- return <FullscreenPairings title={`ניהול מפגש · ${data.title}`}>
+ return <FullscreenPairings title={`ניהול מפגש · ${data.title}`} backAction={backAction}>
    <section className="space-y-5" dir="rtl">
    <header className="flex flex-wrap items-center justify-between gap-3">
      <div><h2 className="text-2xl font-extrabold">{data.title}</h2><p>{data.phase==='completed'?'הסתיים':data.phase==='running'?'🔴 LIVE':'בהכנה'}</p></div>

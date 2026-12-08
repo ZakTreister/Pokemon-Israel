@@ -7,6 +7,7 @@ interface FullscreenPairingsProps {
   title: string;
   children: ReactNode;
   enabled?: boolean;
+  backAction?: ReactNode;
 }
 
 /**
@@ -22,6 +23,7 @@ export default function FullscreenPairings({
   title,
   children,
   enabled = true,
+  backAction,
 }: FullscreenPairingsProps) {
   const [mode, setMode] = useState<'normal' | 'native' | 'overlay'>('normal');
   const presenting = mode !== 'normal';
@@ -80,7 +82,7 @@ export default function FullscreenPairings({
     }
   };
 
-  if (!enabled) return <>{children}</>;
+  if (!enabled) return <>{backAction && <div className="mb-5">{backAction}</div>}{children}</>;
 
   return (
     <div
@@ -95,7 +97,8 @@ export default function FullscreenPairings({
     >
       <div className={presenting
         ? 'sticky top-0 z-10 mb-4 flex items-center justify-between gap-3 rounded-lg border bg-background/95 p-2 shadow-sm'
-        : 'flex justify-end'}>
+        : 'flex items-center justify-between gap-2'}>
+        {!presenting && (backAction || <span aria-hidden="true" />)}
         {presenting && <h2 className="min-w-0 truncate text-lg font-bold sm:text-xl">{title}</h2>}
         <Button
           type="button"

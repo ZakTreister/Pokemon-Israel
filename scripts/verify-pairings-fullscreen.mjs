@@ -60,6 +60,7 @@ try {
     el(FullscreenPairings, {
       title: 'ניהול טורניר',
       enabled,
+      backAction: el('a', {'data-page-back':'true'}, 'חזרה'),
       children: el(EditorFixture),
     }),
   );
@@ -71,6 +72,7 @@ try {
   await act(async () => { renderer = mount(); });
   assert.equal(button().props['aria-label'], 'הגדל מסך ניהול טורניר');
   assert.equal(surface().props['data-fullscreen'], false);
+  assert.equal(renderer.root.findByProps({'data-page-back':'true'}).parent, button().parent?.parent);
   await act(async () => { input().props.onChange('2-1'); });
   assert.equal(input().props.value, '2-1');
 

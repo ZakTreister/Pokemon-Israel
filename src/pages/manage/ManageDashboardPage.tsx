@@ -128,7 +128,7 @@ export default function ManageDashboardPage() {
           >
             ניהול
           </h1>
-          {tournamentOperation && (
+          {tournamentOperation && !interTeamOperation && (
             <PageBackButton to={interTeamOperation&&!fromFilteredList ? '/manage' : listReturn}
               label={interTeamOperation&&!fromFilteredList ? 'חזרה לדשבורד' : 'חזרה לטורנירים'}/>
           )}
@@ -187,7 +187,7 @@ export default function ManageDashboardPage() {
                 : 'min-w-0 bg-card border rounded-lg p-4 sm:p-6 shadow-panel'
             }
           >
-            {nested && !tournamentOperation && (
+            {nested && !tournamentOperation && !clubRoundsParent && (
               <PageBackButton className="mb-5"
                 to={
                   clubRoundsParent ? clubRoundsParent+location.search :
@@ -222,7 +222,7 @@ export default function ManageDashboardPage() {
               />
               <Route path="check-in" element={<ManageCheckInPage />} />
               <Route path="teams" element={<ManageTeams />} />
-              <Route path="inter-team/:id" element={<InterTeamManagePage />} />
+              <Route path="inter-team/:id" element={<InterTeamManagePage backAction={<PageBackButton to={fromFilteredList ? listReturn : '/manage'} label={fromFilteredList ? 'חזרה לטורנירים' : 'חזרה לדשבורד'}/>} />} />
               <Route path="teams/:id" element={<TeamPage />} />
               <Route
                 path="teams/:teamId/history"
@@ -267,7 +267,7 @@ export default function ManageDashboardPage() {
                 path="seasons"
                 element={<Navigate replace to="/manage/badges" />}
               />
-              <Route path="tournaments/regular/:id/rounds" element={<InternalTournamentPage mode="club" />} />
+              <Route path="tournaments/regular/:id/rounds" element={<InternalTournamentPage mode="club" backAction={<PageBackButton to={(clubRoundsParent ?? '/manage/tournaments')+location.search} label="חזרה לפרטי הטורניר"/>} />} />
               <Route path="tournaments/regular/:id" element={admin ? <LegacyTournamentManagementPage /> : <ClubTournamentLaunchPage />} />
               {admin && (
                 <>

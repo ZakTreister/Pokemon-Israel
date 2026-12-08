@@ -1,7 +1,7 @@
 import { isAxiosError } from 'axios';
 import TournamentDetailsEditButton from '../../features/tournaments/components/TournamentDetailsEditButton';
 import { subscribeTournament } from '../../services/tournamentLive';
-import { useCallback, useEffect, useState, useRef } from 'react';
+import { useCallback, useEffect, useState, useRef, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { internalTournaments } from '../../services/internalTournaments';
 import { clubTournamentRounds } from '../../services/clubTournamentRounds';
@@ -31,7 +31,7 @@ import {
 } from '../../features/tournaments/utils/participantPlan';
 import { useConfirm } from '../../components/ui/ConfirmProvider';
 
-export default function InternalTournamentPage({ mode = 'team' }: { mode?: 'team' | 'club' }) {
+export default function InternalTournamentPage({ mode = 'team', backAction }: { mode?: 'team' | 'club'; backAction?: ReactNode }) {
   const club = mode === 'club';
   const tournamentActions = club ? clubTournamentRounds : internalTournaments;
   const role = useAppSelector((state) => state.auth.user?.role);
@@ -395,7 +395,7 @@ export default function InternalTournamentPage({ mode = 'team' }: { mode?: 'team
     );
   };
   return (
-    <FullscreenPairings enabled={club} title={`ניהול טורניר · ${tournament.title}`}>
+    <FullscreenPairings enabled={club} title={`ניהול טורניר · ${tournament.title}`} backAction={backAction}>
       <div className="space-y-3 sm:space-y-5">
       {trialDialog && !club && !readOnly && <TrialPlayerDialog
         tournamentId={id}

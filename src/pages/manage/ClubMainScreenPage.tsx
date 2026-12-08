@@ -141,9 +141,12 @@ export default function ClubMainScreenPage(){
  };
  const back='/manage/tournaments/regular/'+id+(params.get('from')==='rounds'?'/rounds':'');
  return <main className="w-full px-3 py-5 space-y-4" dir="rtl">
-   <div className="flex flex-wrap justify-between items-center gap-3">
+   <div className="space-y-3">
+     <div className="flex items-center justify-between gap-2">
+       <PageBackButton to={back} label={params.get('from')==='rounds'?'חזרה לניהול הסבבים':'חזרה לפרטי הטורניר'}/>
+       {!full&&<Button contextual variant="outline" size="icon" className="shrink-0" disabled={!selected.length} aria-label="הגדל מסך ראשי" title="הגדל מסך ראשי" onClick={toggleFull}><Maximize2 size={20}/></Button>}
+     </div>
      <h1 className="text-2xl font-bold">מסך ראשי – טורנירי חוגים</h1>
-     <PageBackButton to={back} label={params.get('from')==='rounds'?'חזרה לניהול הסבבים':'חזרה לפרטי הטורניר'}/>
    </div>
    <fieldset className="border rounded-lg p-3 space-y-2">
      <legend className="font-bold px-2">בחר טורנירים פעילים (עד 4)</legend>
@@ -157,9 +160,9 @@ export default function ClubMainScreenPage(){
      {selected.filter(v=>!available.some(t=>t.id===v)).map(v=><Button key={v} size="sm" variant="outline" onClick={()=>changeState({selected:selected.filter(x=>x!==v)})}>הסר טורניר שאינו פעיל</Button>)}
    </fieldset>
    <div ref={panel} className={full?'fixed inset-0 z-[100] bg-background text-foreground overflow-auto p-3':'relative space-y-3'}>
-     <div className={full?'absolute top-1 left-1 z-10':'flex justify-end'}>
-       <Button variant="outline" size={full?'icon':'default'} disabled={!full&&!selected.length} aria-label={full?'צא ממסך מלא':'הגדל מסך ראשי'} onClick={toggleFull}>{full?<Minimize2 size={18}/>:<><Maximize2 size={18}/> הגדל מסך</>}</Button>
-     </div>
+     {full&&<div className="absolute top-1 left-1 z-10">
+       <Button contextual variant="outline" size="icon" aria-label="צא ממסך מלא" onClick={toggleFull}><Minimize2 size={20}/></Button>
+     </div>}
      <div className={full?'pt-8 mb-3':'mb-3'}><MainScreenTimer key={id} state={state} onChange={changeState}/></div>
      {!selected.length&&<p>בחר טורניר להצגת השולחנות.</p>}
      <div className={'grid items-start gap-3'} style={{gridTemplateColumns:'repeat('+Math.max(1,selected.length)+', minmax(0, 1fr))'}}>
