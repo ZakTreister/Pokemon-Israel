@@ -72,6 +72,14 @@ Read `docs/exec-plans/active/stage-a.md` before implementing Stage A or Stage A 
 ## Efficient implementation and verification
 Use the smallest useful verification loop while developing a version.
 
+### Mandatory change-impact review (every code change)
+- Before editing behavior, search the existing server tests, UI verification scripts and other relevant checks for affected components, routes, API contracts, labels, permissions and removed features. Include small UI, text, navigation and deletion changes; do not limit this review to business logic.
+- For each approved behavior change, update assertions that express superseded requirements and add or extend a regression test where meaningful coverage is missing. When removing a feature, prefer an explicit absence regression when an existing test covered its presence.
+- Preserve coverage of unchanged behavior. Never skip, disable, weaken or delete a valid assertion just to make CI green. Remove obsolete tests only when their behavior is intentionally retired and the reason is documented.
+- Check the relevant current product/architecture documents for contradictions; update the authoritative requirement in the same change, or explicitly record why no documentation update is needed. Do not treat historical release notes as current requirements.
+- Run the affected checks before considering the change verified. Before reporting the PR ready, inspect the latest commit's CI result; pending or unavailable checks must be reported as unverified, not passed.
+- In the completion report or PR description, state which tests were reviewed, added or updated and which checks ran, with actual results. If no test update is warranted, state the reason; if checks cannot be run, state the blocker. Report the documentation impact as well.
+
 ### During feature development
 - Work in coherent feature batches rather than treating every file edit as a separate milestone.
 - After a feature/sub-feature is implemented, run only the tests/checks directly relevant to that changed behavior.
