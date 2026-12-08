@@ -1,11 +1,28 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import TournamentStandings from './TournamentStandings';
+import { Card } from '../../../components/ui/Card';
 import type { Standing } from '../../../types/internalTournament';
 import type { Deck } from '../../../types/deck';
 import { publicTournaments, type PublicTournament } from '../../../services/publicTournaments';
 import { requestError } from '../../../utils/requestError';
 
 type Row = Standing & { deck?: Deck | null };
+const colors = ['bg-amber-100 text-amber-950 border-amber-400', 'bg-slate-100 text-slate-900 border-slate-400', 'bg-orange-100 text-orange-950 border-orange-400'];
+
+export function ProjectionStandingsCards({ rows }: { rows: Row[] }) {
+  if (!rows.length) return <p role="status">הדירוג יוצג כאשר יהיו תוצאות זמינות.</p>;
+  return <div className="grid gap-2 grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))]" aria-label="דירוג שחקנים">
+    {rows.slice().sort((a,b)=>a.position-b.position).map(row=>
+      <Card key={row.player} aria-label={row.playerName+' · מקום '+row.position}
+        className={'min-w-0 p-2 text-center space-y-1 '+(colors[row.position-1]??'')}>
+        <div className="font-extrabold text-lg">מקום {row.position}</div>
+        {row.teamLogo&&<img src={row.teamLogo} alt="" className="mx-auto size-7 object-contain"/>}
+        <strong className="block break-words">{row.playerName}</strong>
+        <p className="font-bold tabular-nums">{row.points} נק׳</p>
+        <p className="text-sm tabular-nums">סבבים: {row.roundsCounted??'—'}</p>
+      </Card>)}
+  </div>;
+}
 
 export default function TournamentFinalResults({ rows, teamPlayers = false, compact = false, afterPodium }: {
   rows: Row[]; teamPlayers?: boolean; compact?: boolean; afterPodium?: ReactNode;
@@ -16,7 +33,7 @@ export default function TournamentFinalResults({ rows, teamPlayers = false, comp
   // Places 4–8 need their own highlight only in the compact projection.
   // On management and public pages the full standings already show them.
   const rest = compact ? rows.filter(row => row.position >= 4 && row.position <= 8) : [];
-  const colors = ['bg-amber-100 text-amber-950 border-amber-400', 'bg-slate-100 text-slate-900 border-slate-400', 'bg-orange-100 text-orange-950 border-orange-400'];
+
   const medals = ['🥇', '🥈', '🥉'];
   const heights = ['min-h-36', 'min-h-28', 'min-h-24'];
   const resultTable = <TournamentStandings rows={rows} teamPlayers={teamPlayers}/>;
@@ -44,7 +61,7 @@ export default function TournamentFinalResults({ rows, teamPlayers = false, comp
         <span className="shrink-0 text-sm">{row.points} נק׳</span>
       </div>)}
     </div>}
-    {compact ? <details><summary className="cursor-pointer font-bold">דירוג מלא</summary><div className="mt-2 overflow-x-auto">{resultTable}</div></details> : <div className="overflow-x-auto">{resultTable}</div>}
+    {!compact && <div className="overflow-x-auto">{resultTable}</div>}
   </section>;
 }
 
