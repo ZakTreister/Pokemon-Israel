@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Button from '../../../components/ui/Button';
 import api from '../../../services/api';
 import { requestError } from '../../../utils/requestError';
@@ -121,29 +121,10 @@ export function PrizeRaffleManager({id}:{id:string}) {
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" disabled={busy||spinning||!eligible.length} onClick={()=>void copy()}>העתק שמות</Button>
           <Button disabled={busy||spinning||!eligible.length} onClick={()=>void action('show')}>{snapshot.state.visible?'עדכן גלגל':'פתח גלגל מזל'}</Button>
-          {snapshot.state.visible&&<Button variant="outline" disabled={busy||spinning} onClick={()=>void action('hide')}>חזור לתוצאות במסך הראשי</Button>}
+          {snapshot.state.visible&&<Button variant="outline" disabled={busy||spinning} onClick={()=>void action('hide')}>סגור גלגל</Button>}
         </div>
         {snapshot.state.visible&&<><PrizeWheel snapshot={snapshot}/><Button disabled={busy||spinning||!eligible.length||snapshot.state.winners.length>=config.prizeCount} onClick={()=>void action('draw')}>סובב את גלגל המזל</Button></>}
       </>}
     </>}
   </section>;
-}
-
-// Independent read-only polling, mounted only by a completed club projection.
-export function PrizeRaffleProjection({id,children}:{id:string;children:ReactNode}) {
-  const [snapshot,setSnapshot] = useState<Snapshot|null>(null);
-  useEffect(()=>{
-    let active=true, pending=false;
-    const refresh=async()=>{
-      if(pending)return;
-      pending=true;
-      try{const result=await api.get<Snapshot>(endpoint(id));if(active)setSnapshot(current=>current?.state.version===result.data.state.version?current:result.data);}
-      catch{if(active)setSnapshot(null);}
-      finally{pending=false;}
-    };
-    void refresh();
-    const interval=window.setInterval(()=>void refresh(),1000);
-    return ()=>{active=false;window.clearInterval(interval);};
-  },[id]);
-  return snapshot?.state.visible?<PrizeWheel snapshot={snapshot}/>:<>{children}</>;
 }
