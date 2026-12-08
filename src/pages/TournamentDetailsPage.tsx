@@ -146,7 +146,7 @@ export default function TournamentDetailsPage() {
         )}
         {!completed && ((hasRounds && view === 'standings') || (!hasRounds && (t.lifecycle === 'active' || t.type === 'inter_team'))) && (
           <section className="space-y-3" aria-live="polite">
-            <h2 className="text-2xl font-bold">טבלת ניקוד · דירוג נוכחי</h2>
+            <h2 className="text-2xl font-bold">תוצאות נוכחיות</h2>
             {t.standings.length > 0
               ? <TournamentStandings rows={t.standings} teamPlayers={t.teamPlayers} />
               : <p role="status">הדירוג יוצג כאשר יהיו תוצאות זמינות.</p>}
