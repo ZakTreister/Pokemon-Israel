@@ -9,6 +9,23 @@ type Snapshot = {rows:RaffleRow[];state:{version:number;visible:boolean;config:R
 const endpoint = (id:string) => '/api/tournaments/'+id+'/prize-raffle';
 const palette = ['#1d4ed8','#9d174d','#047857','#92400e','#6d28d9','#0e7490','#b91c1c','#4338ca'];
 
+// Position labels relative to the wheel, not to their own text width.
+// Keep the entire label inside its slice and upright at the final rotation.
+function wheelLabelStyle(index:number,count:number,name:string,rotation:number) {
+  const angle = (index+.5)*360/count-90;
+  const radians = angle*Math.PI/180;
+  const screenAngle = ((angle+rotation)%360+360)%360;
+  const uprightAngle = angle+(screenAngle>90&&screenAngle<270?180:0);
+  const maxFont = Math.min(4.2, 36*Math.sin(Math.PI/Math.max(2,count))/1.15);
+  const font = Math.min(maxFont, Math.max(2.2, 28/(Math.max(1,Array.from(name).length)*.62)));
+  return {
+    left: (50+35*Math.cos(radians))+'%',
+    top: (50+35*Math.sin(radians))+'%',
+    fontSize: font+'cqw',
+    transform: 'translate(-50%, -50%) rotate('+uprightAngle+'deg)',
+  };
+}
+
 function PrizeWheel({snapshot}:{snapshot:Snapshot}) {
   const {rows,state} = snapshot;
   const spin = state.spin;
@@ -35,8 +52,14 @@ function PrizeWheel({snapshot}:{snapshot:Snapshot}) {
     <h3 className="font-extrabold text-xl">🎁 גלגל המזל</h3>
     <div className="relative mx-auto w-full max-w-[28rem] aspect-square p-2">
       <div className="absolute left-1/2 -translate-x-1/2 top-0 z-10 w-0 h-0 border-x-[12px] border-x-transparent border-t-[28px] border-t-amber-400" />
-      <div ref={wheel} className="relative w-full h-full rounded-full border-4 border-amber-400 overflow-hidden" style={{background:gradient,transform:'rotate('+rotation+'deg)'}}>
-        {pool.length <= 36 && pool.map((row,i)=><div key={row.player} className="absolute top-1/2 left-1/2 w-[42%] text-left origin-left text-white font-bold truncate" style={{fontSize:pool.length>20?'clamp(6px, 1vw, 10px)':'clamp(9px, 1.5vw, 14px)',transform:'rotate('+((i+.5)*slice-90)+'deg) translateX(12%)'}}>{row.playerName}</div>)}
+      <div ref={wheel} className="relative w-full h-full rounded-full border-4 border-amber-400 overflow-hidden" style={{background:gradient,transform:'rotate('+rotation+'deg)',containerType:'inline-size'}}>
+        {pool.length <= 36 && pool.map((row,i)=><div
+          key={row.player}
+          dir="auto"
+          title={row.playerName}
+          className="absolute w-[28%] text-center leading-[1.1] text-white font-bold truncate"
+          style={wheelLabelStyle(i,pool.length,row.playerName,rotation)}
+        >{row.playerName}</div>)}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-amber-300 bg-white text-slate-900 p-2 text-xl">🎁</div>
       </div>
     </div>
