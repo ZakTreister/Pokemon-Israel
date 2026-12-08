@@ -22,6 +22,7 @@ export default function TournamentDetailsPage() {
   const [liveConnection, setLiveConnection] = useState<'connecting' | 'connected' | 'disconnected'>('connecting');
   const [timerReceivedAt, setTimerReceivedAt] = useState(() => Date.now());
   const [selectedRound, setSelectedRound] = useState<number | null>(null);
+  const [selectedView, setSelectedView] = useState<{ view: 'rounds' | 'standings'; completed: boolean } | null>(null);
   const refresh = useCallback(async () => {
     try {
       const data = await publicTournaments.get(id);
@@ -40,6 +41,7 @@ export default function TournamentDetailsPage() {
     setTournament(null);
     setError('');
     setSelectedRound(null);
+    setSelectedView(null);
     void publicTournaments.get(id).then(data => {
       if (active) {setTimerReceivedAt(Date.now());setTournament(data);}
     }).catch(caught => {
@@ -69,6 +71,12 @@ export default function TournamentDetailsPage() {
 
   const displayedRound = t?.rounds?.find(round => round.number === selectedRound) || t?.rounds?.[t.rounds.length - 1];
 
+  const completed = t?.lifecycle === 'completed';
+  const hasRounds = !!t?.rounds?.length && (t.phase === 'running' || completed);
+  // Keep the viewer's choice across live updates, but show final results on completion.
+  const view = selectedView?.completed === completed
+    ? selectedView.view : completed ? 'standings' : 'rounds';
+
   const cover = t?.image ? <img src={t.image} alt="" className="w-full max-h-72 rounded-lg object-cover" /> : null;
 
   return (
@@ -93,7 +101,15 @@ export default function TournamentDetailsPage() {
           <p>{t.currentParticipants} משתתפים</p>
           {t.type === 'inter_team' && cover}
         </div>
-        {t.phase === 'running' && t.rounds?.length > 0 && (
+        {hasRounds && (
+          <div role="group" aria-label="בחר תצוגת טורניר" className="flex gap-2">
+            <button type="button" aria-pressed={view === 'rounds'} onClick={() => setSelectedView({view:'rounds',completed})}
+              className={`flex-1 rounded-lg border p-3 font-bold ${view === 'rounds' ? 'bg-navy-700 text-white' : 'bg-background text-foreground'}`}>סבבים</button>
+            <button type="button" aria-pressed={view === 'standings'} onClick={() => setSelectedView({view:'standings',completed})}
+              className={`flex-1 rounded-lg border p-3 font-bold ${view === 'standings' ? 'bg-navy-700 text-white' : 'bg-background text-foreground'}`}>טבלת ניקוד</button>
+          </div>
+        )}
+        {hasRounds && view === 'rounds' && (
           <section className="space-y-4" aria-live="polite">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-2xl font-bold">צימודי הטורניר</h2>
@@ -107,7 +123,7 @@ export default function TournamentDetailsPage() {
                 </select>
               </label>
             </div>
-            {displayedRound?.timer && t.serverTime && <RoundTimer
+            {!completed && displayedRound?.timer && t.serverTime && <RoundTimer
               key={`${id}:${displayedRound.number}`} tournamentId={id} roundNumber={displayedRound.number}
               endpoint="" readOnly receivedAt={timerReceivedAt}
               publicSnapshot={{roundNumber:displayedRound.number,timer:displayedRound.timer,serverTime:t.serverTime}}/>}
@@ -120,10 +136,7 @@ export default function TournamentDetailsPage() {
             {t.type === 'inter_team' && displayedRound && <PublicRoundBench round={displayedRound}/>}
           </section>
         )}
-        {t.type === 'inter_team' && t.lifecycle !== 'completed' && !t.standings.length && (
-          <p role="status">הדירוג יוצג לאחר השלמת הסבב הראשון.</p>
-        )}
-        {t.lifecycle === 'completed' && (
+        {completed && (!hasRounds || view === 'standings') && (
           <section className="space-y-3">
             <h2 className="text-2xl font-bold">דירוג סופי</h2>
             {t.standings.length
@@ -131,25 +144,12 @@ export default function TournamentDetailsPage() {
               : <p>טרם הוזן דירוג סופי לטורניר זה.</p>}
           </section>
         )}
-        {t.lifecycle === 'completed' && t.rounds?.length > 0 && (
-          <details className="cs-public-card p-4">
-            <summary className="cursor-pointer font-bold">היסטוריית צימודים ותוצאות</summary>
-            <div className="mt-4 space-y-5">
-              {t.rounds.map(round => <section key={round.number} className="space-y-3">
-                <h3 className="font-bold text-lg">סבב {round.number}</h3>
-                <div className="grid gap-3 xl:grid-cols-2">
-                  {round.matches.slice().sort((a,b) => a.table - b.table).map(match =>
-                    <PublicMatchCard key={match.table} match={match} />)}
-                </div>
-                {t.type === 'inter_team' && <PublicRoundBench round={round}/>}
-              </section>)}
-            </div>
-          </details>
-        )}
-        {t.lifecycle === 'active' && (t.type === 'inter_team' || t.phase !== 'running') && t.standings.length > 0 && (
-          <section className="space-y-3">
-            <h2 className="text-2xl font-bold">תוצאות נוכחיות</h2>
-            <TournamentStandings rows={t.standings} teamPlayers={t.teamPlayers} />
+        {!completed && ((hasRounds && view === 'standings') || (!hasRounds && (t.lifecycle === 'active' || t.type === 'inter_team'))) && (
+          <section className="space-y-3" aria-live="polite">
+            <h2 className="text-2xl font-bold">טבלת ניקוד · דירוג נוכחי</h2>
+            {t.standings.length > 0
+              ? <TournamentStandings rows={t.standings} teamPlayers={t.teamPlayers} />
+              : <p role="status">הדירוג יוצג כאשר יהיו תוצאות זמינות.</p>}
           </section>
         )}
       </>}

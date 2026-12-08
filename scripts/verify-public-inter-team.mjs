@@ -66,6 +66,14 @@ try {
   await act(async()=>{connectionChanged(true);});
   assert.equal(renderer.root.findAllByType('select').length,1);
   assert.equal(renderer.root.findAllByType('table').length,0);
+  const viewButton = label => renderer.root.findAllByType('button').find(node=>node.children.join('')===label);
+  const switchView = async label => act(async()=>{viewButton(label).props.onClick();await flush();});
+  assert.equal(viewButton('סבבים').props['aria-pressed'],true);
+  await switchView('טבלת ניקוד');
+  assert.ok(JSON.stringify(renderer.toJSON()).includes('הדירוג יוצג כאשר יהיו תוצאות זמינות'));
+  assert.equal(renderer.root.findAllByProps({role:'timer'}).length,0);
+  await switchView('סבבים');
+  assert.equal(clock(),'00:42');
   const bench=number=>renderer.root.findByProps({'aria-label':`ספסל סבב ${number}`});
   assert.ok(bench(1).findAllByType('li').some(node=>node.children.join('')==='ספסל ראשון'));
   data={...data,rounds:[...data.rounds,{number:2,bench:[{teamName:'נבחרת ב',playerNames:['ספסל שני']}],matches:[]}]};
@@ -78,7 +86,16 @@ try {
   assert.ok(bench(1).findAllByType('li').some(node=>node.children.join('')==='ספסל מעודכן'));
   data={...data,teamScore:[{...data.teamScore[0],matchWins:1,matchDraws:1,gameWins:3},{...data.teamScore[1],matchDraws:1,gameWins:1}],standings:[{player:'one',playerName:'ראשון',position:1,points:3,omp:null,gwp:1,ogp:0}]};
   await act(async()=>{changed();await flush();});
+  assert.equal(renderer.root.findAllByType('table').length,0);
+  await switchView('טבלת ניקוד');
   assert.equal(renderer.root.findAllByType('table').length,1);
+  assert.equal(viewButton('טבלת ניקוד').props['aria-pressed'],true);
+  data={...data,standings:[{...data.standings[0],points:6}]};
+  await act(async()=>{changed();await flush();});
+  assert.equal(viewButton('טבלת ניקוד').props['aria-pressed'],true,'Live refresh preserves selected view');
+  assert.equal(renderer.root.findAllByType('table').length,1);
+  await switchView('סבבים');
+  assert.ok(bench(1),'Returning to rounds preserves selected round');
   assert.equal(points('נבחרת א'),'4');assert.equal(points('נבחרת ב'),'1');
   assert.equal(renderer.root.findByProps({'aria-label':'מאזן בין הנבחרות'}).props.dir,'rtl');
   data={...data,lifecycle:'completed',phase:'completed'};
@@ -89,7 +106,13 @@ try {
   assert.equal(points('נבחרת א'),'4');assert.equal(points('נבחרת ב'),'1');
   assert.equal(renderer.root.findAllByProps({'aria-label':'מצב עדכונים חיים'}).length,0);
   assert.ok(JSON.stringify(renderer.toJSON()).includes('דירוג סופי'));
-  assert.equal(renderer.root.findAllByType('details').length,1);
-  assert.ok(bench(1));assert.ok(bench(2));
+  assert.equal(viewButton('טבלת ניקוד').props['aria-pressed'],true,'Completion defaults to final standings');
+  await switchView('סבבים');
+  assert.ok(bench(1));
+  await act(async()=>{renderer.root.findByType('select').props.onChange({target:{value:'2'}});});
+  assert.ok(bench(2));
+  assert.equal(renderer.root.findAllByProps({role:'timer'}).length,0);
+  await switchView('טבלת ניקוד');
+  assert.ok(JSON.stringify(renderer.toJSON()).includes('דירוג סופי'));
   console.log('Public inter-team UI passed: setup, pairings, standings, live refresh, completion cleanup, event backlink.');
 } finally {if(renderer)act(()=>renderer.unmount());await vite.close();delete globalThis.__publicMeetingSubscribe;}
