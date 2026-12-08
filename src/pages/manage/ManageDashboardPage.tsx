@@ -249,7 +249,7 @@ export default function ManageDashboardPage() {
               {admin && <Route path="events/:id" element={<ManageEventPage />} />}
               <Route
                 path="tournaments/:id"
-                element={<InternalTournamentPage backAction={<PageBackButton to={listReturn} label="חזרה לטורנירים"}/>} />}
+                element={<InternalTournamentPage backAction={<PageBackButton to={listReturn} label="חזרה לטורנירים"/>} />}
               />
               <Route
                 path="internal-tournaments"
