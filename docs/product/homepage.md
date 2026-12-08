@@ -11,12 +11,8 @@ The public site header/navigation must expose the approved Stage A menu and rema
 
 The homepage also participates in the shared public floating **הירשמו לשיעור ניסיון** CTA defined in `docs/product/navigation-content.md`.
 
-## Latest Updates media carousel (November 2026)
-The homepage "חדשות מהשטח" horizontal carousel shows the ten most recent public Updates, including Updates linked to published Events, from the existing unified news feed. It is NOT a separate gallery of Event media.
-- Each card features a safe, playable YouTube embed when the Update has a YouTube link; otherwise show an image from its media items, falling back to the legacy image field and then a text-only placeholder. Previously stored S3 videos, if any, remain readable for backward compatibility, but new video file uploads are disabled.
-- Playback is user-initiated only; YouTube embeds never autoplay when the carousel appears. Uploading new videos to S3 is not supported.
-- Preserve the Update title, date, excerpt and links to full post and related Event.
-- Videos uploaded directly to an Event's gallery do not enter the homepage carousel unless attached to an Update as well.
+## Homepage media
+The separate **חדשות מהשטח** homepage carousel was removed. Preserve the league news ticker, public News page and gallery; do not reintroduce the carousel.
 
 ## Running news banner
 Show a prominent running/top news banner using the existing Updates/News data source.
@@ -27,34 +23,7 @@ Requirements:
 - do not depend on WhatsApp integration in Stage A
 
 ## All Stars team section
-The homepage should feature up to four All Stars teams.
-
-When real inter-team standings exist, show the four leading teams for the current team competition year.
-
-Each team card should ultimately support:
-- team logo
-- team name
-- active player count
-- number of official inter-team encounters played
-- win percentage
-
-Definitions when inter-team encounters exist:
-- encounters played = completed official `inter_team` encounters
-- win percentage = encounter wins / encounters played * 100
-- draws count as played but not won
-
-### Stage A fallback
-Stage A does not yet implement official inter-team competition.
-Therefore:
-- do not fabricate a competitive ranking
-- do not calculate team win rate from internal tournaments
-- show up to four active All Stars teams using real data available now
-- show team logo and name
-- show active player count
-- show completed internal-tournament count if useful
-- keep the component/API structured so true standings, games played and win rate can replace the fallback later
-
-Each team card should link into the relevant All Stars/team experience where appropriate.
+Show actual official team standings using canonical inter-team results, not internal training scores or fan counts. The current two-league layout is specified below; do not fabricate rankings when official data is absent.
 
 ## National regular-player leaders
 Further down the homepage, show a table of the leading children in the national regular/club ranking.
@@ -64,7 +33,7 @@ Requirements:
 - ranking is lifetime cumulative for regular/club players
 - provide a clear link to the full **הליגה הישראלית** ranking page
 
-Do not show team-player scores in this table.
+Do not show internal team-player scores in the national table; regular points earned by All-Stars Players follow the national ranking visibility rules.
 
 ## Upcoming club event
 Show the nearest upcoming published Event and link to the Event detail page. A weekly All-Stars internal tournament is not an Event.

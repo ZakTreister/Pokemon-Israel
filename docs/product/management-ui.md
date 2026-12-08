@@ -27,10 +27,7 @@ For each assigned team show a compact operational card with:
 
 Keep this card operationally minimal. Do not add edit/settings/history/member-management buttons to the overview card. The card/name itself may navigate to the team page for everything beyond the quick tournament action.
 
-Quick action:
-- no open/live internal tournament -> **התחל טורניר**
-- open/live internal tournament exists -> **המשך טורניר**
-- never offer creation of a second simultaneous tournament
+Quick actions on the dashboard: separate ranked **התחל אימון** and unranked **התחל טורניר ללא ניקוד** buttons. Use **המשך** for each existing tournament of that mode while keeping the other button available. One open internal tournament per mode/team. Unranked tournaments do not contribute to rankings or the training-meeting KPI.
 
 The quick action follows the current user's existing role permissions; teacher assignment itself does not elevate permissions.
 
@@ -302,7 +299,7 @@ If a judge is assigned multiple teams, keep these three metrics scoped **per tea
 - In `A26`, equal mode continues to show the shared count. Uneven mode shows the maximum count as a large number and every lagging-team/gap line directly beneath it, with no comparison-preface or disclaimer. The existing KPI card label is sufficient context. Show `A40` as one concise total with an all-time completed-tournaments scope.
 - All counts/rankings come from server-side count/group/summary queries or canonical derived competition results, not fetching entire Player/Team/Tournament collections just to calculate `.length`.
 - Reuse count and lifecycle semantics across lists, dashboards and soft-delete filters. Prefer one role-appropriate overview summary endpoint/shared query functions, avoiding repeated N+1 requests.
-- The official inter-team encounter engine/team standings are still future work. **They are not dependencies for `A26`.** Only the judge's `J2` league-position KPI remains pending official standings; do not synthesize it.
+- Official inter-team standings exist and are separate from A26. Judge J2 uses genuine league rank; show unavailable when no real rank exists.
 - Preserve team quick-operation context and today’s club tournament cards when applicable, without adding a fourth/seventh KPI. The admin overview no longer displays a separate nearest-tournament card.
 
 ## Player management table refinements — 2026.10.4

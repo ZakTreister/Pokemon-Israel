@@ -1,11 +1,13 @@
-# Pokemon Tournament Management System
+# CardSchool IL — Pokémon league and tournament management
 
 A comprehensive tournament management system for Pokemon card game tournaments in Israel.
+
+Start with the [current documentation index](docs/README.md) for product, architecture, verification and release workflow.
 
 ## Features
 
 - **Tournament Management**: Create, edit, and manage tournaments
-- **User Registration**: Player and admin account management
+- **Player management**: canonical child Player identities and separate admin/judge accounts; integrated ticket registration/check-in
 - **Real-time Updates**: Live tournament updates and notifications
 - **Deck Management**: Track and manage deck archetypes
 - **Rankings System**: Player rankings and statistics
@@ -192,41 +194,8 @@ CORS_ORIGIN=https://yourdomain.com
 5. **SSL**: Use HTTPS in production
 6. **Process Management**: Consider using PM2 or similar for process management
 
-## API Endpoints
-
-### Authentication
-- `POST /api/auth/login` - User login
-- `POST /api/auth/register` - User registration (admin only)
-- `GET /api/auth/profile` - Get user profile
-- `PUT /api/auth/profile` - Update user profile
-
-### Tournaments
-- `GET /api/tournaments` - Get all tournaments
-- `POST /api/tournaments` - Create tournament (admin only)
-- `GET /api/tournaments/:id` - Get tournament details
-- `PUT /api/tournaments/:id` - Update tournament (admin only)
-- `DELETE /api/tournaments/:id` - Delete tournament (admin only)
-- `POST /api/tournaments/:id/register` - Register for tournament
-- `DELETE /api/tournaments/:id/register` - Unregister from tournament
-
-### Users
-- `GET /api/users` - Get all users (admin only)
-- `PUT /api/users/:id` - Update user (admin only)
-- `DELETE /api/users/:id` - Delete user (admin only)
-- `GET /api/users/stats` - Get user statistics
-- `GET /api/users/tournaments` - Get user tournament history
-
-### Decks
-- `GET /api/decks` - Get all decks
-- `POST /api/decks` - Create deck (admin only)
-- `PUT /api/decks/:id` - Update deck (admin only)
-- `DELETE /api/decks/:id` - Delete deck (admin only)
-
-### Updates
-- `GET /api/updates` - Get all updates
-- `POST /api/updates` - Create update (admin only)
-- `PUT /api/updates/:id` - Update update (admin only)
-- `DELETE /api/updates/:id` - Delete update (admin only)
+## API
+Route definitions under `server/routes/` are authoritative. See [the domain index](docs/README.md) for tournament, registration, permission and public API behavior. Do not infer permission from an old endpoint list.
 
 ## Default Admin Account
 

@@ -26,12 +26,12 @@ In team-specific All Stars player ranking tables, the **entire team-player row i
 Club/regular ranking rows remain non-profile links because club players do not have public individual pages.
 
 ## Regular / club national ranking
-- Applies to club/regular players.
+- Applies to regular/club points, including All-Stars Players who participate in those tournaments.
 - Uses regular/club tournament results only.
 - Accumulates across the entire lifetime of the player.
 - Does not reset by Season.
 - Does not reset each September.
-- Historical regular-tournament Excel import, when eventually implemented, must feed this same ranking model.
+- Uses the retained one-time historical baseline; no importer remains.
 
 ## All Stars team-player ranking
 Team-related scoring is separate from regular club scoring.
@@ -54,20 +54,10 @@ Default sort is canonical position ascending. Players without ranking data remai
 
 There is no product-level **overall All Stars player ranking across different teams**. Do not calculate, display or expose a cross-team individual All Stars ranking.
 
-Inter-team encounters do not alter the internal team-player ranking unless a later product decision explicitly changes this.
+Completed inter-team encounters contribute to the represented team's individual totals under the bench rules below.
 
 ## Team standings
-Official team standings are based on inter-team competition, not internal tournaments.
-
-Previously defined encounter scoring:
-- team win: 3 league points
-- loss: 0
-- draw: 1 each
-- primary encounter comparison: sum of Swiss match points by team
-- tie-break: total individual games won
-- if still tied: encounter draw
-
-These team standings accumulate across the current team competition year.
+Official standings derive from completed inter-team meetings, not training. Rank by cumulative real individual match points; bench points never count for the team. See inter-team score domains below and [meeting rules](../INTER_TEAM_MEETINGS.md).
 
 ## Team competition year
 Team competitive scoring resets once per year, around September 1, through an explicit super-admin action such as:
@@ -90,7 +80,7 @@ The owner's historical Excel contains aggregate lifetime points and participatio
 
 The imported ranking baseline is through **2026-11-16** local Israel date. Only later completed regular tournaments may add to it; earlier DB tournament results must not be double-counted. The source has no city or participant IDs. Import creates canonical regular Players with missing city flagged as historical-import records, and links existing Players (especially existing All-Stars team players) only after review of a live identity-matching report. Never guess ambiguous identities or recreate an existing All-Stars player. Imported `HistoricalRanking` records link to canonical Players for future scores.
 
-The default national ranking page **excludes imported All-Stars players**. A checkbox **הצג שחקני All-Stars** includes them as grey/muted rows marked **All-Stars**. This is not an overall cross-team All Stars competitive ranking. Ranking places are computed from descending cumulative points among the currently eligible cohort, with unique consecutive places using points descending, participation count descending, Hebrew alphabetical full display name, and stable player ID as the final tie-break, *before* search or pagination. Search never renumbers the ranking. Imported historical source row numbers/ranking positions are discarded and not persisted.
+The default national ranking page **excludes imported All-Stars players**. A checkbox **הצג שחקני All-Stars** includes them as grey/muted rows marked **All-Stars**. This is not an overall cross-team All Stars competitive ranking. Ranking places are computed from descending cumulative points among the currently eligible cohort, with dense shared positions for equal points and participations, Hebrew name and stable ID ordering rows inside a tie only, before search or pagination. Search never renumbers the ranking. Imported historical source row numbers/ranking positions are discarded and not persisted.
 
 The table displays **מקום, שחקן, נקודות, השתתפויות**. Search, global column sorting and paging are server-side. Default page size **25**; show previous/next and current/total pages. Changing search, sorting or All-Stars visibility resets to page 1. Remain RTL and mobile-friendly.
 
@@ -98,7 +88,7 @@ The table displays **מקום, שחקן, נקודות, השתתפויות**. Sea
 Player identity is shared; **competitive score is not**. The import CSV's historical points and participations are *regular/quarterly tournament* totals even when `isAllStars=true`. They belong exclusively to the national **regular** ranking baseline. Existing and future team-internal `team_internal` scores remain part of the **within-team All-Stars ranking** and must not be added to the national regular score. Inter-team `inter_team` competition has its own team standings and also must not flow into national player scores. New regular tournaments add to the same ordinary baseline by Player ID, regardless of whether the player belongs to All-Stars. The All-Stars visibility checkbox only controls whether these **regular points** are shown on the national ranking; it never shows or imports internal team points. National regular ranking is lifetime; internal team ranking follows its independent competition-year semantics.
 
 ## Ranking freshness and national tie-break (2026-11-25)
-Above the national table show only the date and title of the newest included regular tournament (owner clarification: do not display a separate last-update line because results are derived immediately). The API retains the saved source timestamp for compatibility; the historical source's latest confirmed competition is אליפות ישראל, July 2026, month precision only. Do not change the November snapshot deduplication cutoff or invent a day. Upcoming tournaments, team tournaments and empty results do not extend national coverage. Team standings show the latest persisted update of completed official current-year meetings counted in the standings; no completed results means טרם עודכן. Individual national ranks are unique: descending points, descending participation, Hebrew full-name order, stable ID. Team standings and individual internal tournament tie-breaks are unchanged. Source timestamps are read-only and survive reloads; legacy timestamps are record-level, so non-result edits to a completed source may advance the displayed date. Permanent deletion/reopening can remove a source timestamp; an immutable change audit would be a separate enhancement.
+Above the national table show only the date and title of the newest included regular tournament (owner clarification: do not display a separate last-update line because results are derived immediately). The API retains the saved source timestamp for compatibility; the historical source's latest confirmed competition is אליפות ישראל, July 2026, month precision only. Do not change the November snapshot deduplication cutoff or invent a day. Upcoming tournaments, team tournaments and empty results do not extend national coverage. Team standings show the latest persisted update of completed official current-year meetings counted in the standings; no completed results means טרם עודכן. National positions follow the dense shared rank rule below. Team standings and individual internal tournament tie-breaks are unchanged. Source timestamps are read-only and survive reloads; legacy timestamps are record-level, so non-result edits to a completed source may advance the displayed date. Permanent deletion/reopening can remove a source timestamp; an immutable change audit would be a separate enhancement.
 
 ## Owner correction — dense shared national positions (2026-11-26)
 This supersedes every earlier unique-rank/alphabetical tie-break rule. Order by points descending then participation descending. Equal points and participation share the same dense position; increment position by one only when either value changes (1,2,2,3). Hebrew name and stable ID determine display order inside a tie only. Calculate before search/paging; top movers use the same dense ranks. Add a separate unlabeled, non-sortable serial column numbering displayed rows 1..N across loaded batches. Keep team/tournament rankings unchanged. Distinguish loading and errors from confirmed empty results.

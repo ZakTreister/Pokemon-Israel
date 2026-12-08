@@ -15,9 +15,9 @@ Admins can edit the event title, description, date, location and image directly 
 The club/tournament management view offers **התחל טורניר** to logged-in Judges and Admins. A single server-side atomic transition:
 
 1. Reads canonical `clubRegistrations[].player` IDs, plus any legacy registered `User.player` links.
-2. Refuses to start if any legacy User lacks a linked Player, any Player belongs to an All Stars team, any canonical identity is duplicated, or fewer than two eligible club Players are registered.
+2. Refuses to start if any legacy User lacks a linked Player, any canonical identity is duplicated, or fewer than two eligible club Players are registered.
 3. Shuffles eligible Players using the shared Swiss `generatePairings` service, creates round 1 including a randomized bye if necessary, and persists that round exactly once with a tournament-revision compare-and-set.
-4. Switches the event's engine to `swiss-v1`, `phase: running`, `source: live`. Closes registration paths. Previous team tournament data is never consulted or modified.
+4. Switches the event's engine to `swiss-v1`, `phase: running`, `source: live`. Closes registration paths. All-Stars entrants retain membership; club points belong to the national ranking.
 5. Navigates to `/manage/tournaments/regular/:id/rounds`, reusing the complete existing Swiss rounds UI with a club-specific API adapter. Judges/Admins may enter results, create later rounds, cancel the latest, manage next-round participants, and close the tournament.
 
 The internal-team endpoints are still restricted to `type: team_internal`. Club round endpoints are separately scoped to `type: quarterly`; they cannot be used to alter a team event.
@@ -32,10 +32,9 @@ The reusable Swiss engine uses 3/1/0 match scoring with OMP/GWP/OGP and persists
 
 On both Admin and Judge club-tournament pages, the **single** participant list combines legacy `participants[].user` and `clubRegistrations[].player`, resolves legacy `User.player` / reverse `Player.user` identities where possible, and shows the canonical Player name. Legacy entries that cannot be matched to a Player are visibly flagged as needing reconciliation before Swiss start.
 
-- `GET /api/tournaments/:id/club-participants` returns the combined `registered` list and `available` club Players. The available list includes **only active `playerType: quarterly` Players** not already registered via either mechanism and excludes linked staff (admin/judge) accounts. Never use `/api/users` as a child picker.
+- `GET /api/tournaments/:id/club-participants` returns the combined `registered` list and `available` club Players. The available list includes active regular and All-Stars Players (`playerType: quarterly` or `team`) not already registered via either mechanism and excludes linked staff (admin/judge) accounts. Never use `/api/users` as a child picker.
 - `POST /api/tournaments/:id/club-participants` accepts only an existing eligible `Player` ID; it checks canonical duplicate identity and performs a revision-guarded append to `clubRegistrations`.
 - `DELETE /api/tournaments/:id/club-participants/:source/:registrationId` removes a registration from the correct historical backing array without deleting the Player or User identity; the visible list remains unified.
-- The list and add/remove controls are identical for Judges and Admins. Changes are prohibited once a club event has begun or registration closes. Staff accounts cannot register as club competitors through legacy endpoints.
+- The list and add/remove controls are identical for Judges and Admins. Ordinary registration closes at start; event-day late admission is documented in [registration](registration-integrations.md). Staff accounts cannot register as club competitors through legacy endpoints.
 
 Tournament storage and legacy result compatibility remain intact; no migration is applied to prior registration records.
-
