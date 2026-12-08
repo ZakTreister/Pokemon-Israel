@@ -8,7 +8,7 @@ import api from '../../services/api';
 import {requestError} from '../../utils/requestError';
 
 type Alternative={id:string;title:string;location:string;date:string;requireCheckIn:boolean};
-type Receipt={name:string;city:string;tournamentId:string;tournamentTitle:string;alreadyArrived:boolean;registered:number;arrived:number;alternatives:Alternative[]};
+type Receipt={name:string;city:string;tournamentId:string;tournamentTitle:string;alreadyArrived:boolean;lateArrival?:boolean;registered:number;arrived:number;alternatives:Alternative[]};
 const base='/api/tournaments/check-in';
 export default function ManageCheckInPage(){
  const location=useLocation();
@@ -52,7 +52,7 @@ export default function ManageCheckInPage(){
    {receipt&&<div className="border rounded-xl p-4 space-y-4">
       <div className="text-center space-y-2"><CheckCircle2 className="mx-auto text-green-600" size={40}/><h3 className="font-bold text-lg" role="status">{transferred?'המשתתף הועבר בהצלחה':receipt.alreadyArrived?'המשתתף כבר סומן שהגיע':'ההגעה נקלטה בהצלחה'}</h3>
       <p className="text-2xl font-bold">{receipt.name}</p>{receipt.city&&<p>{receipt.city}</p>}
-      <p className="font-semibold">{receipt.tournamentTitle}</p></div>
+      <p className="font-semibold">{receipt.tournamentTitle}</p>{receipt.lateArrival&&<p className="text-sm font-semibold">המשתתף יצורף להגרלת הסבב הבא</p>}</div>
       <div className="grid grid-cols-2 gap-3 text-center"><div className="border rounded-lg p-3"><p>נרשמו</p><p className="text-xl font-bold">{receipt.registered}</p></div><div className="border rounded-lg p-3"><p>הגיעו</p><p className="text-xl font-bold">{receipt.arrived}</p></div></div>
       <fieldset className="space-y-2" disabled={busy}>
         <legend className="font-semibold mb-2">שיוך לטורניר</legend>

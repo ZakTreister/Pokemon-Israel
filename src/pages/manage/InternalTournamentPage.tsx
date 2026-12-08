@@ -414,6 +414,7 @@ export default function InternalTournamentPage({ mode = 'team' }: { mode?: 'team
             <h2 className="text-xl sm:text-2xl font-bold">{tournament.title}</h2>
             {role==='admin'&&<TournamentDetailsEditButton id={id} onSaved={()=>{void reload();}}/>}
             {club&&<Button asChild variant="outline"><Link to={`/manage/main-screen/${id}?from=rounds`}>פתיחת מסך ראשי</Link></Button>}
+            {club&&!readOnly&&tournament.phase==='running'&&<Button asChild variant="outline"><Link to={`/manage/tournaments/regular/${id}`}>קליטת מאחרים</Link></Button>}
             {!club && (
               <Badge variant={tournament.practiceOnly ? 'warning' : 'info'}>
                 {tournament.practiceOnly

@@ -33,6 +33,7 @@ export interface ClubParticipantsResponse {
   registered: ClubRegistrant[];
   available: AvailableClubPlayer[];
   canAdd: boolean;
+  canLateCheckIn?: boolean;
   requireCheckIn?: boolean;
   isEventDay?: boolean;
 }
@@ -155,13 +156,13 @@ export default function ClubParticipantsManager({
   };
   const checkIn=async(person:ClubRegistrant,arrived:boolean)=>{
     setPending(person.key);setError('');
-    try{await api.put(`/api/tournaments/${tournamentId}/club-participants/${person.source}/${person.registrationId}/check-in`,{arrived});await reload();onChanged?.();}catch(e){setError(requestError(e));}finally{setPending(null);}
+    try{const {data:result}=await api.put<{lateArrival?:boolean}>(`/api/tournaments/${tournamentId}/club-participants/${person.source}/${person.registrationId}/check-in`,{arrived});await reload();onChanged?.();if(result.lateArrival)showToast(person.name+' סומן שהגיע וצורף לסבב הבא','success');}catch(e){setError(requestError(e));}finally{setPending(null);}
   };
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         {startAction}
-        {data?.canAdd&&<Button variant="outline" disabled={pending!==null} onClick={()=>navigate('/manage/check-in',{state:{openScanner:true}})}>סרוק QR להגעה</Button>}
+        {(data?.canAdd||data?.canLateCheckIn)&&<Button variant="outline" disabled={pending!==null} onClick={()=>navigate('/manage/check-in',{state:{openScanner:true}})}>סרוק QR להגעה</Button>}
         {data?.canAdd && (
           <Button onClick={() => { setSearch(''); setShowPicker(true); }}>
             <UserPlus size={16} className="ml-1" /> הוסף משתתף
@@ -193,7 +194,7 @@ export default function ClubParticipantsManager({
                       {person.needsPlayerLink &&
                         <span className="text-sm text-amber-700">· נדרש שיוך לפרופיל שחקן לפני הגרלת סבבים</span>}
                     </div>
-                    <label className="flex items-center gap-2"><input type="checkbox" aria-label={`הגיע: ${person.name}`} checked={!!person.checkedInAt} disabled={!data.canAdd||pending!==null} onChange={e=>void checkIn(person,e.target.checked)}/>הגיע</label>
+                    <label className="flex items-center gap-2"><input type="checkbox" aria-label={`הגיע: ${person.name}`} checked={!!person.checkedInAt} disabled={pending!==null||(!data.canAdd&&(!data.canLateCheckIn||!!person.checkedInAt||person.needsPlayerLink))} onChange={e=>void checkIn(person,e.target.checked)}/>הגיע</label>
                     {data.canAdd && (
                       <Button contextual variant="destructive" size="sm"
                         disabled={pending !== null}
