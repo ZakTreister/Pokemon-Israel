@@ -34,6 +34,7 @@ export interface ClubParticipantsResponse {
   available: AvailableClubPlayer[];
   canAdd: boolean;
   canLateCheckIn?: boolean;
+  lateCurrentRound?: number | null;
   requireCheckIn?: boolean;
   isEventDay?: boolean;
 }
@@ -66,6 +67,7 @@ export default function ClubParticipantsManager({
   const [rosterSearch,setRosterSearch]=useState('');
   const [onlyAbsent, setOnlyAbsent] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
+  const [lateChoice,setLateChoice]=useState<{person:ClubRegistrant;round:number}|null>(null);
 
   const reload = useCallback(async () => {
     const response = await api.get<ClubParticipantsResponse>(
@@ -154,12 +156,14 @@ export default function ClubParticipantsManager({
       await reload();onChanged?.();showToast(person.name+' שוחזר לטורניר','success');
     }catch(e){setError(requestError(e));}finally{setPending(null);}
   };
-  const checkIn=async(person:ClubRegistrant,arrived:boolean)=>{
-    setPending(person.key);setError('');
-    try{const {data:result}=await api.put<{lateArrival?:boolean}>(`/api/tournaments/${tournamentId}/club-participants/${person.source}/${person.registrationId}/check-in`,{arrived});await reload();onChanged?.();if(result.lateArrival)showToast(person.name+' סומן שהגיע וצורף לסבב הבא','success');}catch(e){setError(requestError(e));}finally{setPending(null);}
+  const checkIn=async(person:ClubRegistrant,arrived:boolean,lateRound?:'current'|'next',expectedRoundNumber?:number)=>{
+    if(arrived&&data?.canLateCheckIn&&data.lateCurrentRound&&!lateRound){setLateChoice({person,round:data.lateCurrentRound});return;}
+    setLateChoice(null);setPending(person.key);setError('');
+    try{const {data:result}=await api.put<{lateArrival?:boolean;placement?:'current'|'next'}>(`/api/tournaments/${tournamentId}/club-participants/${person.source}/${person.registrationId}/check-in`,{arrived,lateRound,expectedRoundNumber});await reload();onChanged?.();if(result.lateArrival)showToast(person.name+' סומן שהגיע וצורף לסבב '+(result.placement==='current'?'הנוכחי':'הבא'),'success');}catch(e){setError(requestError(e));try{await reload();}catch{/* retain original error */}}finally{setPending(null);}
   };
   return (
     <div className="space-y-4">
+      {lateChoice&&<Modal title="קליטת מאחר" onClose={()=>setLateChoice(null)}><div className="space-y-3"><p>לאיזה סבב לצרף את {lateChoice.person.name}?</p><div className="flex flex-col gap-2"><Button onClick={()=>void checkIn(lateChoice.person,true,'current',lateChoice.round)}>הסבב הנוכחי ({lateChoice.round})</Button><Button variant="outline" onClick={()=>void checkIn(lateChoice.person,true,'next')}>הסבב הבא</Button><Button variant="ghost" onClick={()=>setLateChoice(null)}>ביטול</Button></div></div></Modal>}
       <div className="flex flex-wrap items-center gap-3">
         {startAction}
         {(data?.canAdd||data?.canLateCheckIn)&&<Button variant="outline" disabled={pending!==null} onClick={()=>navigate('/manage/check-in',{state:{openScanner:true}})}>סרוק QR להגעה</Button>}

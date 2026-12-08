@@ -9,6 +9,7 @@ import Player from '../models/playerModel.js';
 import User from '../models/userModel.js';
 import { clubRegistrationOpen, isClubTournament, clubDateKey } from '../../shared/tournamentDomain.js';
 import { notifyTournament } from '../services/tournamentLive.js';
+import {lateRoundChoice,planLateClubArrival} from '../services/lateClubArrival.js';
 
 function fail(statusCode, message, code) {
   const error = new Error(message);
@@ -78,8 +79,13 @@ async function registeredRoster(tournament,session=null) {
 
 const lateCheckInOpen = t => t.requireCheckIn && t.status === 'upcoming' && t.phase === 'running' && t.source === 'live' && t.engineVersion === 'swiss-v1';
 
-// Admit only a registered, eligible player to the NEXT round. Never modify existing pairings.
+// Admit a registered player without redrawing any existing matches.
 async function admitLateArrival(req, tournament, person) {
+  const choice=req.body.lateRound??'next';
+  if(!['current','next'].includes(choice))fail(400,'בחירת סבב לא תקינה');
+  const latest=tournament.rounds.at(-1);
+  if(choice==='current' && req.body.expectedRoundNumber!==latest?.number)
+    fail(409,'הסבב השתנה. רעננו ובחרו שוב','STALE_ROUND');
   if (!person.playerId) fail(409, 'יש לשייך את המשתתף לפרופיל שחקן לפני קליטה');
   const { registered } = await registeredRoster(tournament);
   if (registered.filter(row => row.playerId === person.playerId).length !== 1)
@@ -90,17 +96,17 @@ async function admitLateArrival(req, tournament, person) {
   const existing = tournament.playerParticipants.some(row => String(row.player) === person.playerId);
   const nextIds = tournament.nextRoundParticipantIds ?? tournament.playerParticipants.map(row => row.player);
   const set = {[path+'.$.checkedInAt']:new Date(),[path+'.$.checkedInBy']:req.user._id};
-  if (!existing) {
-    set.nextRoundParticipantIds = [...new Set([...nextIds.map(String),person.playerId])];
-    set.currentParticipants = tournament.playerParticipants.length + 1;
-  }
+  set.nextRoundParticipantIds = [...new Set([...nextIds.map(String),person.playerId])];
+  if (!existing) set.currentParticipants = tournament.playerParticipants.length + 1;
+  const plan=planLateClubArrival(latest?.toObject(),player._id,choice);
+  if(plan.matches) set['rounds.'+(tournament.rounds.length-1)+'.matches']=plan.matches;
   const updated = await Tournament.findOneAndUpdate({_id:tournament._id,revision:tournament.revision,status:'upcoming',phase:'running',engineVersion:'swiss-v1',source:'live',requireCheckIn:true,[path+'.'+identity]:person.registrationId}, {
     $set:set,$inc:{revision:1,__v:1},
     ...(!existing?{$push:{playerParticipants:{player:player._id,nameSnapshot:person.name,citySnapshot:person.city}}}:{}),
   },{new:true,runValidators:true});
   if (!updated) fail(409, 'הטורניר השתנה. יש לרענן ולנסות שוב','STALE_REVISION');
   notifyTournament(req,updated);
-  return updated;
+  return {updated,placement:plan.placement};
 }
 
 export const getClubParticipants = asyncHandler(async (req, res) => {
@@ -130,6 +136,7 @@ export const getClubParticipants = asyncHandler(async (req, res) => {
       })) : [],
     canAdd: clubRegistrationOpen(tournament),
     canLateCheckIn: lateCheckInOpen(tournament),
+    lateCurrentRound: lateCheckInOpen(tournament)?lateRoundChoice(tournament.rounds.at(-1)):null,
   });
 });
 
@@ -245,8 +252,9 @@ export const setClubCheckIn = asyncHandler(async (req,res)=>{
     const {registered}=await registeredRoster(tournament);
     const person=registered.find(row=>row.source===source&&row.registrationId===registrationId);
     if(!person)fail(404,'משתתף לא נמצא בטורניר');
-    if(!person.checkedInAt)await admitLateArrival(req,tournament,person);
-    return res.json({ok:true,lateArrival:true});
+    if(person.checkedInAt)return res.json({ok:true,alreadyArrived:true});
+    const {placement}=await admitLateArrival(req,tournament,person);
+    return res.json({ok:true,lateArrival:true,placement});
   }
   if(!clubRegistrationOpen(tournament)) fail(409,'לא ניתן לשנות נוכחות לאחר תחילת הטורניר');
   const path=source==='user'?'participants':'clubRegistrations';
@@ -278,7 +286,7 @@ async function ticketPerson(record,tournament,session=null){
   if(matches.length!==1)fail(409,'המשתתף אינו רשום באופן חד-משמעי לטורניר');
   return matches[0];
 }
-async function ticketResult(tournament,person,alreadyArrived){
+async function ticketResult(tournament,person,alreadyArrived,extra={}){
   const {registered}=await registeredRoster(tournament);
   // Use an Israel calendar-day comparison, not UTC midnight.
   const date=new Date(tournament.date);
@@ -286,6 +294,7 @@ async function ticketResult(tournament,person,alreadyArrived){
   return {ok:true,alreadyArrived,name:person.name,city:person.city,tournamentId:String(tournament._id),tournamentTitle:tournament.title,
     registered:registered.length,arrived:registered.filter(r=>r.checkedInAt).length,
     lateArrival:lateCheckInOpen(tournament)&&!alreadyArrived,
+    ...extra,
     alternatives:candidates.filter(t=>canTransferTicket(tournament,t)).map(t=>({id:String(t._id),title:t.title,location:t.location||'',date:t.date,requireCheckIn:!!t.requireCheckIn}))};
 }
 export const checkInTicket=asyncHandler(async(req,res)=>{
@@ -294,9 +303,15 @@ export const checkInTicket=asyncHandler(async(req,res)=>{
   if(!tournament.requireCheckIn||(!clubRegistrationOpen(tournament)&&!lateCheckInOpen(tournament)))fail(409,'אין אפשרות לסמן הגעה לטורניר זה כעת');
   const person=await ticketPerson(record,tournament);
   const alreadyArrived=!!person.checkedInAt;
-  let updated=tournament;
+  let updated=tournament,extra={};
   if(!alreadyArrived&&lateCheckInOpen(tournament)){
-    updated=await admitLateArrival(req,tournament,person);
+    const currentRound=lateRoundChoice(tournament.rounds.at(-1));
+    if(req.body.chooseLateRound===true&&req.body.lateRound===undefined&&currentRound){
+      res.set('Cache-Control','no-store');
+      return res.json(await ticketResult(tournament,person,false,{choiceRequired:true,currentRound}));
+    }
+    const result=await admitLateArrival(req,tournament,person);
+    updated=result.updated;extra={placement:result.placement};
   }else if(!alreadyArrived){
     const [path,identity]=rosterPath(person);
     updated=await Tournament.findOneAndUpdate({...openRevision(tournament),[path+'.'+identity]:person.registrationId},{
@@ -306,7 +321,7 @@ export const checkInTicket=asyncHandler(async(req,res)=>{
     notifyTournament(req,updated);
   }
   res.set('Cache-Control','no-store');
-  res.json(await ticketResult(updated,person,alreadyArrived));
+  res.json(await ticketResult(updated,person,alreadyArrived,extra));
 });
 export const transferTicket=asyncHandler(async(req,res)=>{
   const {token,targetTournamentId,expectedTournamentId}=req.body;
