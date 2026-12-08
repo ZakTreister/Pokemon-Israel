@@ -1110,7 +1110,9 @@ try {
   const {default:Overview}=await load('pages/admin/AdminOverview.tsx');
   api.get=async path=>{assert.equal(path,'/api/teams/overview');return {data:{...adminSummary,nearest:{id:'next',title:'Nearest tournament',date:'2999-01-01',managementPath:'/manage/tournaments/next'}}};};
   await mount(route(el(Overview)));
-  assert.equal(renderer.root.findAllByType(StatCard).length,6);assert.ok(text(renderer.toJSON()).includes('Nearest tournament'));
+  assert.equal(renderer.root.findAllByType(StatCard).length,6);
+  assert.ok(!text(renderer.toJSON()).includes('Nearest tournament'),'the removed nearest-tournament card stays hidden even when the API supplies it');
+  assert.ok(!text(renderer.toJSON()).includes('טורניר קרוב'));
   unmount();
   const {default:TeacherOverview}=await load('pages/manage/TeacherTeams.tsx');
   state.auth.user.role='judge';
