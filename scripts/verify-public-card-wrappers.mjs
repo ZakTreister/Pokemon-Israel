@@ -230,6 +230,37 @@ try {
    if(path==='/manage'||path==='/login'||path==='/content/info')assert.equal(buttonRequests.length,before);
    unmount();
   }
+  const {default:ActivePublicTournaments}=await load('features/home/components/ActivePublicTournaments.tsx');
+  const {publicTournaments}=await load('services/publicTournaments.ts');
+  const originalLive=publicTournaments.live, originalInterval=window.setInterval, originalClear=window.clearInterval;
+  const liveRow={id:'active1',title:'טורניר פעיל',description:'תיאור הטורניר',location:'אולם',image:'/cover.png',date:'2026-12-09',currentRound:1,leaders:[]};
+  let liveRows=[liveRow],poll,intervalMs,cleared=false,liveCalls=0;
+  try{
+   publicTournaments.live=async()=>{liveCalls++;return liveRows;};
+   window.setInterval=(fn,ms)=>{poll=fn;intervalMs=ms;return 7;};
+   window.clearInterval=id=>{assert.equal(id,7);cleared=true;};
+   await act(async()=>{renderer=TestRenderer.create(el(MemoryRouter,{future:{v7_startTransition:true,v7_relativeSplatPath:true}},el(ActivePublicTournaments)));await new Promise(resolve=>setImmediate(resolve));});
+   assert.equal(liveCalls,1);
+   assert.equal(intervalMs,30000);
+   assert.equal(renderer.root.findByType('a').props.href,'/tournaments/active1');
+   assert.equal(renderer.root.findByType('img').props.width,80);
+   assert.ok(JSON.stringify(renderer.toJSON()).includes('תיאור הטורניר'));
+   assert.ok(!JSON.stringify(renderer.toJSON()).includes('המובילים בטורניר'));
+   assert.ok(!JSON.stringify(renderer.toJSON()).includes('lg:grid-cols-2'));
+   liveRows=[liveRow,{...liveRow,id:'active2',currentRound:2,leaders:[{position:1,playerName:'מוביל לדוגמה',points:3}]}];
+   await act(async()=>{poll();await new Promise(resolve=>setImmediate(resolve));});
+   assert.equal(liveCalls,2);
+   assert.equal(renderer.root.findAllByType('a').length,2);
+   assert.ok(JSON.stringify(renderer.toJSON()).includes('lg:grid-cols-2'));
+   assert.ok(JSON.stringify(renderer.toJSON()).includes('מוביל לדוגמה'));
+   liveRows=[];
+   await act(async()=>{poll();await new Promise(resolve=>setImmediate(resolve));});
+   assert.equal(renderer.toJSON(),null);
+   unmount();
+   assert.equal(cleared,true);
+  }finally{
+   publicTournaments.live=originalLive;window.setInterval=originalInterval;window.clearInterval=originalClear;
+  }
   const {default:LeagueSections}=await load('features/home/components/LeagueSections.tsx');
   await act(async()=>{renderer=TestRenderer.create(el(MemoryRouter,{future:{v7_startTransition:true,v7_relativeSplatPath:true}},el(LeagueSections,{leaders:[],standings:[],events:[],error:''})));});
   for(const title of ['טורנירים ואירועים קרובים','מפגשי נבחרות ואירועים קרובים']){

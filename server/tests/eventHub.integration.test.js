@@ -316,24 +316,39 @@ test('production-style SEO HTML and sitemap respect publication and exclude pers
 });
 
 
-test('public live discovery includes only running club Swiss competitions and stops at completion',async()=>{
- const fixture={title:'Live home fixture',description:'Test',location:'Hall',image:'/event.png',date:new Date(),registrationDeadline:new Date(),maxParticipants:20,engineVersion:'swiss-v1',status:'upcoming',phase:'running',type:'quarterly'};
+test('public live discovery includes running club and inter-team competitions, with compact canonical leaders from round two',async()=>{
+ const playerParticipants=Array.from({length:4},(_,i)=>({player:new mongoose.Types.ObjectId(),nameSnapshot:'Player '+i}));
+ const match=(a,b,finished)=>({table:a+1,player1:playerParticipants[a].player,player2:playerParticipants[b].player,result:finished?{winner:'player1',score1:2,score2:0,drawnGames:0}:null});
+ const first={number:1,matches:[match(0,1,true),match(2,3,true)]};
+ const second={number:2,matches:[match(0,2,false),match(1,3,false)]};
+ const fixture={title:'Live home fixture',description:'Test',location:'Hall',image:'/event.png',date:new Date(),registrationDeadline:new Date(),maxParticipants:20,engineVersion:'swiss-v1',status:'upcoming',phase:'running',type:'quarterly',playerParticipants,rounds:[first]};
  const rows=await Tournament.create([
-  fixture,{...fixture,title:'Second live'},
+  fixture,{...fixture,title:'Second live',rounds:[first,second]},
   {...fixture,title:'Setup',phase:'setup'},
   {...fixture,title:'Completed',phase:'completed',status:'completed'},
   {...fixture,title:'Old legacy',engineVersion:null,phase:null,date:'2020-01-01'},
-  {...fixture,title:'Staff only',type:'inter_team'},
+  {...fixture,title:'Inter-team meeting',type:'inter_team',rounds:[first,second]},
   {...fixture,title:'Training',type:'team_internal'},
+  {...fixture,title:'Practice',type:'inter_team',practiceOnly:true},
   {...fixture,title:'Deleted',deletedAt:new Date()},
  ]);
  try{
   const ids=new Set(rows.map(row=>row.id));
   const live=(await ok('/tournaments/live')).filter(row=>ids.has(row.id));
-  assert.deepEqual(live.map(row=>row.id),rows.slice(0,2).map(row=>row.id));
-  assert.deepEqual(Object.keys(live[0]).sort(),['date','id','location','title']);
+  assert.deepEqual(live.map(row=>row.id),[rows[0].id,rows[1].id,rows[5].id]);
+  assert.deepEqual(Object.keys(live[0]).sort(),['currentRound','date','description','id','image','leaders','location','title']);
+  assert.equal(live[0].currentRound,1);
+  assert.equal(live[0].description,'Test');
+  assert.equal(live[0].image,'/event.png');
+  assert.deepEqual(live[0].leaders,[]);
+  for(const row of live.slice(1)){
+   assert.equal(row.currentRound,2);
+   const detail=await ok('/tournaments/'+row.id);
+   assert.equal(row.leaders.length,3);
+   assert.deepEqual(row.leaders,detail.standings.slice(0,3).map(({position,playerName,points})=>({position,playerName,points})));
+  }
   await Tournament.updateOne({_id:rows[0]._id},{$set:{phase:'completed',status:'completed'}});
-  assert.deepEqual((await ok('/tournaments/live')).filter(row=>ids.has(row.id)).map(row=>row.id),[rows[1].id]);
+  assert.deepEqual((await ok('/tournaments/live')).filter(row=>ids.has(row.id)).map(row=>row.id),[rows[1].id,rows[5].id]);
  }finally{await Tournament.deleteMany({_id:{$in:rows.map(row=>row._id)}}).setOptions({includeDeleted:true});}
 });
 

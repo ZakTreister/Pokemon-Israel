@@ -52,7 +52,16 @@ export interface PublicTournament extends PublicTournamentSummary {
   standings: (Standing & { deck?: Deck | null })[];
   teamPlayers: boolean;
 }
-export interface LiveTournamentSummary {id:string;title:string;location:string;date:string;}
+export interface LiveTournamentSummary {
+  id: string;
+  title: string;
+  description: string;
+  location: string;
+  date: string;
+  image: string;
+  currentRound: number | null;
+  leaders: Pick<Standing, 'position' | 'playerName' | 'points'>[];
+}
 export const publicTournaments = {
   live: async () => (await api.get<LiveTournamentSummary[]>('/api/tournaments/live')).data,
   summary: async (type?: string) =>

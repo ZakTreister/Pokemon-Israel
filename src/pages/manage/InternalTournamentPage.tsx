@@ -282,6 +282,8 @@ export default function InternalTournamentPage({ mode = 'team', backAction }: { 
       (tournament.source !== 'live' ||
         !['setup', 'running'].includes(tournament.phase)));
   const round = tournament.rounds.find((r) => r.number === roundNumber);
+  const showPairingsActions = !!round && !resultsView && !readOnly && round.number === tournament.rounds.length && tournament.phase === 'running';
+  const canAdmitLate = club && isTournamentDay(tournament.date) && !readOnly && tournament.phase === 'running';
   const name = (player: string | null) =>
     tournament.playerParticipants.find((p) => p.player === player)
       ?.nameSnapshot || 'Bye';
@@ -417,7 +419,7 @@ export default function InternalTournamentPage({ mode = 'team', backAction }: { 
             <h2 className="text-xl sm:text-2xl font-bold">{tournament.title}</h2>
             {role==='admin'&&<TournamentDetailsEditButton id={id} onSaved={()=>{void reload();}}/>}
             {isTournamentDay(tournament.date)&&<Button asChild variant="outline"><Link to={`/manage/main-screen/${id}?from=rounds&kind=${club?'quarterly':'team_internal'}`}>מסך הקרנה</Link></Button>}
-            {club&&isTournamentDay(tournament.date)&&!readOnly&&tournament.phase==='running'&&<Button asChild variant="outline"><Link to={`/manage/tournaments/regular/${id}`}>קליטת מאחרים</Link></Button>}
+            {canAdmitLate&&!showPairingsActions&&<Button asChild variant="outline"><Link to={`/manage/tournaments/regular/${id}`}>קליטת מאחרים</Link></Button>}
             {!club && (
               <Badge variant={tournament.practiceOnly ? 'warning' : 'info'}>
                 {tournament.practiceOnly
@@ -653,12 +655,13 @@ export default function InternalTournamentPage({ mode = 'team', backAction }: { 
           </p>
         </>
       )}
-      {round && !resultsView && !readOnly && round.number === tournament.rounds.length && tournament.phase === 'running' && (
-        <div className="flex justify-start">
+      {showPairingsActions && (
+        <div className="flex flex-wrap items-center gap-2 justify-start">
           <Button variant="outline" disabled={busy || pendingResults > 0 || saveFailed || failedMatches.length > 0}
             onClick={() => setPairingsView(value => !value)}>
             {pairingsView ? 'חזור לניהול תוצאות' : 'עריכת צימודים'}
           </Button>
+          {canAdmitLate&&<Button asChild variant="outline"><Link to={`/manage/tournaments/regular/${id}`}>קליטת מאחרים</Link></Button>}
         </div>
       )}
       {round && !resultsView && pairingsView && (
