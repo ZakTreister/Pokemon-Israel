@@ -18,7 +18,7 @@ The club/tournament management view offers **התחל טורניר** to logged-i
 2. Refuses to start if any legacy User lacks a linked Player, any canonical identity is duplicated, or fewer than two eligible club Players are registered.
 3. Shuffles eligible Players using the shared Swiss `generatePairings` service, creates round 1 including a randomized bye if necessary, and persists that round exactly once with a tournament-revision compare-and-set.
 4. Switches the event's engine to `swiss-v1`, `phase: running`, `source: live`. Closes registration paths. All-Stars entrants retain membership; club points belong to the national ranking.
-5. Navigates to `/manage/tournaments/regular/:id/rounds`, reusing the complete existing Swiss rounds UI with a club-specific API adapter. Judges/Admins may enter results, create later rounds, cancel the latest, manage next-round participants, and close the tournament.
+5. Navigates to `/manage/tournaments/regular/:id/rounds`, reusing the complete existing Swiss rounds UI with a club-specific API adapter. Judges/Admins may enter results, create later rounds, cancel the latest, manage next-round participants, and close the tournament. On the event day during a running club tournament, place the existing **קליטת מאחרים** link next to **עריכת צימודים** when those round actions are shown; otherwise retain access in the tournament header. Reuse the existing participant-manager route and preserve server-side admission rules.
 
 The internal-team endpoints are still restricted to `type: team_internal`. Club round endpoints are separately scoped to `type: quarterly`; they cannot be used to alter a team event.
 

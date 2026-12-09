@@ -64,9 +64,21 @@ export const getTournaments = asyncHandler(async (req, res) => {
 // A date-based active status is not proof of a running public competition.
 // Expose only the minimal data required by the live homepage cards.
 export const getLiveClubTournaments = asyncHandler(async (_req,res)=>{
-  const rows=await Tournament.find({type:'quarterly',engineVersion:'swiss-v1',phase:'running',status:'upcoming'})
-    .select('title location date').sort({date:1,_id:1}).lean();
-  res.set('Cache-Control','no-store').json(rows.map(row=>({id:String(row._id),title:row.title,location:row.location,date:row.date})));
+  const rows=await Tournament.find({
+    type:{$in:['quarterly','inter_team']},engineVersion:'swiss-v1',
+    phase:'running',status:'upcoming',practiceOnly:{$ne:true},
+  }).select('title description location date image eventId type phase status engineVersion source playerParticipants rounds interTeamSides')
+    .sort({date:1,_id:1});
+  const covers=await eventCoverMap(rows);
+  res.set('Cache-Control','no-store').json(rows.map(row=>{
+    const currentRound=row.rounds.at(-1)?.number??null;
+    const snapshot=publicTournament(row,currentRound>=2,coverFor(row,covers));
+    return {
+      id:row.id,title:row.title,description:row.description,location:row.location,date:row.date,
+      image:snapshot.image,currentRound,
+      leaders:(snapshot.standings??[]).slice(0,3).map(({position,playerName,points})=>({position,playerName,points})),
+    };
+  }));
 });
 export const getTournamentById = asyncHandler(async (req, res) => {
   if (!/^[a-f\d]{24}$/i.test(req.params.id)) {
