@@ -179,7 +179,8 @@ try {
   assert.equal(editors()[24].props.match.table,25);
   assert.ok(!editors().some(e=>e.props.match.table===99||e.props.readOnly));
   assert.equal(renderer.root.findAllByProps({'aria-label':'בחר סבב לדיווח'}).length,0);
-  assert.ok(JSON.stringify(renderer.toJSON()).includes('סבב 2')&&JSON.stringify(renderer.toJSON()).includes('סבב 3'));
+  const roundLabels=renderer.root.findAllByType('p').map(node=>node.children.join(''));
+  assert.ok(roundLabels.includes('סבב 2')&&roundLabels.includes('סבב 3'));
   const score={winner:'player1',score1:2,score2:0,drawnGames:0};
   await act(async()=>{await editors()[0].props.save(score,4);await editors()[25].props.save(score,4);});
   assert.deepEqual(saved.map(([i,n,m,,v])=>[i,n,m._id,v]),[[0,2,'m1',4],[1,3,'m1',4]]);
