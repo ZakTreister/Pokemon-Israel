@@ -4,7 +4,9 @@ import {useParams,useSearchParams} from 'react-router-dom';
 import Button from '../../components/ui/Button';
 import {FullscreenScope,FullscreenButton,useFullscreen} from '../../components/ui/Fullscreen';
 import {useConfirm} from '../../components/ui/ConfirmProvider';
-import PublicMatchCard from '../../components/tournaments/PublicMatchCard';
+import { ProjectionPairings } from '../../features/tournaments/components/RoundReport';
+import CombinedReport from '../../features/tournaments/components/CombinedReport';
+import TournamentSelection from '../../features/tournaments/components/TournamentSelection';
 import TournamentFinalResults, { ProjectionStandingsCards } from '../../features/tournaments/components/TournamentFinalResults';
 import InterTeamScoreboard from '../../features/tournaments/components/InterTeamScoreboard';
 import PublicRoundBench from '../../features/tournaments/components/PublicRoundBench';
@@ -115,10 +117,7 @@ function MainScreen(){
  const displayedView=canShowStandings?view:'tables';
  return <main className="w-full px-3 py-5 space-y-4" dir="rtl">
    <div className="space-y-3"><div className="flex items-center justify-between gap-2"><PageBackButton to={back} label="חזרה לניהול הטורניר"/>{!full&&<FullscreenButton full={false} onToggle={toggle} disabled={!selected.length} label="הגדל מסך הקרנה" exitLabel="צמצם מסך הקרנה"/>}</div><h1 className="text-2xl font-bold">מסך הקרנה</h1></div>
-   {multi&&<fieldset className="border rounded-lg p-3 space-y-2"><legend className="font-bold px-2">בחר טורנירים פעילים (עד 4)</legend>
-   {loading&&<p role="status">טוען טורנירים…</p>}{error&&<p role="alert" className="text-destructive">{error}</p>}
-   {available.map(t=><label key={t.id} className="flex gap-2 items-center"><input type="checkbox" checked={selected.includes(t.id)} disabled={!selected.includes(t.id)&&selected.length>=4} onChange={e=>changeSelection(e.target.checked?[...selected,t.id]:selected.filter(v=>v!==t.id))}/><span>{t.title}</span></label>)}
-   {selected.filter(v=>!available.some(t=>t.id===v)&&!loading).map(v=><Button key={v} variant="outline" size="sm" onClick={()=>changeSelection(selected.filter(x=>x!==v))}>הסר טורניר שאינו פעיל</Button>)}</fieldset>}
+   {multi&&<TournamentSelection available={available} selected={selected} loading={loading} error={error} onChange={changeSelection}/>}
    <div className={full?'fixed inset-0 z-[45] bg-background text-foreground overflow-auto p-3 space-y-3':'relative space-y-3'}>
      {full&&<div className="flex justify-end"><FullscreenButton full onToggle={toggle} label="הגדל מסך הקרנה" exitLabel="צמצם מסך הקרנה"/></div>}
      {activeCount>0&&<div className={canShowStandings?'flex flex-wrap items-center gap-3':'block'}>
@@ -138,11 +137,11 @@ function MainScreen(){
        {errors[v]&&<p role="alert" className="text-destructive">{errors[v]}</p>}
        {!data&&!errors[v]&&<p role="status">טוען טורניר…</p>}
        {!full&&data?.type==='inter_team'&&<InterTeamScoreboard sides={data.teamScore||[]}/>}
-       {data?.lifecycle==='completed'?<TournamentFinalResults rows={data.standings} teamPlayers={data.teamPlayers} compact/>:data&&data.phase!=='running'?<p>הטורניר אינו פעיל כעת.</p>:round?<><p className="text-center font-semibold">סבב {round.number}</p>{displayedView==='standings'&&round.number>=2&&data?<ProjectionStandingsCards rows={data.standings}/>:<><div className="grid gap-2" style={{gridTemplateColumns:'repeat('+(selected.length<=2?2:1)+', minmax(0, 1fr))'}}>{round.matches.slice().sort((a,b)=>a.table-b.table).map(match=><PublicMatchCard key={match.table} match={match} compact/>)}</div>{!full&&data?.type==='inter_team'&&<PublicRoundBench round={round}/>}</>}</>:data?<p>ממתין לצימודי הסבב הראשון.</p>:null}
+       {data?.lifecycle==='completed'?<TournamentFinalResults rows={data.standings} teamPlayers={data.teamPlayers} compact/>:data&&data.phase!=='running'?<p>הטורניר אינו פעיל כעת.</p>:round?<><p className="text-center font-semibold">סבב {round.number}</p>{displayedView==='standings'&&round.number>=2&&data?<ProjectionStandingsCards rows={data.standings}/>:<><ProjectionPairings round={round} columns={selected.length<=2?2:1}/>{!full&&data?.type==='inter_team'&&<PublicRoundBench round={round}/>}</>}</>:data?<p>ממתין לצימודי הסבב הראשון.</p>:null}
        {!full&&displayedView==='tables'&&data?.type==='team_internal'&&data.lifecycle!=='completed'&&data.standings.length>0&&<TournamentStandings rows={data.standings} teamPlayers/>}
        </section>;
      })}</div>
    </div>
  </main>;
 }
-export default function ClubMainScreenPage(){return <FullscreenScope><MainScreen/></FullscreenScope>;}
+export default function ClubMainScreenPage(){const [params]=useSearchParams();return params.get('mode')==='report'?<CombinedReport/>:<FullscreenScope><MainScreen/></FullscreenScope>;}
