@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import PublicMatchCard from '../../../components/tournaments/PublicMatchCard';
 import type { PublicTournamentRound } from '../../../services/publicTournaments';
 import PublicRoundBench from './PublicRoundBench';
@@ -21,8 +22,26 @@ export function RoundReport({ title, rounds, interTeam = false }: {
   rounds: PublicTournamentRound[];
   interTeam?: boolean;
 }) {
-  const [selectedNumber, setSelectedNumber] = useState<number | null>(null);
-  const round = rounds.find(item => item.number === selectedNumber) ?? rounds.at(-1);
+  const [params, setParams] = useSearchParams();
+  const selectedNumber = params.get('round');
+  const selectedRound = rounds.find(item => String(item.number) === selectedNumber);
+  const round = selectedRound ?? rounds.at(-1);
+
+  // A cancelled or invalid round must not become selected again if its number is reused.
+  useEffect(() => {
+    if (selectedNumber === null || selectedRound) return;
+    setParams(current => {
+      const next = new URLSearchParams(current);
+      next.delete('round');
+      return next;
+    }, { replace: true, preventScrollReset: true });
+  }, [selectedNumber, selectedRound, setParams]);
+
+  const selectRound = (number: string) => setParams(current => {
+    const next = new URLSearchParams(current);
+    next.set('round', number);
+    return next;
+  }, { preventScrollReset: true });
   return (
     <section className="min-w-0 space-y-3" aria-label="דיווח צימודים">
       <h2 className="font-bold text-lg">{title}</h2>
@@ -32,7 +51,7 @@ export function RoundReport({ title, rounds, interTeam = false }: {
           <select
             aria-label="בחר סבב לדיווח"
             value={round.number}
-            onChange={event => setSelectedNumber(Number(event.target.value))}
+            onChange={event => selectRound(event.target.value)}
             className="min-w-0 rounded-md border bg-background p-2"
           >
             {rounds.map(item => <option key={item.number} value={item.number}>סבב {item.number}</option>)}

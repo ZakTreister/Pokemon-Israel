@@ -197,7 +197,7 @@ export default function InterTeamManagePage({backAction}:{backAction?:ReactNode}
    <section className="space-y-5" dir="rtl">
    <header className="flex flex-wrap items-center justify-between gap-3">
      <div><h2 className="text-2xl font-extrabold">{data.title}</h2><p>{data.phase==='completed'?'הסתיים':data.phase==='running'?'🔴 LIVE':'בהכנה'}</p></div>
-     {isTournamentDay(data.date)&&<><Button asChild variant="outline"><Link to={`/manage/main-screen/${id}?kind=inter_team`}>מסך הקרנה</Link></Button><Button asChild variant="outline"><Link to={`/manage/main-screen/${id}?kind=inter_team&mode=report`}>מסך דיווח</Link></Button></>}
+     {isTournamentDay(data.date)&&<><Button asChild variant="outline"><Link to={`/manage/main-screen/${id}?kind=inter_team`}>מסך הקרנה</Link></Button><Button asChild variant="outline"><Link to={`/manage/main-screen/${id}?kind=inter_team&mode=report`}>דיווח משולב</Link></Button></>}
      {user?.role==='admin'&&<TournamentDetailsEditButton id={id} onSaved={()=>{void reload().catch(e=>setError(requestError(e)));}}/>}
    </header>
    {error&&<p role="alert" className="text-destructive">{error}</p>}

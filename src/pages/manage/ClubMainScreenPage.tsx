@@ -114,7 +114,7 @@ function MainScreen(){
    const data=clocks[id]?.data;
    return <main className="w-full px-3 py-5 space-y-4" dir="rtl">
      <PageBackButton to={back} label="חזרה לניהול הטורניר"/>
-     <h1 className="text-2xl font-bold">מסך דיווח</h1>
+     <h1 className="text-2xl font-bold">דיווח משולב</h1>
      {errors[id]?<p role="alert" className="text-destructive">{errors[id]}</p>:data?<RoundReport key={id} title={data.title} rounds={data.rounds} interTeam={data.type==='inter_team'}/>:<p role="status">טוען טורניר…</p>}
    </main>;
  }
