@@ -110,14 +110,12 @@ async function listAvailable():Promise<Choice[]> {
 export default function CombinedReport(){
   const {id=''}=useParams();
   const [params,setParams]=useSearchParams();
-  const requested=readMainScreenState(params,[id]).selected;
+  // Keep the operator's selection stable even when a tournament finishes.
+  const selected=readMainScreenState(params,[id]).selected;
   const [search,setSearch]=useState('');
   const [available,setAvailable]=useState<Choice[]>([]);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');
-  // Only prune URL choices after a successful active-list read; a failed
-  // request must not discard otherwise valid selections or their drafts.
-  const selected=loading||error?requested:requested.filter(id=>available.some(t=>t.id===id));
   const kind=params.get('kind');
   const back=kind==='inter_team'?'/manage/inter-team/'+id:kind==='team_internal'?'/manage/tournaments/'+id:'/manage/tournaments/regular/'+id+(params.get('from')==='rounds'?'/rounds':'');
   useEffect(()=>{

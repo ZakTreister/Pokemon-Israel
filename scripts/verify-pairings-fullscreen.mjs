@@ -246,6 +246,15 @@ try {
   assert.equal(renderer.root.findAllByType('input').length,1);
   assert.ok(!JSON.stringify(renderer.toJSON()).includes('ראשון'));
   assert.ok(JSON.stringify(renderer.toJSON()).includes('בחר טורנירים פעילים'));
+  // A finished selection stays until the operator explicitly removes it.
+  const beforeRemoval=picks.length;
+  await act(async()=>{renderer.update(el(TournamentSelection,{available:[{id:second,title:'שני'}],selected:[first,second],loading:false,error:'',onChange:v=>picks.push(v)}));});
+  assert.equal(picks.length,beforeRemoval);
+  assert.equal(renderer.root.findByType('input').props.checked,true);
+  const removeInactive=renderer.root.findAllByType('button').find(n=>n.children.join('')==='הסר טורניר שאינו פעיל');
+  assert.ok(removeInactive);
+  await act(async()=>{removeInactive.props.onClick();});
+  assert.deepEqual(picks.at(-1),[second]);
   const {default:PrizeRaffleWizard}=await vite.ssrLoadModule('/src/features/tournaments/components/PrizeRaffleWizard.tsx');
   const groups=[{id:first,title:'ראשון',rows:[{player:'a',playerName:'א',position:1},{player:'b',playerName:'ב',position:9}]},{id:second,title:'שני',rows:[{player:'c',playerName:'ג',position:1}]}];
   const options=groups.map(t=>({id:t.id,title:t.title,type:'quarterly'}));
@@ -298,7 +307,8 @@ try {
   assert.match(combined,/writeReportSelection/);
   assert.doesNotMatch(combined,/includeCompleted/);
   assert.match(combined,/\.filter\(t=>t.phase==='running'&&t.status!=='completed'\)/);
-  assert.match(combined,/loading\|\|error\?requested:requested\.filter\(id=>available\.some\(t=>t.id===id\)\)/);
+  assert.match(combined,/const selected=readMainScreenState\(params,\[id\]\)\.selected;/);
+  assert.doesNotMatch(combined,/requested\.filter|selected\s*=.*available\.some/);
   assert.doesNotMatch(combined,/PrizeRaffle|גלגל המזל|הגרלת פרסים/);
   assert.doesNotMatch(club,/PrizeRaffle|afterPodium/);
   const localRaffle=await readFile('src/features/tournaments/components/PrizeRaffleWizard.tsx','utf8');
