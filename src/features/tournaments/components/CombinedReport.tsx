@@ -8,7 +8,7 @@ import api from '../../../services/api';
 import { requestError } from '../../../utils/requestError';
 import type { PageResult } from '../../../types/pagination';
 import { readMainScreenState, writeReportSelection } from '../../../../shared/mainScreenTimer.js';
-import { RoundReport, type ReportSnapshot, type ReportSave } from './RoundReport';
+import { ReportSearch, RoundReport, type ReportSnapshot, type ReportSave } from './RoundReport';
 import TournamentSelection from './TournamentSelection';
 
 type Kind = 'quarterly' | 'team_internal' | 'inter_team';
@@ -30,7 +30,7 @@ function serviceFor(id:string,kind:Kind):ReportService {
   };
 }
 
-function TournamentReport({id}:{id:string}) {
+function TournamentReport({id,search}:{id:string;search:string}) {
   const [data,setData]=useState<ReportSnapshot|null>(null);
   const [error,setError]=useState('');
   const [syncError,setSyncError]=useState('');
@@ -99,7 +99,7 @@ function TournamentReport({id}:{id:string}) {
   return <div className="min-w-0 space-y-2">
     {error&&<p role="alert" className="text-destructive">{error}</p>}
     {syncError&&<p role="alert" className="text-destructive">{syncError}</p>}
-    {data?<RoundReport data={data} interTeam={kind.current==='inter_team'} disabled={busy||!!syncError}
+    {data?<RoundReport data={data} search={search} interTeam={kind.current==='inter_team'} disabled={busy||!!syncError}
       save={save} discard={async()=>{await reload();setError('');}}/>:!syncError&&<p role="status">טוען טורניר…</p>}
   </div>;
 }
@@ -120,6 +120,7 @@ export default function CombinedReport(){
   const {id=''}=useParams();
   const [params,setParams]=useSearchParams();
   const selected=readMainScreenState(params,[id]).selected;
+  const [search,setSearch]=useState('');
   const [available,setAvailable]=useState<Choice[]>([]);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');
@@ -140,9 +141,10 @@ export default function CombinedReport(){
     <PageBackButton to={back} label="חזרה לניהול הטורניר"/>
     <h1 className="text-2xl font-bold">דיווח משולב</h1>
     <TournamentSelection available={available} selected={selected} loading={loading} error={error} onChange={change}/>
+    <ReportSearch onSearch={setSearch}/>
     {!selected.length&&<p>בחר טורנירים לדיווח תוצאות.</p>}
     <div className={'grid items-start gap-4 '+(selected.length>1?'lg:grid-cols-2':'')}>
-      {selected.map(tournamentId=><TournamentReport key={tournamentId} id={tournamentId}/>)}
+      {selected.map(tournamentId=><TournamentReport key={tournamentId} id={tournamentId} search={search}/>)}
     </div>
   </main>;
 }

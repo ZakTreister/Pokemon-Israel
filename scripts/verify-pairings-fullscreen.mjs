@@ -162,7 +162,7 @@ try {
   assert.doesNotMatch(raffle,/PrizeRaffleProjection|חזור לתוצאות במסך הראשי/);
   assert.match(raffle,/סגור גלגל/);
   // Combined reporting renders editable current rounds only, independently per tournament.
-  const {RoundReport}=await vite.ssrLoadModule('/src/features/tournaments/components/RoundReport.tsx');
+  const {RoundReport,ReportSearch}=await vite.ssrLoadModule('/src/features/tournaments/components/RoundReport.tsx');
   const {default:MatchEditor}=await vite.ssrLoadModule('/src/components/MatchEditor.tsx');
   const {default:TournamentSelection}=await vite.ssrLoadModule('/src/features/tournaments/components/TournamentSelection.tsx');
   const saved=[];
@@ -189,6 +189,53 @@ try {
   assert.equal(editors()[0].props.match.table,10);
   await act(async()=>{renderer.update(reports({...one,phase:'completed'},two));});
   assert.equal(editors().length,1);
+  // A single submitted search applies to every selected tournament, without
+  // unmounting hidden editors or losing an unsaved result.
+  const alpha={...snapshot('א',2,[match(1),{...match(2),player1:'p3',player2:null}]),
+    playerParticipants:[{player:'p1',nameSnapshot:'דני כהן'},{player:'p2',nameSnapshot:'נועה לוי'},{player:'p3',nameSnapshot:'יוסי ישראלי'}]};
+  const beta={...snapshot('ב',3,[match(1)]),
+    playerParticipants:[{player:'p1',nameSnapshot:'Alex Cohen'},{player:'p2',nameSnapshot:'דנה כהן'}]};
+  function SearchFixture(){
+    const [search,setSearch]=React.useState('');
+    return el(React.Fragment,null,el(ReportSearch,{onSearch:setSearch}),
+      ...[alpha,beta].map((data,i)=>el(RoundReport,{key:i,data,search,save:async()=> 'saved',discard:async()=>{}})));
+  }
+  await act(async()=>{renderer.update(el(SearchFixture));});
+  const searchInput=()=>renderer.root.findByProps({'aria-label':'חיפוש לפי שם שחקן'});
+  const searchForm=()=>renderer.root.findByType('form');
+  const visibleEditors=()=>editors().filter(e=>!e.parent.props.hidden);
+  const submit=async value=>{
+    await act(async()=>{searchInput().props.onChange({target:{value}});});
+    await act(async()=>{searchForm().props.onSubmit({preventDefault(){}});});
+  };
+  assert.equal(renderer.root.findAllByType('form').length,1);
+  assert.equal(visibleEditors().length,3);
+  const firstEditor=()=>editors()[0];
+  const winnerButton=()=>firstEditor().findAllByType('button').find(b=>b.children.join('')==='דני כהן');
+  await act(async()=>{winnerButton().props.onClick();});
+  await act(async()=>{firstEditor().findByType('select').props.onChange({target:{value:'2-1'}});});
+  await act(async()=>{searchInput().props.onChange({target:{value:'  COHEN  '}});});
+  assert.equal(visibleEditors().length,3,'typing alone does not apply the search');
+  await act(async()=>{searchForm().props.onSubmit({preventDefault(){}});});
+  assert.equal(visibleEditors().length,1);
+  assert.equal(visibleEditors()[0].props.name('p1'),'Alex Cohen');
+  await submit('  כהן  ');
+  assert.equal(visibleEditors().length,2,'match either player across tournaments');
+  assert.equal(firstEditor().findByType('select').props.value,'2-1','hidden draft survives');
+  await submit('לוי נוע');
+  assert.equal(visibleEditors().length,1,'partial words match a single player regardless of order');
+  await submit('ישראלי');
+  assert.equal(visibleEditors().length,1);
+  assert.equal(visibleEditors()[0].props.match.player2,null,'BYE matches can be found');
+  await submit('לא קיים');
+  assert.equal(visibleEditors().length,0);
+  assert.equal(renderer.root.findAllByType('p').filter(p=>p.children.join('')==='לא נמצאו צימודים לפי החיפוש בטורניר זה.').length,2);
+  await act(async()=>{renderer.root.findAllByType('button').find(b=>b.children.join('')==='נקה').props.onClick();});
+  assert.equal(searchInput().props.value,'');
+  assert.equal(visibleEditors().length,3);
+  assert.equal(firstEditor().findByType('select').props.value,'2-1');
+  await submit('   ');
+  assert.equal(visibleEditors().length,3);
   const picks=[];
   await act(async()=>{renderer.update(el(TournamentSelection,{available:[{id:first,title:'ראשון'},{id:second,title:'שני'}],selected:[first],loading:false,error:'',onChange:v=>picks.push(v)}));});
   await act(async()=>{renderer.root.findAllByType('input')[1].props.onChange({target:{checked:true}});});
@@ -196,6 +243,9 @@ try {
   const combined=await readFile('src/features/tournaments/components/CombinedReport.tsx','utf8');
   assert.match(projection,/params.get\('mode'\)==='report'\?<CombinedReport/);
   assert.match(combined,/selected\.map/);
+  assert.match(combined,/<ReportSearch onSearch=\{setSearch\}\/>/);
+  assert.match(combined,/<TournamentReport[^>]*search=\{search\}/);
+  assert.match(combined,/<RoundReport[^>]*search=\{search\}/);
   assert.match(combined,/writeReportSelection/);
   assert.match(combined,/subscribeTournament\(/);
   assert.match(combined,/false, revision/);

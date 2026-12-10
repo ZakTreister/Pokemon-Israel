@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import Button from '../../../components/ui/Button';
 import PublicMatchCard from '../../../components/tournaments/PublicMatchCard';
 import MatchEditor from '../../../components/MatchEditor';
 import type { PublicTournamentRound } from '../../../services/publicTournaments';
@@ -19,6 +21,30 @@ export function ProjectionPairings({ round, columns }: { round: PublicTournament
 
 export type ReportSnapshot = Pick<InternalTournament, 'title' | 'revision' | 'phase' | 'status' | 'source' | 'playerParticipants' | 'rounds'>;
 export type ReportSave = (roundNumber: number, match: InternalMatch, result: MatchResult, revision: number) => Promise<'saved' | 'failed' | 'cancelled'>;
+
+// The submitted query is shared by all selected tournaments; typing and clearing
+// are local UI operations and never change the tournament subscriptions.
+export function ReportSearch({ onSearch }: { onSearch: (query: string) => void }) {
+  const [draft, setDraft] = useState('');
+  const [applied, setApplied] = useState('');
+  return (
+    <form role="search" aria-label="חיפוש שחקנים בדיווח משולב"
+      className="flex w-full max-w-lg items-center gap-2"
+      onSubmit={event => {
+        event.preventDefault();
+        const query = draft.trim();
+        setApplied(query);
+        onSearch(query);
+      }}>
+      <input type="search" aria-label="חיפוש לפי שם שחקן" placeholder="שם פרטי או משפחה"
+        className="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
+        value={draft} onChange={event => setDraft(event.target.value)} />
+      <Button type="submit" contextual className="shrink-0 px-3">חפש</Button>
+      {(draft || applied) && <Button type="button" variant="ghost" className="shrink-0 px-2"
+        onClick={() => { setDraft(''); setApplied(''); onSearch(''); }}>נקה</Button>}
+    </form>
+  );
+}
 
 export function RoundReport({ data, interTeam = false, disabled = false, search = '', save, discard }: {
   data: ReportSnapshot;
@@ -46,10 +72,10 @@ export function RoundReport({ data, interTeam = false, disabled = false, search 
         <div className="grid min-w-0 gap-3 xl:grid-cols-2">
           {round.matches.slice().sort((a,b) => a.table-b.table).map(match => (
             <div key={round._id + ':' + match._id + ':' + match.player1 + ':' + match.player2} hidden={!matchesSearch(match)} className="min-w-0">
-            <MatchEditor
-              match={match} name={name} disabled={disabled} readOnly={false}
-              revision={interTeam ? data.revision : match.resultRevision ?? 0}
-              discard={discard} save={(result, revision) => save(round.number, match, result, revision)} />
+              <MatchEditor
+                match={match} name={name} disabled={disabled} readOnly={false}
+                revision={interTeam ? data.revision : match.resultRevision ?? 0}
+                discard={discard} save={(result, revision) => save(round.number, match, result, revision)} />
             </div>
           ))}
         </div>
