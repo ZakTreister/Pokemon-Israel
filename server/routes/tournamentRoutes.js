@@ -30,6 +30,7 @@ import {
 
 import {
   getManagedTournaments,
+  getCombinedReportTournaments,
   getDashboardClubTournaments,
   deleteTournament,
 } from '../controllers/tournamentManagementController.js';
@@ -55,6 +56,7 @@ router.get('/summary', getTournamentSummary);
 router.get('/live', getLiveClubTournaments);
 const clubRoundScope = (req, res, next) => { req.clubSwiss = true; next(); };
 const staff = [protect, authorize('admin', 'judge')];
+router.get('/combined-report/tournaments', ...staff, getCombinedReportTournaments);
 router.get('/presentation/:id', ...staff, getPresentationTournament);
 router.put('/presentation/timers', ...staff, updatePresentationTimers);
 router.get('/:id/prize-raffle', ...staff, getPrizeRaffle);

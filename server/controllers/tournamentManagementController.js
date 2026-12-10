@@ -1,4 +1,5 @@
 import { paginate, tournamentQuery } from '../services/pagination.js';
+import { combinedRaffleStartedToday, combinedRaffleCompleted } from '../../shared/prizeRaffle.js';
 import { tournamentLifecycle, clubDateKey } from '../../shared/tournamentDomain.js';
 import asyncHandler from 'express-async-handler';
 import Tournament from '../models/tournamentModel.js';
@@ -74,4 +75,16 @@ export const getDashboardClubTournaments=asyncHandler(async(req,res)=>{
    (t.phase==='running'&&t.status!=='completed')).map(t=>({
    id:t.id,title:t.title,date:t.date,location:t.location,phase:t.phase,status:t.status,lifecycle:tournamentLifecycle(t,now)
  })));
+});
+
+// Read-only staff discovery: no raffle settings, draws or winners ever reach this endpoint.
+export const getCombinedReportTournaments=asyncHandler(async(req,res)=>{
+  const now=new Date(), day=new Date(clubDateKey(now)+'T00:00:00Z').getTime();
+  const docs=await Tournament.find({type:{$in:['quarterly','team_internal','inter_team']},source:'live',engineVersion:'swiss-v1',$or:[
+    {phase:'running',status:{$ne:'completed'}},
+    {phase:'completed',status:'completed','rounds.0.createdAt':{$gte:new Date(day-86400000),$lt:new Date(day+86400000)}},
+  ]}).select('title type phase status source engineVersion rounds.number rounds.createdAt invalidatedRounds.rounds.number invalidatedRounds.rounds.createdAt').sort({date:-1,_id:1}).lean();
+  res.set('Cache-Control','no-store').json(docs.filter(t=>t.phase==='running'||combinedRaffleCompleted(t,now)).map(t=>({
+    id:String(t._id),title:t.title,type:t.type,phase:t.phase,status:t.status,startedToday:combinedRaffleStartedToday(t,now)
+  })));
 });

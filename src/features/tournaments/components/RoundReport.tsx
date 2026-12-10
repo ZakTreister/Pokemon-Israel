@@ -20,7 +20,7 @@ export function ProjectionPairings({ round, columns }: { round: PublicTournament
 }
 
 
-export type ReportSnapshot = Pick<InternalTournament, 'title' | 'revision' | 'phase' | 'status' | 'source' | 'playerParticipants' | 'rounds'>;
+export type ReportSnapshot = Pick<InternalTournament, 'title' | 'revision' | 'phase' | 'status' | 'source' | 'playerParticipants' | 'rounds' | 'finalStandings'>;
 export type ReportSave = (roundNumber: number, match: InternalMatch, result: MatchResult, revision: number) => Promise<'saved' | 'failed' | 'cancelled'>;
 
 // One controlled local query for all selected tournaments.

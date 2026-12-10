@@ -4,7 +4,7 @@ import api from '../../../services/api';
 import { requestError } from '../../../utils/requestError';
 import { raffleEligible, type RaffleRow, type RaffleConfig, type RaffleWinner } from '../../../../shared/prizeRaffle.js';
 
-type Spin = {pool:RaffleRow[]; winnerId:string; startedAt:number; duration:number};
+export type Spin = {pool:RaffleRow[]; winnerId:string; startedAt:number; duration:number};
 type Snapshot = {rows:RaffleRow[];state:{version:number;visible:boolean;config:RaffleConfig;winners:RaffleWinner[];spin:Spin|null}};
 const endpoint = (id:string) => '/api/tournaments/'+id+'/prize-raffle';
 const palette = ['#1d4ed8','#9d174d','#047857','#92400e','#6d28d9','#0e7490','#b91c1c','#4338ca'];
@@ -26,7 +26,7 @@ function wheelLabelStyle(index:number,count:number,name:string,rotation:number) 
   };
 }
 
-function PrizeWheel({snapshot}:{snapshot:Snapshot}) {
+export function PrizeWheel({snapshot}:{snapshot:Snapshot}) {
   const {rows,state} = snapshot;
   const spin = state.spin;
   const [now,setNow] = useState(Date.now);
@@ -41,7 +41,7 @@ function PrizeWheel({snapshot}:{snapshot:Snapshot}) {
     const update = () => setNow(Date.now());
     update();
     const timeout = window.setTimeout(update,Math.max(0,spin.startedAt+spin.duration-Date.now())+50);
-    const animation = wheel.current?.animate([{transform:'rotate(0deg)'},{transform:'rotate('+rotation+'deg)'}],
+    const animation = wheel.current?.animate?.([{transform:'rotate(0deg)'},{transform:'rotate('+rotation+'deg)'}],
       {duration:spin.duration,easing:'cubic-bezier(.12,.7,.15,1)',fill:'both'});
     if (animation) animation.currentTime = Math.min(spin.duration,Math.max(0,Date.now()-spin.startedAt));
     return ()=>{window.clearTimeout(timeout);animation?.cancel();};

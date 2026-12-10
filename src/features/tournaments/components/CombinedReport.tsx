@@ -6,13 +6,15 @@ import { internalTournaments } from '../../../services/internalTournaments';
 import { subscribeTournament } from '../../../services/tournamentLive';
 import api from '../../../services/api';
 import { requestError } from '../../../utils/requestError';
-import type { PageResult } from '../../../types/pagination';
+import Button from '../../../components/ui/Button';
+import { combinedRaffleReady, combinedRaffleRows, newCombinedRaffle, readCombinedRaffle, writeCombinedRaffle, type CombinedRaffleState, type CombinedRaffleTournament } from '../../../../shared/prizeRaffle.js';
+import CombinedPrizeRaffle from './CombinedPrizeRaffle';
 import { readMainScreenState, writeReportSelection } from '../../../../shared/mainScreenTimer.js';
 import { ReportSearch, RoundReport, type ReportSnapshot, type ReportSave } from './RoundReport';
 import TournamentSelection from './TournamentSelection';
 
 type Kind = 'quarterly' | 'team_internal' | 'inter_team';
-type Choice = { id:string; title:string; type:Kind; phase:string; source:string; engineVersion:string; canManage:boolean };
+type Choice = { id:string; title:string; type:Kind; phase:string; status:string; startedToday:boolean };
 type ReportService = {
   get: () => Promise<ReportSnapshot>;
   result: (round:number, match:string, result:Parameters<ReportSave>[2], revision:number, tournamentRevision:number) => Promise<ReportSnapshot>;
@@ -30,7 +32,7 @@ function serviceFor(id:string,kind:Kind):ReportService {
   };
 }
 
-function TournamentReport({id,search}:{id:string;search:string}) {
+function TournamentReport({id,search,onSnapshot}:{id:string;search:string;onSnapshot:(id:string,data:ReportSnapshot|null)=>void}) {
   const [data,setData]=useState<ReportSnapshot|null>(null);
   const [error,setError]=useState('');
   const [syncError,setSyncError]=useState('');
@@ -75,6 +77,10 @@ function TournamentReport({id,search}:{id:string;search:string}) {
     void start();
     return()=>{active=false;mounted.current=false;unsubscribe?.();if(interval!==undefined)window.clearInterval(interval);};
   },[id,reload]);
+  useEffect(()=>{
+    onSnapshot(id,syncError?null:data);
+    return()=>onSnapshot(id,null);
+  },[id,data,syncError,onSnapshot]);
   const save:ReportSave=async(roundNumber,match,result,revision)=>{
     const current=latest.current;
     const round=current?.rounds.at(-1);
@@ -104,16 +110,8 @@ function TournamentReport({id,search}:{id:string;search:string}) {
   </div>;
 }
 
-async function listActive():Promise<Choice[]> {
-  const items:Choice[]=[];
-  let page=1;
-  while(true){
-    const {data}=await api.get<PageResult<Choice>>('/api/tournaments/management',{params:{status:'active',page,pageSize:100}});
-    items.push(...data.items);
-    if(page>=data.totalPages)break;
-    page++;
-  }
-  return items.filter(t=>t.canManage&&t.phase==='running'&&t.source==='live'&&t.engineVersion==='swiss-v1');
+async function listAvailable():Promise<Choice[]> {
+  return (await api.get<Choice[]>('/api/tournaments/combined-report/tournaments')).data;
 }
 
 export default function CombinedReport(){
@@ -121,6 +119,12 @@ export default function CombinedReport(){
   const [params,setParams]=useSearchParams();
   const selected=readMainScreenState(params,[id]).selected;
   const [search,setSearch]=useState('');
+  const [snapshots,setSnapshots]=useState<Record<string,ReportSnapshot>>({});
+  const onSnapshot=useCallback((id:string,data:ReportSnapshot|null)=>setSnapshots(current=>{
+    if(data)return current[id]===data?current:{...current,[id]:data};
+    if(!current[id])return current;
+    const next={...current};delete next[id];return next;
+  }),[]);
   const [available,setAvailable]=useState<Choice[]>([]);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');
@@ -132,19 +136,27 @@ export default function CombinedReport(){
   },[params,setParams,selected]);
   useEffect(()=>{
     let active=true;
-    const load=async()=>{try{const items=await listActive();if(active){setAvailable(items);setError('');}}catch(e){if(active)setError(requestError(e));}finally{if(active)setLoading(false);}};
+    const load=async()=>{try{const items=await listAvailable();if(active){setAvailable(items);setError('');}}catch(e){if(active)setError(requestError(e));}finally{if(active)setLoading(false);}};
     void load();const interval=window.setInterval(()=>void load(),15000);
     return()=>{active=false;window.clearInterval(interval);};
   },[]);
-  const change=(ids:string[])=>setParams(current=>writeReportSelection(current,ids),{preventScrollReset:true});
+  const canRaffle=!loading&&!error&&combinedRaffleReady(selected,available)&&selected.every(id=>snapshots[id]?.phase==='completed'&&snapshots[id]?.status==='completed');
+  const groups:CombinedRaffleTournament[]=canRaffle?selected.slice().sort().map(id=>({
+    id,title:snapshots[id].title,rows:combinedRaffleRows(snapshots[id],available.find(t=>t.id===id)?.type==='inter_team')
+  })):[];
+  const raffle=canRaffle?readCombinedRaffle(params,groups):null;
+  const setRaffle=(state:CombinedRaffleState)=>setParams(current=>writeCombinedRaffle(current,state),{replace:true,preventScrollReset:true});
+  const change=(ids:string[])=>setParams(current=>writeCombinedRaffle(writeReportSelection(current,ids),null),{preventScrollReset:true});
   return <main className="w-full px-3 py-5 space-y-4" dir="rtl">
     <PageBackButton to={back} label="חזרה לניהול הטורניר"/>
     <h1 className="text-2xl font-bold">דיווח משולב</h1>
-    <TournamentSelection available={available} selected={selected} loading={loading} error={error} onChange={change}/>
+    <TournamentSelection available={available} selected={selected} loading={loading} error={error} onChange={change} includeCompleted/>
     <ReportSearch value={search} onSearch={setSearch}/>
+    {canRaffle&&<Button variant="outline" onClick={()=>setRaffle({...raffle||newCombinedRaffle(groups),open:true})}>🎁 הגרלת פרסים</Button>}
+    {canRaffle&&raffle?.open&&<CombinedPrizeRaffle tournaments={groups} state={raffle} onChange={setRaffle}/>}
     {!selected.length&&<p>בחר טורנירים לדיווח תוצאות.</p>}
     <div className={'grid items-start gap-4 '+(selected.length>1?'lg:grid-cols-2':'')}>
-      {selected.map(tournamentId=><TournamentReport key={tournamentId} id={tournamentId} search={search}/>)}
+      {selected.map(tournamentId=><TournamentReport key={tournamentId} id={tournamentId} search={search} onSnapshot={onSnapshot}/>)}
     </div>
   </main>;
 }
