@@ -11,3 +11,10 @@ export function writeMainScreenState(params,state){
   for(const key of ['duration','remaining','startedAt','draftMinutes','draftSeconds'])next.delete(key);
   return next;
 }
+
+// Combined reporting keeps tournament selection, never historical round or fullscreen state.
+export function writeReportSelection(params, selected){
+  const next=writeMainScreenState(params,{selected,full:false});
+  next.delete('round');
+  return next;
+}

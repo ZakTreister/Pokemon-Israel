@@ -4,7 +4,9 @@ import {useParams,useSearchParams} from 'react-router-dom';
 import Button from '../../components/ui/Button';
 import {FullscreenScope,FullscreenButton,useFullscreen} from '../../components/ui/Fullscreen';
 import {useConfirm} from '../../components/ui/ConfirmProvider';
-import { ProjectionPairings, RoundReport } from '../../features/tournaments/components/RoundReport';
+import { ProjectionPairings } from '../../features/tournaments/components/RoundReport';
+import CombinedReport from '../../features/tournaments/components/CombinedReport';
+import TournamentSelection from '../../features/tournaments/components/TournamentSelection';
 import TournamentFinalResults, { ProjectionStandingsCards } from '../../features/tournaments/components/TournamentFinalResults';
 import InterTeamScoreboard from '../../features/tournaments/components/InterTeamScoreboard';
 import PublicRoundBench from '../../features/tournaments/components/PublicRoundBench';
@@ -71,12 +73,11 @@ function MainScreen(){
  const {id=''}=useParams();
  const [params,setParams]=useSearchParams();
  const kind=params.get('kind')==='team_internal'?'team_internal':params.get('kind')==='inter_team'?'inter_team':'quarterly';
- const reporting=params.get('mode')==='report';
- const multi=kind==='quarterly'&&!reporting;
+ const multi=kind==='quarterly';
  const state=readMainScreenState(params,[id]);
  const selected=multi?state.selected:[id];
  const selectedKey=selected.join(',');
- const {full,toggle}=useFullscreen(!reporting&&state.full);
+ const {full,toggle}=useFullscreen(state.full);
  const [available,setAvailable]=useState<LiveTournamentSummary[]>([]);
  const [clocks,setClocks]=useState<Record<string,Clock>>({});
  const [errors,setErrors]=useState<Record<string,string>>({});
@@ -86,7 +87,7 @@ function MainScreen(){
  const [view,setView]=useState<'tables'|'standings'>('tables');
  const setParamsRef=useRef(setParams);
  setParamsRef.current=setParams;
- useEffect(()=>{if(reporting)return;setParamsRef.current(current=>{const next=writeMainScreenState(current,{selected:multi?readMainScreenState(current,[id]).selected:[id],full});return next.toString()===current.toString()?current:next;},{replace:true,preventScrollReset:true});},[full,id,multi,reporting]);
+ useEffect(()=>{setParamsRef.current(current=>{const next=writeMainScreenState(current,{selected:multi?readMainScreenState(current,[id]).selected:[id],full});return next.toString()===current.toString()?current:next;},{replace:true,preventScrollReset:true});},[full,id,multi]);
  useEffect(()=>{
    if(!multi)return;
    let active=true;
@@ -110,24 +111,13 @@ function MainScreen(){
  },[selectedKey,kind,refreshIndex]);
  const back=kind==='inter_team'?'/manage/inter-team/'+id:kind==='team_internal'?'/manage/tournaments/'+id:'/manage/tournaments/regular/'+id+(params.get('from')==='rounds'?'/rounds':'');
  const changeSelection=(next:string[])=>setParams(current=>writeMainScreenState(current,{selected:next,full}),{replace:true,preventScrollReset:true});
- if(reporting){
-   const data=clocks[id]?.data;
-   return <main className="w-full px-3 py-5 space-y-4" dir="rtl">
-     <PageBackButton to={back} label="חזרה לניהול הטורניר"/>
-     <h1 className="text-2xl font-bold">דיווח משולב</h1>
-     {errors[id]?<p role="alert" className="text-destructive">{errors[id]}</p>:data?<RoundReport key={id} title={data.title} rounds={data.rounds} interTeam={data.type==='inter_team'}/>:<p role="status">טוען טורניר…</p>}
-   </main>;
- }
  const clockList=selected.flatMap(v=>clocks[v]&&!errors[v]?[clocks[v]]:[]);
  const activeCount=selected.length-clockList.filter(c=>c.data.lifecycle==='completed').length;
  const canShowStandings=clockList.some(({data})=>data.lifecycle!=='completed'&&data.phase==='running'&&(data.rounds.at(-1)?.number??0)>=2);
  const displayedView=canShowStandings?view:'tables';
  return <main className="w-full px-3 py-5 space-y-4" dir="rtl">
    <div className="space-y-3"><div className="flex items-center justify-between gap-2"><PageBackButton to={back} label="חזרה לניהול הטורניר"/>{!full&&<FullscreenButton full={false} onToggle={toggle} disabled={!selected.length} label="הגדל מסך הקרנה" exitLabel="צמצם מסך הקרנה"/>}</div><h1 className="text-2xl font-bold">מסך הקרנה</h1></div>
-   {multi&&<fieldset className="border rounded-lg p-3 space-y-2"><legend className="font-bold px-2">בחר טורנירים פעילים (עד 4)</legend>
-   {loading&&<p role="status">טוען טורנירים…</p>}{error&&<p role="alert" className="text-destructive">{error}</p>}
-   {available.map(t=><label key={t.id} className="flex gap-2 items-center"><input type="checkbox" checked={selected.includes(t.id)} disabled={!selected.includes(t.id)&&selected.length>=4} onChange={e=>changeSelection(e.target.checked?[...selected,t.id]:selected.filter(v=>v!==t.id))}/><span>{t.title}</span></label>)}
-   {selected.filter(v=>!available.some(t=>t.id===v)&&!loading).map(v=><Button key={v} variant="outline" size="sm" onClick={()=>changeSelection(selected.filter(x=>x!==v))}>הסר טורניר שאינו פעיל</Button>)}</fieldset>}
+   {multi&&<TournamentSelection available={available} selected={selected} loading={loading} error={error} onChange={changeSelection}/>}
    <div className={full?'fixed inset-0 z-[45] bg-background text-foreground overflow-auto p-3 space-y-3':'relative space-y-3'}>
      {full&&<div className="flex justify-end"><FullscreenButton full onToggle={toggle} label="הגדל מסך הקרנה" exitLabel="צמצם מסך הקרנה"/></div>}
      {activeCount>0&&<div className={canShowStandings?'flex flex-wrap items-center gap-3':'block'}>
@@ -154,4 +144,4 @@ function MainScreen(){
    </div>
  </main>;
 }
-export default function ClubMainScreenPage(){return <FullscreenScope><MainScreen/></FullscreenScope>;}
+export default function ClubMainScreenPage(){const [params]=useSearchParams();return params.get('mode')==='report'?<CombinedReport/>:<FullscreenScope><MainScreen/></FullscreenScope>;}
