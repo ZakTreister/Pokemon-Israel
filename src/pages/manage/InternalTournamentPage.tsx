@@ -25,7 +25,6 @@ import type { RoundTimerNotification } from '../../services/roundTimer';
 import TrialPlayerDialog from '../../components/tournaments/TrialPlayerDialog';
 import TournamentStandings from '../../features/tournaments/components/TournamentStandings';
 import { PublicFinalResults } from '../../features/tournaments/components/TournamentFinalResults';
-import { PrizeRaffleManager } from '../../features/tournaments/components/PrizeRaffle';
 import ParticipantList from '../../features/tournaments/components/ParticipantList';
 import {
   participantPlan,
@@ -646,7 +645,6 @@ export default function InternalTournamentPage({ mode = 'team', backAction }: { 
           {closed ? (
             <PublicFinalResults
               id={id}
-              afterPodium={club && tournament.source === 'live' ? <PrizeRaffleManager key={id} id={id} /> : undefined}
             />
           ) : <TournamentStandings rows={tournament.standings} />}
           <p className="text-xs text-muted-foreground">

@@ -139,8 +139,6 @@ const tournamentSchema = new mongoose.Schema({
   // Map is updated atomically per round; score updates cannot overwrite clocks.
   roundTimers: { type: Map, of: roundTimerSchema, default: () => new Map() },
   finalStandings: [standingSchema],
-  // Only the completed club raffle endpoint writes this field. No default or migration.
-  prizeRaffle: { type: mongoose.Schema.Types.Mixed, default: undefined },
   invalidatedRounds: [{ invalidatedAt: Date, invalidatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, reason: String, rounds: [roundSchema] }],
   participants: [{
     user: {

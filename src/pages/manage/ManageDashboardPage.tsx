@@ -7,6 +7,7 @@ import ManageRegistrationIntegrations from './ManageRegistrationIntegrations';
 import TeacherTeams from './TeacherTeams';
 import InterTeamManagePage from './InterTeamManagePage';
 import LiveClubTournaments from './LiveClubTournaments';
+import DashboardPrizeRaffle from '../../features/tournaments/components/DashboardPrizeRaffle';
 import ActiveInterTeamMeetings from './ActiveInterTeamMeetings';
 import LegacyTournamentManagementPage from '../LegacyTournamentManagementPage';
 import { useState } from 'react';
@@ -210,6 +211,7 @@ export default function ManageDashboardPage() {
                 index
                 element={
                   <>
+                    <DashboardPrizeRaffle />
                     <ActiveInterTeamMeetings />
                     <LiveClubTournaments />
                     {admin && <AdminOverview />}

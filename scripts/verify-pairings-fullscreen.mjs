@@ -138,7 +138,7 @@ try {
   assert.equal(columnsForWidth(700), 2);
   assert.equal(columnsForWidth(1000), 3);
   assert.equal(columnsForWidth(1400), 4);
-  globalThis.window={location:{origin:'http://localhost'},setInterval,clearInterval};
+  globalThis.window={location:{origin:'http://localhost'},setInterval,clearInterval,setTimeout,clearTimeout};
   const {ProjectionStandingsCards,default:FinalResults}=await vite.ssrLoadModule('/src/features/tournaments/components/TournamentFinalResults.tsx');
   const rows=[{player:'b',playerName:'שני',position:2,points:6,roundsCounted:2},{player:'a',playerName:'ראשון',position:1,points:9,roundsCounted:3},{player:'c',playerName:'שוויון',position:1,points:9,roundsCounted:3},{player:'d',playerName:'ארד',position:3,points:3,roundsCounted:1},{player:'e',playerName:'רביעי',position:4,points:3,roundsCounted:1},{player:'f',playerName:'תשיעי',position:9,points:0,roundsCounted:0}].map(row=>({...row,omp:null,gwp:null,ogp:null}));
   await act(async()=>{renderer=TestRenderer.create(el(ProjectionStandingsCards,{rows}));});
@@ -160,7 +160,7 @@ try {
   assert.match(projection,/count=\{activeCount\}/);
   assert.doesNotMatch(projection,/PrizeRaffle|prize-raffle/);
   assert.doesNotMatch(raffle,/PrizeRaffleProjection|חזור לתוצאות במסך הראשי/);
-  assert.match(raffle,/סגור גלגל/);
+  assert.doesNotMatch(raffle,/PrizeRaffleManager|services\/api|prize-raffle/);
   // Combined reporting renders editable current rounds only, independently per tournament.
   const {RoundReport,ReportSearch}=await vite.ssrLoadModule('/src/features/tournaments/components/RoundReport.tsx');
   const {default:MatchEditor}=await vite.ssrLoadModule('/src/components/MatchEditor.tsx');
@@ -246,24 +246,35 @@ try {
   assert.ok(JSON.stringify(renderer.toJSON()).includes('הסתיים'));
   await act(async()=>{renderer.root.findByType('input').props.onChange({target:{checked:true}});});
   assert.deepEqual(picks.at(-1),[first]);
-  const {default:CombinedPrizeRaffle}=await vite.ssrLoadModule('/src/features/tournaments/components/CombinedPrizeRaffle.tsx');
-  const {newCombinedRaffle}=await vite.ssrLoadModule('/shared/prizeRaffle.js');
+  const {default:PrizeRaffleWizard}=await vite.ssrLoadModule('/src/features/tournaments/components/PrizeRaffleWizard.tsx');
   const groups=[{id:first,title:'ראשון',rows:[{player:'a',playerName:'א',position:1},{player:'b',playerName:'ב',position:9}]},{id:second,title:'שני',rows:[{player:'c',playerName:'ג',position:1}]}];
-  function RaffleFixture(){
-    const [state,setState]=React.useState(()=>newCombinedRaffle(groups));
-    return el(CombinedPrizeRaffle,{tournaments:groups,state,onChange:setState});
-  }
-  await act(async()=>{renderer.update(el(RaffleFixture));});
+  const options=groups.map(t=>({id:t.id,title:t.title,type:'quarterly'}));
+  const buttonByText=label=>renderer.root.findAllByType('button').find(n=>n.children.join('')===label);
+  await act(async()=>{renderer.update(el(PrizeRaffleWizard,{options,load:async ids=>groups.filter(t=>ids.includes(t.id)),onClose:()=>{},pick:()=>0}));});
+  assert.equal(buttonByText('הבא').props.disabled,true);
+  await act(async()=>{for(const n of renderer.root.findAllByType('input'))n.props.onChange({target:{checked:true}});});
+  assert.equal(buttonByText('הבא').props.disabled,false);
+  await act(async()=>{await buttonByText('הבא').props.onClick();await flush();});
   assert.equal(renderer.root.findAllByProps({'aria-label':'גלגל המזל'}).length,0);
-  assert.equal(renderer.root.findAllByType('input').filter(n=>n.props.type==='number').length,1);
-  assert.equal(renderer.root.findAllByType('fieldset').length,2);
-  const prizeCount=()=>renderer.root.findAllByType('input').find(n=>n.props.type==='number');
-  await act(async()=>{prizeCount().props.onChange({target:{value:'1'}});});
-  const show=()=>renderer.root.findAllByType('button').find(n=>n.children.join('')==='פתח גלגל מזל');
-  assert.equal(show().props.disabled,false);
-  await act(async()=>{show().props.onClick();});
+  const thresholds=renderer.root.findAllByType('input').filter(n=>n.props.type==='number');
+  assert.equal(thresholds.length,2);
+  assert.ok(thresholds.every(n=>n.props.value===1));
+  const repeat=renderer.root.findAllByType('input').find(n=>n.props.type==='checkbox');
+  assert.equal(repeat.props.checked,false);
+  await act(async()=>{thresholds[0].props.onChange({target:{value:'9'}});});
+  await act(async()=>{buttonByText('הבא').props.onClick();});
   assert.equal(renderer.root.findAllByProps({'aria-label':'גלגל המזל'}).length,1);
-  assert.equal(renderer.root.findAllByType('fieldset').length,0);
+  assert.equal(renderer.root.findAllByType('input').length,0);
+  await act(async()=>{buttonByText('משתתפים').props.onClick();});
+  const checks=()=>renderer.root.findAllByType('input').filter(n=>n.props.type==='checkbox');
+  assert.deepEqual(checks().map(n=>n.props.checked),[false,true,true]);
+  await act(async()=>{checks()[0].props.onChange({target:{checked:true}});});
+  assert.deepEqual(checks().map(n=>n.props.checked),[true,true,true]);
+  await act(async()=>{buttonByText('סובב').props.onClick();});
+  assert.equal(buttonByText('סובב').props.disabled,true);
+  assert.deepEqual(checks().map(n=>n.props.checked),[false,true,true]);
+  assert.ok(checks().every(n=>n.props.disabled));
+  await act(async()=>{renderer.update(el('div'));});
   const combined=await readFile('src/features/tournaments/components/CombinedReport.tsx','utf8');
   assert.match(projection,/params.get\('mode'\)==='report'\?<CombinedReport/);
   assert.match(combined,/selected\.map/);
@@ -271,10 +282,12 @@ try {
   assert.match(combined,/<TournamentReport[^>]*search=\{search\}/);
   assert.match(combined,/<RoundReport[^>]*search=\{search\}/);
   assert.match(combined,/writeReportSelection/);
-  assert.match(combined,/combinedRaffleReady/);
-  assert.match(combined,/readCombinedRaffle/);
-  const localRaffle=await readFile('src/features/tournaments/components/CombinedPrizeRaffle.tsx','utf8');
-  assert.doesNotMatch(localRaffle,/services\/api|subscribeTournament|fetch\(/);
+  assert.doesNotMatch(combined,/PrizeRaffle|גלגל המזל|הגרלת פרסים/);
+  assert.doesNotMatch(club,/PrizeRaffle|afterPodium/);
+  const localRaffle=await readFile('src/features/tournaments/components/PrizeRaffleWizard.tsx','utf8');
+  const dashboard=await readFile('src/pages/manage/ManageDashboardPage.tsx','utf8');
+  assert.match(dashboard,/<DashboardPrizeRaffle\s*\/>/);
+  assert.doesNotMatch(localRaffle,/services\/api|subscribeTournament|fetch\(|URLSearchParams|localStorage|sessionStorage/);
   assert.match(combined,/subscribeTournament\(/);
   assert.match(combined,/false, revision/);
   for(const path of ['src/pages/manage/InternalTournamentPage.tsx','src/pages/manage/InterTeamManagePage.tsx','src/pages/manage/ClubTournamentLaunchPage.tsx']){

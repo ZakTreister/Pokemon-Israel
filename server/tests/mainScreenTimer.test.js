@@ -22,3 +22,8 @@ test('combined report URL restores selected tournaments, not round or fullscreen
  assert.equal(next.has('round'),false);assert.equal(next.has('full'),false);
  assert.deepEqual(readMainScreenState(writeReportSelection(next,[]),[first]).selected,[]);
 });
+
+test('reporting strips retired raffle state from old URL links',()=>{
+ const params=new URLSearchParams('mode=report&raffle=old');
+ assert.equal(writeReportSelection(params,[]).has('raffle'),false);
+});

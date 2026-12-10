@@ -16,5 +16,7 @@ export function writeMainScreenState(params,state){
 export function writeReportSelection(params, selected){
   const next=writeMainScreenState(params,{selected,full:false});
   next.delete('round');
+  // Strip the retired URL-persisted raffle from old reporting links.
+  next.delete('raffle');
   return next;
 }
