@@ -141,7 +141,7 @@ export default function CombinedReport(){
     <PageBackButton to={back} label="חזרה לניהול הטורניר"/>
     <h1 className="text-2xl font-bold">דיווח משולב</h1>
     <TournamentSelection available={available} selected={selected} loading={loading} error={error} onChange={change}/>
-    <ReportSearch onSearch={setSearch}/>
+    <ReportSearch value={search} onSearch={setSearch}/>
     {!selected.length&&<p>בחר טורנירים לדיווח תוצאות.</p>}
     <div className={'grid items-start gap-4 '+(selected.length>1?'lg:grid-cols-2':'')}>
       {selected.map(tournamentId=><TournamentReport key={tournamentId} id={tournamentId} search={search}/>)}

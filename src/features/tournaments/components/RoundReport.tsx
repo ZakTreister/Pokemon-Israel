@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef } from 'react';
+import { X } from 'lucide-react';
 import Button from '../../../components/ui/Button';
 import PublicMatchCard from '../../../components/tournaments/PublicMatchCard';
 import MatchEditor from '../../../components/MatchEditor';
@@ -22,27 +23,22 @@ export function ProjectionPairings({ round, columns }: { round: PublicTournament
 export type ReportSnapshot = Pick<InternalTournament, 'title' | 'revision' | 'phase' | 'status' | 'source' | 'playerParticipants' | 'rounds'>;
 export type ReportSave = (roundNumber: number, match: InternalMatch, result: MatchResult, revision: number) => Promise<'saved' | 'failed' | 'cancelled'>;
 
-// The submitted query is shared by all selected tournaments; typing and clearing
-// are local UI operations and never change the tournament subscriptions.
-export function ReportSearch({ onSearch }: { onSearch: (query: string) => void }) {
-  const [draft, setDraft] = useState('');
-  const [applied, setApplied] = useState('');
+// One controlled local query for all selected tournaments.
+export function ReportSearch({ value, onSearch }: { value: string; onSearch: (query: string) => void }) {
+  const inputRef = useRef<HTMLInputElement>(null);
   return (
-    <form role="search" aria-label="חיפוש שחקנים בדיווח משולב"
-      className="flex w-full max-w-lg items-center gap-2"
-      onSubmit={event => {
-        event.preventDefault();
-        const query = draft.trim();
-        setApplied(query);
-        onSearch(query);
-      }}>
-      <input type="search" aria-label="חיפוש לפי שם שחקן" placeholder="שם פרטי או משפחה"
-        className="h-10 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
-        value={draft} onChange={event => setDraft(event.target.value)} />
-      <Button type="submit" contextual className="shrink-0 px-3">חפש</Button>
-      {(draft || applied) && <Button type="button" variant="ghost" className="shrink-0 px-2"
-        onClick={() => { setDraft(''); setApplied(''); onSearch(''); }}>נקה</Button>}
-    </form>
+    <div role="search" aria-label="חיפוש שחקנים בדיווח משולב"
+      className="relative w-full max-w-lg">
+      <input ref={inputRef} type="text" aria-label="חיפוש לפי שם שחקן" placeholder="שם פרטי או משפחה"
+        className="h-10 w-full min-w-0 rounded-md border bg-background ps-3 pe-11 text-sm"
+        value={value} onChange={event => onSearch(event.target.value)} />
+      {value && <Button type="button" variant="ghost" size="icon"
+        aria-label="נקה חיפוש" title="נקה חיפוש"
+        className="absolute end-0 top-0"
+        onClick={() => { onSearch(''); inputRef.current?.focus(); }}>
+        <X size={18} aria-hidden="true" />
+      </Button>}
+    </div>
   );
 }
 
