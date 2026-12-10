@@ -161,6 +161,35 @@ try {
   assert.doesNotMatch(projection,/PrizeRaffle|prize-raffle/);
   assert.doesNotMatch(raffle,/PrizeRaffleProjection|חזור לתוצאות במסך הראשי/);
   assert.match(raffle,/סגור גלגל/);
+  // Reporting reuses the read-only match cards, includes every table,
+  // keeps the selected historical round on live refresh, and recovers from cancellation.
+  const {RoundReport}=await vite.ssrLoadModule('/src/features/tournaments/components/RoundReport.tsx');
+  const reportRounds=[{number:1,matches:Array.from({length:25},(_,i)=>({table:25-i,player1Name:'ישן '+(25-i),player2Name:'יריב',result:{winner:'player1',score1:2,score2:0,drawnGames:0}}))},{number:2,matches:[{table:1,player1Name:'חדש',player2Name:null,result:null}]}];
+  const report=(rounds)=>el(RoundReport,{title:'טורניר בדיקה',rounds});
+  await act(async()=>{renderer.update(report(reportRounds));});
+  const roundSelect=()=>renderer.root.findByType('select');
+  const articles=()=>renderer.root.findAllByType('article');
+  assert.equal(roundSelect().props.value,2);
+  assert.equal(articles().length,1);
+  await act(async()=>{roundSelect().props.onChange({target:{value:'1'}});});
+  assert.equal(articles().length,25);
+  assert.match(articles()[0].props['aria-label'],/שולחן 1:/);
+  assert.match(articles()[24].props['aria-label'],/שולחן 25:/);
+  assert.equal(renderer.root.findAllByType('button').length,0);
+  assert.ok(JSON.stringify(renderer.toJSON()).includes('תוצאה סופית'));
+  await act(async()=>{renderer.update(report([...reportRounds,{number:3,matches:[]} ]));});
+  assert.equal(roundSelect().props.value,1);
+  await act(async()=>{roundSelect().props.onChange({target:{value:'3'}});});
+  await act(async()=>{renderer.update(report(reportRounds));});
+  assert.equal(roundSelect().props.value,2);
+  await act(async()=>{renderer.update(report([]));});
+  assert.equal(renderer.root.findAllByType('select').length,0);
+  assert.ok(JSON.stringify(renderer.toJSON()).includes('טרם הוגרלו צימודים'));
+  assert.match(projection,/if\(reporting\)\{/);
+  for(const path of ['src/pages/manage/InternalTournamentPage.tsx','src/pages/manage/InterTeamManagePage.tsx','src/pages/manage/ClubTournamentLaunchPage.tsx']){
+    const source=await readFile(path,'utf8');
+    assert.match(source,/מסך הקרנה[\s\S]*?mode=report[\s\S]*?מסך דיווח/);
+  }
   delete globalThis.window;
   console.log('Interactive management fullscreen, adaptive grid and projection standings checks passed');
 } finally {

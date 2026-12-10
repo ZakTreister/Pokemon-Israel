@@ -4,7 +4,7 @@ import {useParams,useSearchParams} from 'react-router-dom';
 import Button from '../../components/ui/Button';
 import {FullscreenScope,FullscreenButton,useFullscreen} from '../../components/ui/Fullscreen';
 import {useConfirm} from '../../components/ui/ConfirmProvider';
-import PublicMatchCard from '../../components/tournaments/PublicMatchCard';
+import { ProjectionPairings, RoundReport } from '../../features/tournaments/components/RoundReport';
 import TournamentFinalResults, { ProjectionStandingsCards } from '../../features/tournaments/components/TournamentFinalResults';
 import InterTeamScoreboard from '../../features/tournaments/components/InterTeamScoreboard';
 import PublicRoundBench from '../../features/tournaments/components/PublicRoundBench';
@@ -71,11 +71,12 @@ function MainScreen(){
  const {id=''}=useParams();
  const [params,setParams]=useSearchParams();
  const kind=params.get('kind')==='team_internal'?'team_internal':params.get('kind')==='inter_team'?'inter_team':'quarterly';
- const multi=kind==='quarterly';
+ const reporting=params.get('mode')==='report';
+ const multi=kind==='quarterly'&&!reporting;
  const state=readMainScreenState(params,[id]);
  const selected=multi?state.selected:[id];
  const selectedKey=selected.join(',');
- const {full,toggle}=useFullscreen(state.full);
+ const {full,toggle}=useFullscreen(!reporting&&state.full);
  const [available,setAvailable]=useState<LiveTournamentSummary[]>([]);
  const [clocks,setClocks]=useState<Record<string,Clock>>({});
  const [errors,setErrors]=useState<Record<string,string>>({});
@@ -85,7 +86,7 @@ function MainScreen(){
  const [view,setView]=useState<'tables'|'standings'>('tables');
  const setParamsRef=useRef(setParams);
  setParamsRef.current=setParams;
- useEffect(()=>{setParamsRef.current(current=>{const next=writeMainScreenState(current,{selected:multi?readMainScreenState(current,[id]).selected:[id],full});return next.toString()===current.toString()?current:next;},{replace:true,preventScrollReset:true});},[full,id,multi]);
+ useEffect(()=>{if(reporting)return;setParamsRef.current(current=>{const next=writeMainScreenState(current,{selected:multi?readMainScreenState(current,[id]).selected:[id],full});return next.toString()===current.toString()?current:next;},{replace:true,preventScrollReset:true});},[full,id,multi,reporting]);
  useEffect(()=>{
    if(!multi)return;
    let active=true;
@@ -109,6 +110,14 @@ function MainScreen(){
  },[selectedKey,kind,refreshIndex]);
  const back=kind==='inter_team'?'/manage/inter-team/'+id:kind==='team_internal'?'/manage/tournaments/'+id:'/manage/tournaments/regular/'+id+(params.get('from')==='rounds'?'/rounds':'');
  const changeSelection=(next:string[])=>setParams(current=>writeMainScreenState(current,{selected:next,full}),{replace:true,preventScrollReset:true});
+ if(reporting){
+   const data=clocks[id]?.data;
+   return <main className="w-full px-3 py-5 space-y-4" dir="rtl">
+     <PageBackButton to={back} label="חזרה לניהול הטורניר"/>
+     <h1 className="text-2xl font-bold">מסך דיווח</h1>
+     {errors[id]?<p role="alert" className="text-destructive">{errors[id]}</p>:data?<RoundReport key={id} title={data.title} rounds={data.rounds} interTeam={data.type==='inter_team'}/>:<p role="status">טוען טורניר…</p>}
+   </main>;
+ }
  const clockList=selected.flatMap(v=>clocks[v]&&!errors[v]?[clocks[v]]:[]);
  const activeCount=selected.length-clockList.filter(c=>c.data.lifecycle==='completed').length;
  const canShowStandings=clockList.some(({data})=>data.lifecycle!=='completed'&&data.phase==='running'&&(data.rounds.at(-1)?.number??0)>=2);
@@ -138,7 +147,7 @@ function MainScreen(){
        {errors[v]&&<p role="alert" className="text-destructive">{errors[v]}</p>}
        {!data&&!errors[v]&&<p role="status">טוען טורניר…</p>}
        {!full&&data?.type==='inter_team'&&<InterTeamScoreboard sides={data.teamScore||[]}/>}
-       {data?.lifecycle==='completed'?<TournamentFinalResults rows={data.standings} teamPlayers={data.teamPlayers} compact/>:data&&data.phase!=='running'?<p>הטורניר אינו פעיל כעת.</p>:round?<><p className="text-center font-semibold">סבב {round.number}</p>{displayedView==='standings'&&round.number>=2&&data?<ProjectionStandingsCards rows={data.standings}/>:<><div className="grid gap-2" style={{gridTemplateColumns:'repeat('+(selected.length<=2?2:1)+', minmax(0, 1fr))'}}>{round.matches.slice().sort((a,b)=>a.table-b.table).map(match=><PublicMatchCard key={match.table} match={match} compact/>)}</div>{!full&&data?.type==='inter_team'&&<PublicRoundBench round={round}/>}</>}</>:data?<p>ממתין לצימודי הסבב הראשון.</p>:null}
+       {data?.lifecycle==='completed'?<TournamentFinalResults rows={data.standings} teamPlayers={data.teamPlayers} compact/>:data&&data.phase!=='running'?<p>הטורניר אינו פעיל כעת.</p>:round?<><p className="text-center font-semibold">סבב {round.number}</p>{displayedView==='standings'&&round.number>=2&&data?<ProjectionStandingsCards rows={data.standings}/>:<><ProjectionPairings round={round} columns={selected.length<=2?2:1}/>{!full&&data?.type==='inter_team'&&<PublicRoundBench round={round}/>}</>}</>:data?<p>ממתין לצימודי הסבב הראשון.</p>:null}
        {!full&&displayedView==='tables'&&data?.type==='team_internal'&&data.lifecycle!=='completed'&&data.standings.length>0&&<TournamentStandings rows={data.standings} teamPlayers/>}
        </section>;
      })}</div>

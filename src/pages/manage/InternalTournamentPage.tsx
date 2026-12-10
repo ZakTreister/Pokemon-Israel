@@ -418,7 +418,7 @@ export default function InternalTournamentPage({ mode = 'team', backAction }: { 
           <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
             <h2 className="text-xl sm:text-2xl font-bold">{tournament.title}</h2>
             {role==='admin'&&<TournamentDetailsEditButton id={id} onSaved={()=>{void reload();}}/>}
-            {isTournamentDay(tournament.date)&&<Button asChild variant="outline"><Link to={`/manage/main-screen/${id}?from=rounds&kind=${club?'quarterly':'team_internal'}`}>מסך הקרנה</Link></Button>}
+            {isTournamentDay(tournament.date)&&<><Button asChild variant="outline"><Link to={`/manage/main-screen/${id}?from=rounds&kind=${club?'quarterly':'team_internal'}`}>מסך הקרנה</Link></Button><Button asChild variant="outline"><Link to={`/manage/main-screen/${id}?from=rounds&kind=${club?'quarterly':'team_internal'}&mode=report`}>מסך דיווח</Link></Button></>}
             {canAdmitLate&&!showPairingsActions&&<Button asChild variant="outline"><Link to={`/manage/tournaments/regular/${id}`}>קליטת מאחרים</Link></Button>}
             {!club && (
               <Badge variant={tournament.practiceOnly ? 'warning' : 'info'}>
