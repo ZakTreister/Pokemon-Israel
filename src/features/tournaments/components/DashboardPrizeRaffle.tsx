@@ -27,8 +27,8 @@ export default function DashboardPrizeRaffle(){
     return()=>{active=false;window.clearInterval(interval);};
   },[]);
   if(!options.length&&!opened)return null;
-  return <div className="mb-4" dir="rtl">
+  return <>
     {!!options.length&&<Button onClick={()=>setOpened(options)}>🎁 גלגל המזל</Button>}
     {opened&&<PrizeRaffleWizard options={opened} load={loadFinalRows} onClose={()=>setOpened(null)}/>}
-  </div>;
+  </>;
 }

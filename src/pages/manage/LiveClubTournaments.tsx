@@ -2,6 +2,7 @@ import { isTournamentDay } from '../../../shared/tournamentDomain.js';
 import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
 import Button from '../../components/ui/Button';
+import DashboardPrizeRaffle from '../../features/tournaments/components/DashboardPrizeRaffle';
 import api from '../../services/api';
 import {requestError} from '../../utils/requestError';
 
@@ -18,9 +19,12 @@ export default function LiveClubTournaments(){
    const interval=window.setInterval(()=>void load(),30000);
    return()=>{active=false;window.clearInterval(interval);};
  },[]);
- if(!rows.length&&!error)return null;
- return <section className="space-y-3 mb-6" aria-label="טורנירי חוגים היום">
-   {rows.some(t=>isTournamentDay(t.date))&&<Button asChild className="mb-1"><Link to="/manage/check-in">קליטת משתתפים</Link></Button>}
+ return <>
+   <div className="flex flex-wrap items-center gap-2 mb-4 empty:hidden" dir="rtl">
+     {rows.some(t=>isTournamentDay(t.date))&&<Button asChild><Link to="/manage/check-in">קליטת משתתפים</Link></Button>}
+     <DashboardPrizeRaffle />
+   </div>
+   {!!(rows.length||error)&&<section className="space-y-3 mb-6" aria-label="טורנירי חוגים היום">
    <h2 className="text-xl font-bold">טורנירי חוגים היום</h2>
    {error&&<p role="alert" className="text-destructive">{error}</p>}
    {rows.map(t=>{
@@ -34,5 +38,6 @@ export default function LiveClubTournaments(){
        <span className="text-sm">{completed?'לתוצאות ←':'לניהול ←'}</span>
      </Link>;
    })}
- </section>;
+ </section>}
+ </>;
 }

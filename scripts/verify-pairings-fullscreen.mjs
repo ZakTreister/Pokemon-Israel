@@ -286,7 +286,11 @@ try {
   assert.doesNotMatch(club,/PrizeRaffle|afterPodium/);
   const localRaffle=await readFile('src/features/tournaments/components/PrizeRaffleWizard.tsx','utf8');
   const dashboard=await readFile('src/pages/manage/ManageDashboardPage.tsx','utf8');
-  assert.match(dashboard,/<DashboardPrizeRaffle\s*\/>/);
+  assert.doesNotMatch(dashboard,/<DashboardPrizeRaffle\s*\/>/);
+  assert.match(dashboard,/<LiveClubTournaments\s*\/>/);
+  const dashboardClub=await readFile('src/pages/manage/LiveClubTournaments.tsx','utf8');
+  assert.match(dashboardClub,/<div className="flex flex-wrap items-center gap-2[^"]*"[^>]*>[\s\S]*?קליטת משתתפים[\s\S]*?<DashboardPrizeRaffle\s*\/>\s*<\/div>/);
+  assert.doesNotMatch(dashboardClub,/if\(!rows.length&&!error\)return null/);
   assert.doesNotMatch(localRaffle,/services\/api|subscribeTournament|fetch\(|URLSearchParams|localStorage|sessionStorage/);
   assert.match(combined,/subscribeTournament\(/);
   assert.match(combined,/false, revision/);
