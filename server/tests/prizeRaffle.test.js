@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {uniqueRafflePlayers,initialRaffleIds,nextRafflePool,drawRaffle,randomRaffleIndex,spinDuration} from '../../shared/prizeRaffle.js';
+import {uniqueRafflePlayers,initialRaffleIds,validateRaffleThresholds,nextRafflePool,drawRaffle,randomRaffleIndex,spinDuration} from '../../shared/prizeRaffle.js';
 import {isTournamentDay} from '../../shared/tournamentDomain.js';
 const groups=[{id:'a',rows:[{player:'x',playerName:'Same',position:1},{player:'y',playerName:'Same',position:2}]},
   {id:'b',rows:[{player:'x',playerName:'Same',position:3},{player:'z',playerName:'Other',position:1}]}];
@@ -43,4 +43,22 @@ test('actual close day is the Israel calendar day',()=>{
   assert.equal(isTournamentDay('2026-12-09T22:00:00Z',now),true);
   assert.equal(isTournamentDay('2026-12-09T21:59:59Z',now),false);
   assert.equal(isTournamentDay(null,now),false);
+});
+
+test('threshold drafts allow clearing but reject empty, invalid and out-of-range places',()=>{
+  for(const value of ['', ' ', '0', '-1', '1.5', '3', 'Infinity', 'abc']){
+    const result=validateRaffleThresholds(groups,{a:value,b:'1'});
+    assert.equal(result.valid,false,value);
+    assert.deepEqual(result.invalidIds,['a']);
+    assert.equal(result.counts.a,0);
+  }
+  assert.equal(validateRaffleThresholds(groups,{a:'1',b:'1'}).valid,true);
+  assert.equal(validateRaffleThresholds(groups,{a:'2',b:'3'}).valid,true);
+  assert.equal(validateRaffleThresholds([groups[0]],{a:'2'}).valid,false);
+  const duplicate=[{id:'a',rows:[{player:'x',position:1}]},{id:'b',rows:[{player:'x',position:1}]}];
+  const result=validateRaffleThresholds(duplicate,{a:'1',b:'1'});
+  assert.deepEqual(result.invalidIds,[]);
+  assert.deepEqual(result.selectedIds,['x']);
+  assert.equal(result.valid,false);
+  assert.equal(validateRaffleThresholds([],{ }).valid,false);
 });

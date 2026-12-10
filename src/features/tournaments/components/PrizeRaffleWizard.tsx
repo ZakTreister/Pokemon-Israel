@@ -3,7 +3,7 @@ import Button from '../../../components/ui/Button';
 import Modal from '../../../components/ui/Modal';
 import { requestError } from '../../../utils/requestError';
 import { tournamentTypes, type TournamentType } from '../../../../shared/tournamentDomain.js';
-import { drawRaffle, initialRaffleIds, nextRafflePool, spinDuration, uniqueRafflePlayers, type RaffleState, type RaffleTournament } from '../../../../shared/prizeRaffle.js';
+import { drawRaffle, nextRafflePool, spinDuration, uniqueRafflePlayers, validateRaffleThresholds, type RaffleState, type RaffleTournament } from '../../../../shared/prizeRaffle.js';
 import { PrizeWheel } from './PrizeRaffle';
 
 export interface CompletedTournamentChoice {id:string;title:string;type:TournamentType}
@@ -18,7 +18,7 @@ export default function PrizeRaffleWizard({options,load,onClose,pick}:{
   const [stage,setStage]=useState<'select'|'settings'|'wheel'>('select');
   const [selected,setSelected]=useState<string[]>([]);
   const [groups,setGroups]=useState<RaffleTournament[]>([]);
-  const [minimumPlaces,setMinimumPlaces]=useState<Record<string,number>>({});
+  const [minimumPlaces,setMinimumPlaces]=useState<Record<string,string>>({});
   const [allowRepeat,setAllowRepeat]=useState(false);
   const [raffle,setRaffle]=useState<RaffleState>(emptyRaffle);
   const [showParticipants,setShowParticipants]=useState(false);
@@ -34,6 +34,7 @@ export default function PrizeRaffleWizard({options,load,onClose,pick}:{
     const timeout=window.setTimeout(()=>setNow(Date.now()),Math.max(0,raffle.spin.startedAt+raffle.spin.duration-Date.now())+50);
     return()=>window.clearTimeout(timeout);
   },[raffle.spin]);
+  const eligibility=validateRaffleThresholds(groups,minimumPlaces);
   const players=uniqueRafflePlayers(groups);
   const pool=nextRafflePool(players,raffle.selectedIds,raffle.winners,allowRepeat);
   const winnerIds=new Set(raffle.winners.map(w=>w.player));
@@ -47,12 +48,13 @@ export default function PrizeRaffleWizard({options,load,onClose,pick}:{
       const data=await load(selected);
       if(!mounted.current)return;
       if(data.length!==selected.length||selected.some(id=>!data.some(t=>t.id===id)))throw new Error('לא נטענו כל תוצאות הטורנירים.');
-      setGroups(data);setMinimumPlaces(Object.fromEntries(data.map(t=>[t.id,1])));setStage('settings');
+      setGroups(data);setMinimumPlaces(Object.fromEntries(data.map(t=>[t.id,'1'])));setStage('settings');
     }catch(e){if(mounted.current)setError(requestError(e));}
     finally{loading.current=false;if(mounted.current)setBusy(false);}
   };
   const openWheel=()=>{
-    setRaffle({...emptyRaffle(),selectedIds:initialRaffleIds(groups,minimumPlaces)});
+    if(!eligibility.valid)return;
+    setRaffle({...emptyRaffle(),selectedIds:eligibility.selectedIds});
     lastDraw.current=0;setShowParticipants(false);setStage('wheel');
   };
   const draw=()=>{
@@ -84,20 +86,25 @@ export default function PrizeRaffleWizard({options,load,onClose,pick}:{
           {groups.map(t=><label key={t.id} className="block rounded-lg border p-3">
             <strong className="block">{t.title}</strong>
             <span className="text-sm">החל ממקום</span>
-            <input type="number" min={1} step={1} value={minimumPlaces[t.id]??1}
+            <input type="number" min={1} max={t.rows.reduce((max,row)=>Math.max(max,row.position),0)} step={1} required value={minimumPlaces[t.id]??''}
               aria-label={t.title+' החל ממקום'}
-              className="block mt-1 h-10 w-28 rounded-md border bg-background px-3"
-              onChange={e=>setMinimumPlaces(current=>({...current,[t.id]:Math.max(1,Math.trunc(Number(e.target.value)||1))}))}/>
-            <span className="text-sm text-muted-foreground">{t.rows.filter(row=>row.position>=(minimumPlaces[t.id]??1)).length} משתתפים זכאים</span>
+              aria-invalid={eligibility.invalidIds.includes(t.id)}
+              aria-describedby={'raffle-place-'+t.id}
+              className={'block mt-1 h-10 w-28 rounded-md border bg-background px-3 '+(eligibility.invalidIds.includes(t.id)?'border-destructive':'')}
+              onChange={e=>setMinimumPlaces(current=>({...current,[t.id]:e.target.value}))}/>
+            <span id={'raffle-place-'+t.id} className={'block text-sm '+(eligibility.invalidIds.includes(t.id)?'text-destructive':'text-muted-foreground')}>
+              {eligibility.invalidIds.includes(t.id)?'יש להזין מקום שלם וחיובי שמשאיר לפחות משתתף אחד בטורניר.':eligibility.counts[t.id]+' משתתפים זכאים'}
+            </span>
           </label>)}
         </div>
         <label className="flex items-center gap-2 rounded-lg border p-3">
           <input type="checkbox" checked={allowRepeat} onChange={e=>setAllowRepeat(e.target.checked)}/>
           אפשר לזכות ביותר מפרס אחד
         </label>
-        <p role="status">{initialRaffleIds(groups,minimumPlaces).length} משתתפים ייחודיים בסך הכול</p>
+        <p role="status">{eligibility.selectedIds.length} משתתפים ייחודיים בסך הכול</p>
+        {eligibility.selectedIds.length<2&&<p className="text-sm text-destructive" role="alert">נדרשים לפחות שני משתתפים ייחודיים כדי להתחיל בהגרלה.</p>}
         <div className="flex gap-2">
-          <Button onClick={openWheel}>הבא</Button>
+          <Button disabled={!eligibility.valid} onClick={openWheel}>הבא</Button>
           <Button variant="outline" onClick={()=>setStage('select')}>חזרה</Button>
         </div>
       </>:<>

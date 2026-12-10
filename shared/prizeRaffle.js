@@ -11,6 +11,24 @@ export function initialRaffleIds(tournaments,minimumPlaces) {
   return [...new Set(tournaments.flatMap(t=>t.rows
     .filter(row=>row.position>=(minimumPlaces[t.id]??1)).map(row=>row.player)))];
 }
+// Draft inputs may be empty or invalid while editing. Each selected
+// tournament must contribute at least one eligible row; the combined pool
+// must contain at least two distinct Player IDs before opening the wheel.
+export function validateRaffleThresholds(tournaments,drafts) {
+  const counts={};
+  const invalidIds=[];
+  const selectedIds=new Set();
+  for(const t of tournaments){
+    const raw=drafts[t.id];
+    const place=typeof raw==='string'&&raw.trim()!==''?Number(raw):NaN;
+    const eligible=Number.isSafeInteger(place)&&place>=1
+      ?t.rows.filter(row=>row.position>=place):[];
+    counts[t.id]=eligible.length;
+    if(!eligible.length)invalidIds.push(t.id);
+    for(const row of eligible)selectedIds.add(row.player);
+  }
+  return {counts,invalidIds,selectedIds:[...selectedIds],valid:tournaments.length>0&&invalidIds.length===0&&selectedIds.size>=2};
+}
 export function nextRafflePool(players,selectedIds,winners,allowRepeat) {
   const selected=new Set(selectedIds);
   const excluded=new Set(allowRepeat?[]:winners.map(w=>w.player));
