@@ -104,17 +104,20 @@ function TournamentReport({id,search}:{id:string;search:string}) {
 }
 
 async function listAvailable():Promise<Choice[]> {
-  return (await api.get<Choice[]>('/api/tournaments/combined-report/tournaments')).data;
+  return (await api.get<Choice[]>('/api/tournaments/combined-report/tournaments')).data.filter(t=>t.phase==='running'&&t.status!=='completed');
 }
 
 export default function CombinedReport(){
   const {id=''}=useParams();
   const [params,setParams]=useSearchParams();
-  const selected=readMainScreenState(params,[id]).selected;
+  const requested=readMainScreenState(params,[id]).selected;
   const [search,setSearch]=useState('');
   const [available,setAvailable]=useState<Choice[]>([]);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');
+  // Only prune URL choices after a successful active-list read; a failed
+  // request must not discard otherwise valid selections or their drafts.
+  const selected=loading||error?requested:requested.filter(id=>available.some(t=>t.id===id));
   const kind=params.get('kind');
   const back=kind==='inter_team'?'/manage/inter-team/'+id:kind==='team_internal'?'/manage/tournaments/'+id:'/manage/tournaments/regular/'+id+(params.get('from')==='rounds'?'/rounds':'');
   useEffect(()=>{
@@ -131,9 +134,9 @@ export default function CombinedReport(){
   return <main className="w-full px-3 py-5 space-y-4" dir="rtl">
     <PageBackButton to={back} label="חזרה לניהול הטורניר"/>
     <h1 className="text-2xl font-bold">דיווח משולב</h1>
-    <TournamentSelection available={available} selected={selected} loading={loading} error={error} onChange={change} includeCompleted/>
+    <TournamentSelection available={available} selected={selected} loading={loading} error={error} onChange={change}/>
     <ReportSearch value={search} onSearch={setSearch}/>
-    {!selected.length&&<p>בחר טורנירים לדיווח תוצאות.</p>}
+    {!loading&&!error&&!available.length?<p role="status">אין טורנירים פעילים כרגע.</p>:!selected.length&&<p>בחר טורנירים לדיווח תוצאות.</p>}
     <div className={'grid items-start gap-4 '+(selected.length>1?'lg:grid-cols-2':'')}>
       {selected.map(tournamentId=><TournamentReport key={tournamentId} id={tournamentId} search={search}/>)}
     </div>

@@ -242,10 +242,10 @@ try {
   await act(async()=>{renderer.update(el(TournamentSelection,{available:[{id:first,title:'ראשון'},{id:second,title:'שני'}],selected:[first],loading:false,error:'',onChange:v=>picks.push(v)}));});
   await act(async()=>{renderer.root.findAllByType('input')[1].props.onChange({target:{checked:true}});});
   assert.deepEqual(picks,[[first,second]]);
-  await act(async()=>{renderer.update(el(TournamentSelection,{available:[{id:first,title:'ראשון',phase:'completed'}],selected:[],loading:false,error:'',includeCompleted:true,onChange:v=>picks.push(v)}));});
-  assert.ok(JSON.stringify(renderer.toJSON()).includes('הסתיים'));
-  await act(async()=>{renderer.root.findByType('input').props.onChange({target:{checked:true}});});
-  assert.deepEqual(picks.at(-1),[first]);
+  await act(async()=>{renderer.update(el(TournamentSelection,{available:[{id:second,title:'שני'}],selected:[second],loading:false,error:'',onChange:v=>picks.push(v)}));});
+  assert.equal(renderer.root.findAllByType('input').length,1);
+  assert.ok(!JSON.stringify(renderer.toJSON()).includes('ראשון'));
+  assert.ok(JSON.stringify(renderer.toJSON()).includes('בחר טורנירים פעילים'));
   const {default:PrizeRaffleWizard}=await vite.ssrLoadModule('/src/features/tournaments/components/PrizeRaffleWizard.tsx');
   const groups=[{id:first,title:'ראשון',rows:[{player:'a',playerName:'א',position:1},{player:'b',playerName:'ב',position:9}]},{id:second,title:'שני',rows:[{player:'c',playerName:'ג',position:1}]}];
   const options=groups.map(t=>({id:t.id,title:t.title,type:'quarterly'}));
@@ -296,6 +296,9 @@ try {
   assert.match(combined,/<TournamentReport[^>]*search=\{search\}/);
   assert.match(combined,/<RoundReport[^>]*search=\{search\}/);
   assert.match(combined,/writeReportSelection/);
+  assert.doesNotMatch(combined,/includeCompleted/);
+  assert.match(combined,/\.filter\(t=>t.phase==='running'&&t.status!=='completed'\)/);
+  assert.match(combined,/loading\|\|error\?requested:requested\.filter\(id=>available\.some\(t=>t.id===id\)\)/);
   assert.doesNotMatch(combined,/PrizeRaffle|גלגל המזל|הגרלת פרסים/);
   assert.doesNotMatch(club,/PrizeRaffle|afterPodium/);
   const localRaffle=await readFile('src/features/tournaments/components/PrizeRaffleWizard.tsx','utf8');

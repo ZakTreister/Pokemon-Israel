@@ -2240,6 +2240,7 @@ test('judge starts only a club event and reuses Swiss round workflow without tou
   }, 'admin');
   assert.equal(roundTwo.rounds.length, 2);
   assert.equal(roundTwo.phase, 'running');
+  assert.ok((await ok('/tournaments/combined-report/tournaments', 'GET', undefined, 'judge')).some(row => row.id === tournament.id && row.phase === 'running'));
   const nextClock = await ok(url + '/round-management/rounds/2/timer', 'GET', undefined, 'judge');
   assert.equal(nextClock.timer.status, 'ready');
   assert.equal(nextClock.timer.remainingSeconds, 1500);
@@ -2259,6 +2260,12 @@ test('judge starts only a club event and reuses Swiss round workflow without tou
   }, 'judge');
   assert.equal(closed.status, 'completed');
   assert.equal(closed.finalStandings.length, 3);
+  for (const role of ['admin','judge']) {
+    const choices = await ok('/tournaments/combined-report/tournaments', 'GET', undefined, role);
+    assert.ok(!choices.some(row => row.id === tournament.id));
+    assert.ok(choices.every(row => row.phase === 'running' && row.status !== 'completed'));
+  }
+  assert.equal((await request('/tournaments/combined-report/tournaments', 'GET', undefined, 'player')).status, 403);
   assert.equal((await request(url + '/round-management/rounds', 'POST', {
     expectedRevision: closed.revision,
   }, 'admin')).status, 409);

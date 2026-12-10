@@ -77,19 +77,11 @@ export const getDashboardClubTournaments=asyncHandler(async(req,res)=>{
 });
 
 // Read-only staff discovery for combined score reporting.
-function startedToday(t,now){
-  const dates=[...(t.rounds||[]),...(t.invalidatedRounds||[]).flatMap(item=>item.rounds||[])]
-    .filter(round=>round.number===1&&round.createdAt!=null)
-    .map(round=>new Date(round.createdAt).getTime()).filter(Number.isFinite);
-  return dates.length>0&&isTournamentDay(Math.min(...dates),now);
-}
 export const getCombinedReportTournaments=asyncHandler(async(req,res)=>{
-  const now=new Date(), day=new Date(clubDateKey(now)+'T00:00:00Z').getTime();
-  const docs=await Tournament.find({type:{$in:['quarterly','team_internal','inter_team']},source:'live',engineVersion:'swiss-v1',$or:[
-    {phase:'running',status:{$ne:'completed'}},
-    {phase:'completed',status:'completed','rounds.0.createdAt':{$gte:new Date(day-86400000),$lt:new Date(day+86400000)}},
-  ]}).select('title type phase status source engineVersion rounds.number rounds.createdAt invalidatedRounds.rounds.number invalidatedRounds.rounds.createdAt').sort({date:-1,_id:1}).lean();
-  res.set('Cache-Control','no-store').json(docs.filter(t=>t.phase==='running'||(t.phase==='completed'&&t.status==='completed'&&startedToday(t,now))).map(t=>({
+  const docs=await Tournament.find({type:{$in:['quarterly','team_internal','inter_team']},
+    source:'live',engineVersion:'swiss-v1',phase:'running',status:{$ne:'completed'}})
+    .select('title type phase status').sort({date:-1,_id:1}).lean();
+  res.set('Cache-Control','no-store').json(docs.map(t=>({
     id:String(t._id),title:t.title,type:t.type,phase:t.phase,status:t.status
   })));
 });
