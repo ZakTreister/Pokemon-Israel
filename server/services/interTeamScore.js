@@ -1,4 +1,5 @@
 import { calculateStandings } from './swiss.js';
+import { applyInterTeamBenchCredits } from '../../shared/prizeRaffle.js';
 const id = value => String(value?._id ?? value);
 
 /**
@@ -43,11 +44,5 @@ export function calculateInterTeamScore(tournament) {
 // Personal points include bench rounds only after at least one completed real match.
 export function calculateInterTeamPersonalStandings(tournament) {
   const rounds=(tournament.rounds??[]).filter(r=>r.matches.length>0&&r.matches.every(m=>m.result));
-  const benches=new Map();
-  for(const round of rounds) for(const player of new Set((round.benchPlayerIds??[]).map(id))) benches.set(player,(benches.get(player)??0)+1);
-  return calculateStandings(tournament.playerParticipants??[],rounds)
-    .filter(row=>row.matchesPlayed>0)
-    .map(row=>({...row,points:row.points+3*(benches.get(row.player)??0)}))
-    .sort((a,b)=>b.points-a.points||b.omp-a.omp||b.gwp-a.gwp||b.ogp-a.ogp||a.position-b.position)
-    .map((row,index)=>({...row,position:index+1}));
+  return applyInterTeamBenchCredits(calculateStandings(tournament.playerParticipants??[],rounds),rounds);
 }

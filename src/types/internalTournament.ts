@@ -21,6 +21,8 @@ export interface InternalMatch {
 export interface InternalRound {
   _id: string;
   number: number;
+  createdAt?: string;
+  benchPlayerIds?: string[];
   matches: InternalMatch[];
 }
 export interface Standing {

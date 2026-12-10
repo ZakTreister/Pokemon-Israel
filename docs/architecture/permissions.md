@@ -62,7 +62,7 @@ It must not:
 
 ## Completed tournaments
 
-Once a tournament is closed/completed, the judge's score and tournament-structure mutation permissions end. Staff may operate the isolated completed club prize raffle; this does not edit results.
+Once a tournament is closed/completed, the judge's score and tournament-structure mutation permissions end. Staff may operate the isolated completed club prize raffle and the local combined raffle for selected completed live tournaments started today in Israel; neither edits results. Combined raffle state never reaches the backend.
 
 Any later administrative correction, soft/permanent deletion or historical operation is admin-only.
 

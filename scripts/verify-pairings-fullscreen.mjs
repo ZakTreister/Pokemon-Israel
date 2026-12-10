@@ -242,6 +242,28 @@ try {
   await act(async()=>{renderer.update(el(TournamentSelection,{available:[{id:first,title:'ראשון'},{id:second,title:'שני'}],selected:[first],loading:false,error:'',onChange:v=>picks.push(v)}));});
   await act(async()=>{renderer.root.findAllByType('input')[1].props.onChange({target:{checked:true}});});
   assert.deepEqual(picks,[[first,second]]);
+  await act(async()=>{renderer.update(el(TournamentSelection,{available:[{id:first,title:'ראשון',phase:'completed'}],selected:[],loading:false,error:'',includeCompleted:true,onChange:v=>picks.push(v)}));});
+  assert.ok(JSON.stringify(renderer.toJSON()).includes('הסתיים'));
+  await act(async()=>{renderer.root.findByType('input').props.onChange({target:{checked:true}});});
+  assert.deepEqual(picks.at(-1),[first]);
+  const {default:CombinedPrizeRaffle}=await vite.ssrLoadModule('/src/features/tournaments/components/CombinedPrizeRaffle.tsx');
+  const {newCombinedRaffle}=await vite.ssrLoadModule('/shared/prizeRaffle.js');
+  const groups=[{id:first,title:'ראשון',rows:[{player:'a',playerName:'א',position:1},{player:'b',playerName:'ב',position:9}]},{id:second,title:'שני',rows:[{player:'c',playerName:'ג',position:1}]}];
+  function RaffleFixture(){
+    const [state,setState]=React.useState(()=>newCombinedRaffle(groups));
+    return el(CombinedPrizeRaffle,{tournaments:groups,state,onChange:setState});
+  }
+  await act(async()=>{renderer.update(el(RaffleFixture));});
+  assert.equal(renderer.root.findAllByProps({'aria-label':'גלגל המזל'}).length,0);
+  assert.equal(renderer.root.findAllByType('input').filter(n=>n.props.type==='number').length,1);
+  assert.equal(renderer.root.findAllByType('fieldset').length,2);
+  const prizeCount=()=>renderer.root.findAllByType('input').find(n=>n.props.type==='number');
+  await act(async()=>{prizeCount().props.onChange({target:{value:'1'}});});
+  const show=()=>renderer.root.findAllByType('button').find(n=>n.children.join('')==='פתח גלגל מזל');
+  assert.equal(show().props.disabled,false);
+  await act(async()=>{show().props.onClick();});
+  assert.equal(renderer.root.findAllByProps({'aria-label':'גלגל המזל'}).length,1);
+  assert.equal(renderer.root.findAllByType('fieldset').length,0);
   const combined=await readFile('src/features/tournaments/components/CombinedReport.tsx','utf8');
   assert.match(projection,/params.get\('mode'\)==='report'\?<CombinedReport/);
   assert.match(combined,/selected\.map/);
@@ -249,6 +271,10 @@ try {
   assert.match(combined,/<TournamentReport[^>]*search=\{search\}/);
   assert.match(combined,/<RoundReport[^>]*search=\{search\}/);
   assert.match(combined,/writeReportSelection/);
+  assert.match(combined,/combinedRaffleReady/);
+  assert.match(combined,/readCombinedRaffle/);
+  const localRaffle=await readFile('src/features/tournaments/components/CombinedPrizeRaffle.tsx','utf8');
+  assert.doesNotMatch(localRaffle,/services\/api|subscribeTournament|fetch\(/);
   assert.match(combined,/subscribeTournament\(/);
   assert.match(combined,/false, revision/);
   for(const path of ['src/pages/manage/InternalTournamentPage.tsx','src/pages/manage/InterTeamManagePage.tsx','src/pages/manage/ClubTournamentLaunchPage.tsx']){
