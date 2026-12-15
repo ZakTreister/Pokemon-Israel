@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode,DragEvent,ClipboardEvent,MouseEvent } from 'react';
 import { Bold, Italic, Underline, List, ListOrdered, Link2, Unlink, Quote, Undo2, Redo2, AlignCenter, AlignRight, Copy, Smartphone, X, ImagePlus, ArrowUp, ArrowDown, AlignLeft, Trash2 } from 'lucide-react';
 import { escapeRichText, sanitizeRichHtml } from '../../../shared/richHtml.js';
@@ -9,6 +9,7 @@ import { serializeEditor } from './serializeEditor';
 import { imageAlignments,imageSizes,setImageClass,moveImageAt,moveImageStep,deleteEditorImage } from './editorImages';
 import { richHtmlPrompt } from './richHtmlPrompt';
 import { optimizeInlineImage } from './optimizeInlineImage';
+import { uploadImage } from '../../services/media';
 import { hasRichContent } from '../../../shared/richHtml.js';
 
 type Props = { value: string; onChange: (value: string) => void; label?: string; mobileHtml?:string; mobileEnabled?:boolean; onMobileChange?:(html:string,enabled:boolean)=>void; onBusyChange?:(busy:boolean)=>void };
@@ -59,11 +60,11 @@ function RichHtmlEditor({ value, onChange, label = 'תוכן', onBusyChange, dev
   const draggedImage=useRef<HTMLImageElement|null>(null);
   const imageHistory=useRef<{undo:string[];redo:string[]}>({undo:[],redo:[]});
   const selectionImageRef=useRef<HTMLImageElement|null>(null);
-  const selectImage=(image:HTMLImageElement|null)=>{
+  const selectImage=useCallback((image:HTMLImageElement|null)=>{
     selectionImageRef.current?.removeAttribute('data-editor-selected');
     selectionImageRef.current=image;image?.setAttribute('data-editor-selected','true');setSelectedImage(image);
-  };
-  const clearImageSelection=()=>selectImage(null);
+  },[]);
+  const clearImageSelection=useCallback(()=>selectImage(null),[selectImage]);
 
   // Do not overwrite the live DOM on every keystroke: that loses selection and undo history.
   useEffect(() => {
@@ -79,7 +80,7 @@ function RichHtmlEditor({ value, onChange, label = 'תוכן', onBusyChange, dev
       setMode('source');
       setError('יש לתקן את קוד ה-HTML לפני מעבר לעריכה ויזואלית.');
     }
-  }, [value, mode]);
+  }, [value, mode, clearImageSelection]);
 
   const rememberSelection = () => {
     const selection = editor.current?.ownerDocument.getSelection();
@@ -247,7 +248,6 @@ function RichHtmlEditor({ value, onChange, label = 'תוכן', onBusyChange, dev
     inFlight.current=true;setUploading(true);setProgress(0);onBusyChange?.(true);setError('');
     try{
       const optimized=await optimizeInlineImage(file);
-      const {uploadImage}=await import('../../services/media');
       const uploaded=await uploadImage(optimized,{purpose:'rich-content-image'},p=>{if(mounted.current)setProgress(p);});
       if(!mounted.current)return;
       const attr=(v:string)=>escapeRichText(v.replace(/&/g,'&amp;'));

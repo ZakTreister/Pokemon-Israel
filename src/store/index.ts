@@ -1,5 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
-import authReducer from '../features/auth/authSlice';
+import authReducer, { logout } from '../features/auth/authSlice';
 import tournamentsReducer from '../features/tournaments/tournamentsSlice';
 import updatesReducer from '../features/updates/updatesSlice';
 import userReducer from '../features/user/userSlice';
@@ -8,7 +8,7 @@ import seasonsReducer from '../features/seasons/seasonsSlice';
 import playersReducer from '../features/players/playersSlice';
 import teamsReducer from '../features/teams/teamsSlice';
 import badgesReducer from '../features/badges/badgesSlice';
-import { setStore } from '../services/api';
+import { setUnauthorizedHandler } from '../services/api';
 
 export const store = configureStore({
   reducer: {
@@ -33,7 +33,7 @@ export const store = configureStore({
 });
 
 // Set the store instance in the API service after initialization
-setStore(store);
+setUnauthorizedHandler(() => store.dispatch(logout()));
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;

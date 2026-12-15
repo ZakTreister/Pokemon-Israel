@@ -1,34 +1,51 @@
-import PublicRegistrationTicket from './pages/PublicRegistrationTicket';
-import AllStarsPlayerPage from './pages/AllStarsPlayerPage';
-import NewsPage from './pages/NewsPage';
+
+
+
 import ConstructionPage from './pages/ConstructionPage';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { useAppDispatch } from './hooks/redux';
 import { checkAuth } from './features/auth/authSlice';
 import { ThemeProvider } from './components/ThemeProvider';
 import Layout from './components/layout/Layout';
 import HomePage from './pages/HomePage';
-import TournamentsPage from './pages/TournamentsPage';
-import EventDetailsPage from './pages/EventDetailsPage';
-import GalleryPage from './pages/GalleryPage';
-import ContentPage from './pages/ContentPage';
-import TournamentDetailsPage from './pages/TournamentDetailsPage';
-import RankingsPage from './pages/RankingsPage';
-import LoginPage from './pages/LoginPage';
-import { LegacyAdminRedirect } from './pages/manage/ManageDashboardPage';
-import TeamPage from './pages/TeamPage';
-import AllStarsPage from './pages/AllStarsPage';
-import PlayerDashboardPage from './pages/player/PlayerDashboardPage';
+
+
+
+
+
+
+
+
+
+
+
 import NotFoundPage from './pages/NotFoundPage';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import AdminRoute from './components/auth/AdminRoute';
 import StaffRoute from './components/auth/StaffRoute';
 import { ToastProvider } from './components/ui/ToastProvider';
 import { ConfirmProvider } from './components/ui/ConfirmProvider';
-import ManageDashboardPage from './pages/manage/ManageDashboardPage';
+
 import { FullscreenProvider } from './components/ui/Fullscreen';
-import ClubMainScreenPage from './pages/manage/ClubMainScreenPage';
+
+
+const PublicRegistrationTicket = lazy(() => import('./pages/PublicRegistrationTicket'));
+const AllStarsPlayerPage = lazy(() => import('./pages/AllStarsPlayerPage'));
+const NewsPage = lazy(() => import('./pages/NewsPage'));
+const TournamentsPage = lazy(() => import('./pages/TournamentsPage'));
+const EventDetailsPage = lazy(() => import('./pages/EventDetailsPage'));
+const GalleryPage = lazy(() => import('./pages/GalleryPage'));
+const ContentPage = lazy(() => import('./pages/ContentPage'));
+const TournamentDetailsPage = lazy(() => import('./pages/TournamentDetailsPage'));
+const RankingsPage = lazy(() => import('./pages/RankingsPage'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const TeamPage = lazy(() => import('./pages/TeamPage'));
+const AllStarsPage = lazy(() => import('./pages/AllStarsPage'));
+const PlayerDashboardPage = lazy(() => import('./pages/player/PlayerDashboardPage'));
+const ManageDashboardPage = lazy(() => import('./pages/manage/ManageDashboardPage'));
+const ClubMainScreenPage = lazy(() => import('./pages/manage/ClubMainScreenPage'));
+const LegacyAdminRedirect = lazy(() => import('./pages/manage/ManageDashboardPage').then(module => ({ default: module.LegacyAdminRedirect })));
 
 function App() {
   const dispatch = useAppDispatch();
@@ -42,6 +59,7 @@ function App() {
       <ToastProvider>
         <ConfirmProvider>
           <FullscreenProvider><Layout>
+        <Suspense fallback={<p role="status" className="container py-8">טוען עמוד...</p>}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/tournaments" element={<TournamentsPage />} />
@@ -75,6 +93,7 @@ function App() {
           
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
+        </Suspense>
       </Layout></FullscreenProvider>
         </ConfirmProvider>
       </ToastProvider>

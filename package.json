@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host --port 5173",
-    "build": "vite build",
+    "build": "vite build && node scripts/verify-build-splitting.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
     "server": "node server/index.js",

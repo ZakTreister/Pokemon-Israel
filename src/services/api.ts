@@ -1,10 +1,8 @@
 import axios from 'axios';
-import type { Store } from '@reduxjs/toolkit';
+let onUnauthorized: (() => void) | undefined;
 
-let storeInstance: Store;
-
-export const setStore = (store: Store) => {
-  storeInstance = store;
+export const setUnauthorizedHandler = (handler: () => void) => {
+  onUnauthorized = handler;
 };
 
 // Determine the base URL based on environment
@@ -73,10 +71,7 @@ api.interceptors.response.use(
       baseURL: error.config?.baseURL
     });
     
-    if (error.response?.status === 401 && storeInstance) {
-      const { logout } = await import('../features/auth/authSlice');
-      storeInstance.dispatch(logout());
-    }
+    if (error.response?.status === 401) onUnauthorized?.();
     return Promise.reject(error);
   }
 );
