@@ -22,6 +22,7 @@ const vite = await createServer({
   server: { middlewareMode: true },
   appType: 'custom',
   logLevel: 'error',
+  optimizeDeps: { noDiscovery: true, include: [] },
 });
 const element = React.createElement;
 try {
@@ -93,46 +94,12 @@ try {
       ),
     );
   };
+  if(process.argv.includes('--interactive')) {
   const Header = await load('components/layout/Header.tsx');
-  const publicHeader = render(Header);
-  const menu = [
-    'הליגה הישראלית',
-    'All Stars',
-    'אירועים',
-    'חדשות',
-    'חנות',
-    'הזמנת יום הולדת',
-  ];
-  let last = -1;
-  for (const label of menu) {
-    const index = publicHeader.indexOf(label);
-    assert.ok(index > last, `Public menu order: ${label}`);
-    last = index;
-  }
-  assert.ok(!publicHeader.includes('href="/manage"'));
-  assert.ok(!publicHeader.includes('href="/about"'));
-  assert.ok(!publicHeader.includes('על הליגה'));
-  assert.equal((publicHeader.match(/בהקמה/g) || []).length, 2);
-  assert.equal(
-    (
-      publicHeader.match(
-        /absolute -top-1 left-0 whitespace-nowrap rounded-\[3px\] border border-blue-200/g,
-      ) || []
-    ).length,
-    2,
-  );
-  assert.equal((publicHeader.match(/class="cs-nav-link"/g) || []).length, 6);
-  assert.ok(
-    !publicHeader.includes('shadow-button'),
-    'Header controls use contextual styling',
-  );
-  assert.ok(render(Header, '/', 'judge').includes('href="/manage"'));
+  const Editor = await load('components/MatchEditor.tsx');
   const menuStore={getState:()=>store.getState(),subscribe:()=>()=>{},dispatch:action=>action};
   let headerRenderer;
   const Footer=await load('components/layout/Footer.tsx');
-  const footer=render(Footer);
-  assert.ok(footer.indexOf('href="/login"')<footer.indexOf('href="/store"'));
-  assert.ok(footer.indexOf('href="/store"')<footer.indexOf('href="/birthday"'));
   const SiteSettingsProvider=await load('features/siteSettings/SiteSettingsProvider.tsx');
   const SettingsEditor=await load('pages/manage/ManageSiteSettings.tsx');
   const Layout=await load('components/layout/Layout.tsx');
@@ -194,106 +161,6 @@ try {
   assert.ok(!headerRenderer.root.findAllByProps({'data-fixture':'disabled-page'}).length);
   assert.ok(headerRenderer.root.findAllByType('h1').some(n=>n.children.join('')==='404'));
   act(()=>headerRenderer.unmount());
-  const Manage = await load('pages/manage/ManageDashboardPage.tsx');
-  const editorMarkup = render(Manage, '/manage', 'content_editor');
-  for (const section of ['events','updates','content-pages','texts','gallery'])
-    assert.ok(editorMarkup.includes('href="/manage/'+section+'"'), section);
-  for (const section of ['tournaments','teams','users','players','integrations','badges','site-settings'])
-    assert.ok(!editorMarkup.includes('href="/manage/'+section+'"'), section);
-  assert.ok(editorMarkup.includes('עורך תוכן'));
-
-  for (const role of ['admin', 'judge']) {
-    const markup = render(Manage, '/manage', role);
-    assert.ok(
-      markup.indexOf('סקירה כללית') < markup.indexOf('נבחרות All-Stars'),
-    );
-    assert.ok(markup.indexOf('נבחרות All-Stars') < markup.indexOf('טורנירים'));
-    assert.ok(!markup.includes('href="/manage/seasons"'));
-    assert.ok(!markup.includes('href="/manage/internal-tournaments"'));
-    assert.ok(!markup.includes('href="/manage/historical"'));
-    assert.equal(markup.includes('href="/manage/badges"'), role === 'admin');
-    assert.equal(markup.includes('href="/manage/site-settings"'), role === 'admin');
-    assert.ok(markup.includes('סגור תפריט ניהול'));
-  }
-  const nested = render(
-    Manage,
-    '/manage/teams/012345678901234567890123/history',
-    'judge',
-  );
-  assert.match(
-    nested,
-    /href="\/manage\/teams"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/manage\/teams"/,
-  );
-  assert.ok(!nested.includes('הזנת טורניר היסטורי'));
-  assert.ok(
-    render(
-      Manage,
-      '/manage/teams/012345678901234567890123/history',
-      'admin',
-    ).includes('הזנת טורניר היסטורי'),
-  );
-  for (const role of ['admin', 'judge']) {
-    const direct = render(
-      Manage,
-      '/manage/teams/012345678901234567890123/historical',
-      role,
-    );
-    assert.equal(
-      direct.includes('שמור טורניר היסטורי שהסתיים'),
-      role === 'admin',
-    );
-  }
-  assert.ok(nested.includes('נבחרת'));
-  assert.equal((nested.match(/חזרה ל/g) || []).length, 1);
-  // Exercise the actual editor while a save is pending and after a network
-  // failure, including a concurrent server revision and a cancelled correction.
-  const Editor = await load('components/MatchEditor.tsx');
-  const Button = await load('components/ui/Button.tsx');
-  for (const variant of [
-    'default',
-    'secondary',
-    'outline',
-    'destructive',
-    'ghost',
-    'link',
-    'success',
-    'cta',
-    'live',
-  ]) {
-    assert.match(
-      render(
-        Button,
-        '/',
-        null,
-        {},
-        { variant, contextual: false, children: 'פעולה' },
-      ),
-      /shadow-button/,
-    );
-  }
-  for (const variant of ['default', 'outline', 'destructive', 'cta', 'live']) {
-    assert.ok(
-      !render(
-        Button,
-        '/',
-        null,
-        {},
-        { variant, contextual: true, children: 'פעולה' },
-      ).includes('shadow-button'),
-    );
-  }
-  assert.ok(
-    !render(Button, '/', null, {}, { size: 'icon', children: 'סגור' }).includes(
-      'shadow-button',
-    ),
-  );
-  const { requestError } = await vite.ssrLoadModule(
-    '/src/utils/requestError.ts',
-  );
-  assert.ok(
-    !requestError(new Error('Network Error')).includes('Network Error'),
-  );
-  assert.match(requestError(new Error('Network Error')), /חיבור/);
   let finish;
   let calls = 0;
   let sent;
@@ -408,6 +275,146 @@ try {
   });
   assert.match(JSON.stringify(editor.toJSON()), /התוצאה נשמרה בשרת/);
   act(() => editor.unmount());
+
+    console.log('Stage A interactive checks passed');
+  } else {
+  const Header = await load('components/layout/Header.tsx');
+  const publicHeader = render(Header);
+  const menu = [
+    'הליגה הישראלית',
+    'All Stars',
+    'אירועים',
+    'חדשות',
+    'חנות',
+    'הזמנת יום הולדת',
+  ];
+  let last = -1;
+  for (const label of menu) {
+    const index = publicHeader.indexOf(label);
+    assert.ok(index > last, `Public menu order: ${label}`);
+    last = index;
+  }
+  assert.ok(!publicHeader.includes('href="/manage"'));
+  assert.ok(!publicHeader.includes('href="/about"'));
+  assert.ok(!publicHeader.includes('על הליגה'));
+  assert.equal((publicHeader.match(/בהקמה/g) || []).length, 2);
+  assert.equal(
+    (
+      publicHeader.match(
+        /absolute -top-1 left-0 whitespace-nowrap rounded-\[3px\] border border-blue-200/g,
+      ) || []
+    ).length,
+    2,
+  );
+  assert.equal((publicHeader.match(/class="cs-nav-link"/g) || []).length, 6);
+  assert.ok(
+    !publicHeader.includes('shadow-button'),
+    'Header controls use contextual styling',
+  );
+  assert.ok(render(Header, '/', 'judge').includes('href="/manage"'));
+  const Footer=await load('components/layout/Footer.tsx');
+  const footer=render(Footer);
+  assert.ok(footer.indexOf('href="/login"')<footer.indexOf('href="/store"'));
+  assert.ok(footer.indexOf('href="/store"')<footer.indexOf('href="/birthday"'));
+  const Manage = await load('pages/manage/ManageDashboardPage.tsx');
+  const editorMarkup = render(Manage, '/manage', 'content_editor');
+  for (const section of ['events','updates','content-pages','texts','gallery'])
+    assert.ok(editorMarkup.includes('href="/manage/'+section+'"'), section);
+  for (const section of ['tournaments','teams','users','players','integrations','badges','site-settings'])
+    assert.ok(!editorMarkup.includes('href="/manage/'+section+'"'), section);
+  assert.ok(editorMarkup.includes('עורך תוכן'));
+
+  for (const role of ['admin', 'judge']) {
+    const markup = render(Manage, '/manage', role);
+    assert.ok(
+      markup.indexOf('סקירה כללית') < markup.indexOf('נבחרות All-Stars'),
+    );
+    assert.ok(markup.indexOf('נבחרות All-Stars') < markup.indexOf('טורנירים'));
+    assert.ok(!markup.includes('href="/manage/seasons"'));
+    assert.ok(!markup.includes('href="/manage/internal-tournaments"'));
+    assert.ok(!markup.includes('href="/manage/historical"'));
+    assert.equal(markup.includes('href="/manage/badges"'), role === 'admin');
+    assert.equal(markup.includes('href="/manage/site-settings"'), role === 'admin');
+    assert.ok(markup.includes('סגור תפריט ניהול'));
+  }
+  const nested = render(
+    Manage,
+    '/manage/teams/012345678901234567890123/history',
+    'judge',
+  );
+  assert.match(
+    nested,
+    /href="\/manage\/teams"[^>]*aria-current="page"|aria-current="page"[^>]*href="\/manage\/teams"/,
+  );
+  assert.ok(!nested.includes('הזנת טורניר היסטורי'));
+  assert.ok(
+    render(
+      Manage,
+      '/manage/teams/012345678901234567890123/history',
+      'admin',
+    ).includes('הזנת טורניר היסטורי'),
+  );
+  for (const role of ['admin', 'judge']) {
+    const direct = render(
+      Manage,
+      '/manage/teams/012345678901234567890123/historical',
+      role,
+    );
+    assert.equal(
+      direct.includes('שמור טורניר היסטורי שהסתיים'),
+      role === 'admin',
+    );
+  }
+  assert.ok(nested.includes('נבחרת'));
+  assert.equal((nested.match(/חזרה ל/g) || []).length, 1);
+  // Exercise the actual editor while a save is pending and after a network
+  // failure, including a concurrent server revision and a cancelled correction.
+  const Button = await load('components/ui/Button.tsx');
+  for (const variant of [
+    'default',
+    'secondary',
+    'outline',
+    'destructive',
+    'ghost',
+    'link',
+    'success',
+    'cta',
+    'live',
+  ]) {
+    assert.match(
+      render(
+        Button,
+        '/',
+        null,
+        {},
+        { variant, contextual: false, children: 'פעולה' },
+      ),
+      /shadow-button/,
+    );
+  }
+  for (const variant of ['default', 'outline', 'destructive', 'cta', 'live']) {
+    assert.ok(
+      !render(
+        Button,
+        '/',
+        null,
+        {},
+        { variant, contextual: true, children: 'פעולה' },
+      ).includes('shadow-button'),
+    );
+  }
+  assert.ok(
+    !render(Button, '/', null, {}, { size: 'icon', children: 'סגור' }).includes(
+      'shadow-button',
+    ),
+  );
+  const { requestError } = await vite.ssrLoadModule(
+    '/src/utils/requestError.ts',
+  );
+  assert.ok(
+    !requestError(new Error('Network Error')).includes('Network Error'),
+  );
+  assert.match(requestError(new Error('Network Error')), /חיבור/);
   const ManageTeams = await load('pages/manage/ManageTeams.tsx');
   const teamState = store.getState();
   const teamFixture = {
@@ -523,9 +530,9 @@ try {
   const Construction = await load('pages/ConstructionPage.tsx');
   for (const title of ['חנות', 'הזמנת יום הולדת'])
     assert.ok(render(Construction, '/', null, {}, { title }).includes('בהקמה'));
-  console.log(
-    'Stage A UI checks passed: public menu, role-aware management, nested team context, homepage sources, shared button surfaces, duplicate-save protection, pending/failure/cancelled saves and canonical result recovery.',
-  );
+
+    console.log('Stage A static UI checks passed');
+  }
 } finally {
   await vite.close();
   console.error = originalError;
