@@ -7,7 +7,7 @@ interface User {
   name: string;
   username: string;
   email?: string;
-  role: 'admin' | 'judge' | 'player';
+  role: 'admin' | 'judge' | 'player' | 'content_editor';
 }
 
 interface AuthState {

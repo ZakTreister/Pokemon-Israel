@@ -80,14 +80,17 @@ function LegacyHistoricalRedirect() {
 export default function ManageDashboardPage() {
   const { user } = useAppSelector((state) => state.auth);
   const admin = user?.role === 'admin';
+  const editor = user?.role === 'content_editor';
+  const content = admin || editor;
   const location = useLocation();
   const [openPath, setOpenPath] = useState<string | null>(null);
   const open = openPath === location.pathname;
   const links = [
     ['', 'סקירה כללית'],
-    ['teams', 'נבחרות All-Stars'],
-    ['tournaments', 'טורנירים'],
-    ...(admin ? [['events', 'אירועים'],['content-pages','עמודי תוכן'],['texts','ניהול טקסטים'],['gallery','גלריה'],['site-settings','הגדרות האתר']] : []),
+    ...(!editor ? [['teams', 'נבחרות All-Stars'],['tournaments','טורנירים']] : []),
+    ...(content ? [['events', 'אירועים'],['content-pages','עמודי תוכן'],['texts','ניהול טקסטים'],['gallery','גלריה']] : []),
+    ...(editor ? [['updates','עדכונים']] : []),
+    ...(admin ? [['site-settings','הגדרות האתר']] : []),
     ...(admin
       ? [
           ['integrations', 'אינטגרציות'],
@@ -149,7 +152,7 @@ export default function ManageDashboardPage() {
           >
             <div className="flex justify-between items-center border-b mb-2">
               <p className="font-bold p-3">
-                {user?.name} · {admin ? 'מנהל' : 'שופט'}
+                {user?.name} · {admin ? 'מנהל' : editor ? 'עורך תוכן' : 'שופט'}
               </p>
               <Button
                 className="lg:hidden"
@@ -209,7 +212,7 @@ export default function ManageDashboardPage() {
               <Route
                 index
                 element={
-                  <>
+                  editor ? <div className="space-y-3"><h2 className="text-xl font-bold">ניהול תוכן</h2><p>בחר תחום לעריכת תוכן בתפריט.</p></div> : <>
                     <ActiveInterTeamMeetings />
                     <LiveClubTournaments />
                     {admin && <AdminOverview />}
@@ -239,15 +242,15 @@ export default function ManageDashboardPage() {
               {admin && <Route path="integrations" element={<ManageRegistrationIntegrationsList />} />}
               {admin && <Route path="integrations/email-template" element={<ManageRegistrationEmailTemplate />} />}
               {admin && <Route path="integrations/:id" element={<ManageRegistrationIntegrations />} />}
-              {admin && <Route path="events" element={<ManageEvents />} />}
+              {content && <Route path="events" element={<ManageEvents contentOnly={editor} />} />}
               {admin && <Route path="events/new" element={<ManageEventCreatePage />} />}
-              {admin && <Route path="gallery" element={<ManageGallery />} />}
-              {admin && <Route path="content-pages" element={<ManageContentPages />} />}
-              {admin && <Route path="content-pages/:id" element={<ManageContentPageEditor />} />}
+              {content && <Route path="gallery" element={<ManageGallery contentOnly={editor} />} />}
+              {content && <Route path="content-pages" element={<ManageContentPages contentOnly={editor} />} />}
+              {content && <Route path="content-pages/:id" element={<ManageContentPageEditor contentOnly={editor} />} />}
               {admin && <Route path="site-settings" element={<ManageSiteSettings />} />}
-              {admin && <Route path="texts" element={<ManageStaticPageTexts />} />}
-              {admin && <Route path="texts/:id" element={<ManageStaticPageTextEditor />} />}
-              {admin && <Route path="events/:id" element={<ManageEventPage />} />}
+              {content && <Route path="texts" element={<ManageStaticPageTexts />} />}
+              {content && <Route path="texts/:id" element={<ManageStaticPageTextEditor />} />}
+              {content && <Route path="events/:id" element={<ManageEventPage contentOnly={editor} />} />}
               <Route
                 path="tournaments/:id"
                 element={<InternalTournamentPage backAction={<PageBackButton to={listReturn} label="חזרה לטורנירים"/>} />}
@@ -267,6 +270,7 @@ export default function ManageDashboardPage() {
               />
               <Route path="tournaments/regular/:id/rounds" element={<InternalTournamentPage mode="club" backAction={<PageBackButton to={(clubRoundsParent ?? '/manage/tournaments')+location.search} label="חזרה לפרטי הטורניר"/>} />} />
               <Route path="tournaments/regular/:id" element={admin ? <LegacyTournamentManagementPage /> : <ClubTournamentLaunchPage />} />
+              {content && <Route path="updates/*" element={<AdminUpdates contentOnly={editor} />} />}
               {admin && (
                 <>
                   <Route
@@ -274,7 +278,6 @@ export default function ManageDashboardPage() {
                     element={<AdminTournaments embeddedCreate />}
                   />
                   <Route path="users/*" element={<AdminUsers />} />
-                  <Route path="updates/*" element={<AdminUpdates />} />
                   <Route path="decks/*" element={<AdminDecks />} />
                   <Route path="players/*" element={<AdminPlayers />} />
                   <Route path="badges/*" element={<ManageBadges />} />

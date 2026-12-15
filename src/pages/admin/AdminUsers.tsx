@@ -1,3 +1,4 @@
+import ContentApiAccess from '../../features/user/components/ContentApiAccess';
 import type { RequestError } from '../../types/api';
 import { useEffect, useState } from 'react';
 import { Search, UserPlus } from 'lucide-react';
@@ -13,10 +14,11 @@ interface User {
   id: string;
   name: string;
   username: string;
-  role: 'player' | 'judge' | 'admin';
+  role: 'player' | 'judge' | 'admin' | 'content_editor';
   tournaments: number;
   description?: string;
   photoUrl?: string;
+  apiTokenSuffix?: string | null;
 }
 
 interface UserFormData {
@@ -24,7 +26,7 @@ interface UserFormData {
   name: string;
   username: string;
   password: string;
-  role: 'player' | 'judge' | 'admin';
+  role: 'player' | 'judge' | 'admin' | 'content_editor';
 }
 
 export default function AdminUsers() {
@@ -34,7 +36,7 @@ export default function AdminUsers() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterRole, setFilterRole] = useState<'all' | 'player' | 'judge' | 'admin'>('all');
+  const [filterRole, setFilterRole] = useState<'all' | 'player' | 'judge' | 'admin' | 'content_editor'>('all');
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -289,6 +291,7 @@ export default function AdminUsers() {
             >
               מנהלים
             </Button>
+            <Button contextual size="sm" variant={filterRole === 'content_editor' ? 'default' : 'outline'} onClick={()=>setFilterRole('content_editor')}>עורכי תוכן</Button>
           </div>
         </div>
       </div>
@@ -333,7 +336,7 @@ export default function AdminUsers() {
                             ? 'bg-accent/10 text-accent'
                             : 'bg-secondary/10 text-secondary'
                       }`}>
-                        {user.role === 'admin' ? 'מנהל' : user.role === 'judge' ? 'שופט' : 'שחקן'}
+                        {user.role === 'admin' ? 'מנהל' : user.role === 'judge' ? 'שופט' : user.role === 'content_editor' ? 'עורך תוכן' : 'שחקן'}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-center">
@@ -414,11 +417,12 @@ export default function AdminUsers() {
                 <select 
                   className="w-full px-3 py-2 border border-input rounded-md bg-background"
                   value={formData.role}
-                  onChange={(e) => setFormData({...formData, role: e.target.value as 'player' | 'judge' | 'admin'})}
+                  onChange={(e) => setFormData({...formData, role: e.target.value as 'player' | 'judge' | 'admin' | 'content_editor'})}
                 >
                   <option value="player">שחקן</option>
                   <option value="judge">שופט</option>
                   <option value="admin">מנהל</option>
+                  <option value="content_editor">עורך תוכן</option>
                 </select>
               </div>
               <div className="flex justify-end gap-2 mt-6">
@@ -483,13 +487,15 @@ export default function AdminUsers() {
                 <select 
                   className="w-full px-3 py-2 border border-input rounded-md bg-background"
                   value={formData.role}
-                  onChange={(e) => setFormData({...formData, role: e.target.value as 'player' | 'judge' | 'admin'})}
+                  onChange={(e) => setFormData({...formData, role: e.target.value as 'player' | 'judge' | 'admin' | 'content_editor'})}
                 >
                   <option value="player">שחקן</option>
                   <option value="judge">שופט</option>
                   <option value="admin">מנהל</option>
+                  <option value="content_editor">עורך תוכן</option>
                 </select>
               </div>
+              {selectedUser.role==='content_editor' && formData.role==='content_editor' && <ContentApiAccess key={selectedUser.id} userId={selectedUser.id} suffix={selectedUser.apiTokenSuffix??null} disabled={isSubmitting} onChanged={value=>{setSelectedUser(old=>old?{...old,apiTokenSuffix:value}:old);setUsers(old=>old.map(u=>u.id===selectedUser.id?{...u,apiTokenSuffix:value}:u));}}/>}
               <ImageUpload
                 purpose="staff-photo"
                 entityId={selectedUser.id}
