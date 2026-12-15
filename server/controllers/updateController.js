@@ -55,6 +55,7 @@ export const updateUpdate = asyncHandler(async (req, res) => {
   const update = await Update.findById(req.params.id);
 
   if (update) {
+    if(req.user.role==='content_editor' && req.body.imageUploadId===null) fail(403,'אין הרשאה להסיר תמונה');
     Object.assign(update, updateFields(req.body, update));
     update.eventId = await linkedEvent(req.body,update);
     update.teamIds = await linkedTeams(req.body,update);

@@ -1,6 +1,6 @@
 import express from 'express';
 import asyncHandler from 'express-async-handler';
-import { protect, admin, authorize } from '../middleware/authMiddleware.js';
+import { protect, authorize } from '../middleware/authMiddleware.js';
 import StaticPageText from '../models/staticPageTextModel.js';
 import { staticPageDefaults, staticPageTextFields } from '../services/staticPageTexts.js';
 

@@ -15,9 +15,11 @@ export default function UpdateEditDialog({
   onClose,
   onSaved,
   defaultEventId,
+  allowDelete=true,
 }: {
   update?: Update;
   defaultEventId?: string;
+  allowDelete?: boolean;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
@@ -108,13 +110,14 @@ export default function UpdateEditDialog({
               onChange={e => setValue(old => ({ ...old, [field]: e.target.value }))}/>
           </label>
         ))}
-        {update && <MediaManager owner="update" id={update.id} items={update.mediaItems||[]} onChanged={onSaved}/>}
+        {update && <MediaManager allowDelete={allowDelete} owner="update" id={update.id} items={update.mediaItems||[]} onChanged={onSaved}/>}
         <fieldset className="space-y-2"><legend className="font-bold">נבחרות משויכות (אופציונלי)</legend><p className="text-sm text-muted-foreground">העדכון יוצג לאוהדי הנבחרות שנבחרו.</p>{teams.map(t=><label key={t.id} className="flex gap-2"><input type="checkbox" checked={teamIds.includes(t.id)} onChange={e=>setTeamIds(old=>e.target.checked?[...old,t.id]:old.filter(id=>id!==t.id))}/>{t.name}</label>)}</fieldset>
         <label className="flex gap-2"><input type="checkbox" checked={published} onChange={e=>setPublished(e.target.checked)}/> פרסם</label>
         <label className="flex gap-2"><input type="checkbox" checked={showInNews} onChange={e=>setShowInNews(e.target.checked)}/> הצג בעמוד החדשות</label>
         <p className="text-sm text-muted-foreground">{!published?'טיוטה — העדכון לא יוצג לציבור.':!showInNews?'העדכון יוצג רק באירוע המשויך (אם פורסם).':'העדכון יוצג בחדשות ובאירוע המשויך (אם פורסם).'}</p>
         <label className="flex gap-2"><input type="checkbox" checked={imageInGallery} onChange={e=>setImageInGallery(e.target.checked)}/> הצג את תמונת העדכון בגלריה</label>
         <ImageUpload
+          allowRemove={allowDelete}
           purpose="update-image"
           entityId={update?.id}
           label="תמונת העדכון"

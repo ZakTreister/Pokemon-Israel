@@ -9,6 +9,7 @@ import Button from './Button';
 interface Props extends UploadTarget {
   value: string;
   hasImage?: boolean;
+  allowRemove?: boolean;
   onChange: (image: UploadedImage | null) => void;
   onBusyChange?: (busy: boolean) => void;
   label?: string;
@@ -17,6 +18,7 @@ interface Props extends UploadTarget {
 export default function ImageUpload({
   value,
   hasImage,
+  allowRemove = true,
   purpose,
   entityId,
   playerType,
@@ -103,7 +105,7 @@ export default function ImageUpload({
       <p role="status" className="text-xs text-muted-foreground">
         {busy ? `מעלה תמונה... ${progress}%` : 'PNG, JPEG, WebP · עד 5MB'}
       </p>
-      {(value || hasImage) && (
+      {allowRemove && (value || hasImage) && (
         <Button
           type="button"
           size="sm"

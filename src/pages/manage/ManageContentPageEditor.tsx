@@ -19,11 +19,11 @@ const fromPage=(page:ContentPage):ContentPageInput=>({
  showAsButton:!!page.showAsButton&&!!page.buttonTargets?.some(path=>!isRetiredPublicPage(path)),buttonLabel:page.buttonLabel||'',buttonTargets:(page.buttonTargets||[]).filter(path=>!isRetiredPublicPage(path)),
 });
 
-export default function ManageContentPageEditor(){
+export default function ManageContentPageEditor({contentOnly=false}:{contentOnly?:boolean}={}){
  const {id='new'}=useParams();
- return <ContentPageEditor key={id} id={id}/>;
+ return <ContentPageEditor key={id} id={id} contentOnly={contentOnly}/>;
 }
-function ContentPageEditor({id}:{id:string}){
+function ContentPageEditor({id,contentOnly}:{id:string;contentOnly:boolean}){
  const creating=id==='new',navigate=useNavigate();
  const formId=useId();
  const {refresh}=useSiteSettings();
@@ -70,7 +70,7 @@ function ContentPageEditor({id}:{id:string}){
  <ContentPageButtonFields value={input} onChange={setInput} id={id} disabled={busy}/>
  <label className="block">פרסום<select className="block w-full p-2 border rounded bg-card" value={input.status} onChange={e=>setInput({...input,status:e.target.value as ContentPageInput['status']})}><option value="draft">טיוטה</option><option value="published">מפורסם</option></select></label>
  </form>
- {current?<><ContentPageAddress key={'address-'+current.id} id={current.id} published={current.status==='published'}/><MediaManager key={current.id} owner="content-page" id={current.id} items={current.mediaItems||[]} onChanged={reloadMedia}/></>:<p className="text-sm">לאחר שמירת העמוד ניתן להוסיף מדיה.</p>}
+ {current?<><ContentPageAddress key={'address-'+current.id} id={current.id} published={current.status==='published'}/><MediaManager allowDelete={!contentOnly} key={current.id} owner="content-page" id={current.id} items={current.mediaItems||[]} onChanged={reloadMedia}/></>:<p className="text-sm">לאחר שמירת העמוד ניתן להוסיף מדיה.</p>}
  <div role="group" aria-label="פעולות עמוד תוכן" className="flex flex-wrap gap-2 border-t pt-4"><Button type="submit" form={formId} disabled={busy||inlineUploading}>{busy?'שומר...':'שמור'}</Button><Button type="button" variant="outline" disabled={busy||inlineUploading} onClick={()=>navigate(listPath)}>סגור</Button></div>
  </section>}
  </div>;

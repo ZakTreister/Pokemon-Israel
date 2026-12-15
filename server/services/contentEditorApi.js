@@ -6,7 +6,7 @@ const ids = { type: 'array', items: id };
 const html = { type: 'string', description: 'Sanitized HTML; Hebrew by default' };
 const mobile = { mobileHtml: html, mobileEnabled: bool };
 const schema = (properties, required = []) => ({ type: 'object', properties, ...(required.length ? { required } : {}) });
-const news = { title: str, descriptionHtml: html, ...mobile, published: bool, showInNews: bool, showInFieldNews: bool, imageInGallery: bool, imageUploadId: { ...id, nullable: true }, ctaText: str, ctaUrl: str, eventId: { ...id, nullable: true }, teamIds: ids };
+const news = { title: str, descriptionHtml: html, ...mobile, published: bool, showInNews: bool, showInFieldNews: bool, imageInGallery: bool, imageUploadId: id, ctaText: str, ctaUrl: str, eventId: { ...id, nullable: true }, teamIds: ids };
 const page = { title: str, subtitle: str, bodyHtml: html, ...mobile, status: { type: 'string', enum: ['draft','published'] }, showInNavigation: bool, navigationLabel: str, showInFieldNews: bool, isAllStars: bool, showAsButton: bool, buttonLabel: str, buttonTargets: { type:'array', items: str } };
 const event = { title: str, description: str, bodyHtml: html, ...mobile, showInFieldNews: bool, featured: bool };
 export const eventContentKeys = Object.keys(event);
