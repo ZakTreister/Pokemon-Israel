@@ -45,8 +45,7 @@ deckSchema.set('toJSON', {
   }
 });
 
-// Add index for better performance and ensure uniqueness
-deckSchema.index({ archetype: 1 }, { unique: true });
+// The unique archetype field already declares the index.
 
 const Deck = mongoose.model('Deck', deckSchema);
 export default Deck;

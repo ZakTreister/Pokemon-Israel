@@ -54,7 +54,15 @@ before(async()=>{
   const u=await User.create({username:'event-'+role,name:'Event '+role,password:'secret-event-123',role});
   tokens[role]=jwt.sign({id:u.id},process.env.JWT_SECRET);
  }
- const app=express();app.use(express.json());app.use('/api/users',userRoutes);app.use('/api/auth',authRoutes);app.use('/api/gallery',galleryRoutes);app.use('/api/static-page-texts',staticPageTextRoutes);app.use('/api/players',playerRoutes);app.use('/api/events',eventRoutes);
+ const app=express();app.use(express.json());
+ const png=Buffer.from([137,80,78,71,13,10,26,10]);
+ const staged=new Map();
+ app.set('mediaStorage',{
+  presign:async ({key,contentType,size})=>{staged.set(key,{contentType,size});return {url:'https://upload.example.test',fields:{key}};},
+  inspect:async key=>({...staged.get(key),prefix:png,etag:'fixture-etag'}),
+  promote:async (key)=>{assert.ok(staged.has(key));},
+  remove:async key=>{staged.delete(key);}
+ });app.use('/api/users',userRoutes);app.use('/api/auth',authRoutes);app.use('/api/gallery',galleryRoutes);app.use('/api/static-page-texts',staticPageTextRoutes);app.use('/api/players',playerRoutes);app.use('/api/events',eventRoutes);
  app.use('/api/site-settings',siteSettingsRoutes);app.use('/api/content-pages',contentPageRoutes);app.use('/api/updates',updateRoutes);app.use('/api/tournaments',tournamentRoutes);
  app.use('/api/all-stars',allStarsPublicRoutes);app.use('/api/inter-team',interTeamRoutes);app.use('/api/media',mediaRoutes);
  registerSeoEndpoints(app);
@@ -521,7 +529,15 @@ test('content editor token lifecycle and editorial authorization are enforced by
  const page=await ok('/content-pages','POST',{title:'Editor page',bodyHtml:'<p>Page</p>',status:'draft'},'editorApi',201);
  const event=await ok('/events','POST',{title:'Editor event',category:'club',status:'published'},'admin',201);
  try{
-  await ok('/updates/'+news.id,'PUT',{published:true},'editorApi');
+  const authorization=await ok('/media/presign','POST',{purpose:'update-image',entityId:news.id,contentType:'image/png',size:8},'editorApi',201);
+  assert.equal(authorization.upload.url,'https://upload.example.test');
+  const image=await ok('/media/'+authorization.uploadId+'/complete','POST',undefined,'editorApi');
+  assert.equal(image.entityId,news.id);
+  const publishedNews=await ok('/updates/'+news.id,'PUT',{imageUploadId:image.uploadId,published:true},'editorApi');
+  assert.equal(publishedNews.image,image.url);
+  const publicNews=await ok('/updates/'+news.id,'GET');
+  assert.equal(publicNews.image,image.url);
+  assert.equal(publicNews.published,true);
   await ok('/content-pages/'+page.id,'PUT',{status:'published'},'content_editor');
   await ok('/events/'+event.id,'PUT',{description:'Editorial text'},'editorApi');
   assert.equal((await ok('/events/management/'+event.id,'GET',undefined,'editorApi')).tournaments.length,0);

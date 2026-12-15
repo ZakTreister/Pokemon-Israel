@@ -1,9 +1,7 @@
-import {createContext,useContext,useEffect,useState,useCallback,useRef,type ReactNode} from 'react';
+import {useEffect,useState,useCallback,useRef,type ReactNode} from 'react';
 import {defaultSiteSettings,type SiteSettings} from '../../../shared/siteSettings';
 import {siteSettingsService} from '../../services/siteSettings';
-type State={settings:SiteSettings;status:'loading'|'ready'|'error';apply:(value:SiteSettings)=>void;refresh:()=>void};
-const Context=createContext<State>({settings:defaultSiteSettings(),status:'ready',apply:()=>{},refresh:()=>{}});
-export function useSiteSettings(){return useContext(Context);}
+import {Context,type State} from './siteSettingsContext';
 export default function SiteSettingsProvider({children,navigationKey=''}:{children:ReactNode;navigationKey?:string}){
  const [settings,setSettings]=useState(defaultSiteSettings);
  const [status,setStatus]=useState<State['status']>('loading');

@@ -54,6 +54,9 @@ try {
   const { publicTournaments } = await load('services/publicTournaments.ts');
   publicTournaments.list = async () => [];
   const { roundTimerApi } = await load('services/roundTimer.ts');
+  const { default: api } = await load('services/api.ts');
+  const get = api.get.bind(api);
+  api.get = async (url, config) => url === '/api/all-stars/overview' ? {data:{standings:[],fixtures:[],recentMeetings:[]}} : get(url,config);
   const { allStarsService } = await load('services/allStars.ts');
   allStarsService.overview = async () => ({ standings: [], fixtures: [], recentMeetings: [] });
   const { default: teams } = await load('features/teams/teamsService.ts');

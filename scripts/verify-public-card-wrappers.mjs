@@ -15,6 +15,13 @@ const el=React.createElement;
 let renderer;
 try {
   const load=file=>vite.ssrLoadModule('/src/'+file);
+  // Keep the canonical browser origin for link tests but never allow real HTTP.
+  const {default:api}=await load('services/api.ts');
+  const unexpectedRequests=[];
+  api.defaults.adapter=async config=>{
+    unexpectedRequests.push(`${config.method} ${config.url}`);
+    throw new Error('Unexpected network request in UI fixture');
+  };
   const {default:Content}=await load('pages/ContentPage.tsx');
   const {default:Address}=await load('components/content/ContentPageAddress.tsx');
   const {MediaGallery}=await load('components/media/MediaGallery.tsx');
@@ -36,6 +43,7 @@ try {
   };
   const divs=()=>renderer.root.findAllByType('div');
   const buttonRequests=[];
+  contentPagesService.buttons=async target=>{buttonRequests.push(target);return [];};
   let resolveContent;
   contentPagesService.get=()=>new Promise(resolve=>{resolveContent=resolve;});
   await mount(Content,'/content/info');
@@ -293,6 +301,7 @@ try {
   assert.ok(JSON.stringify(renderer.toJSON()).includes('הדירוג עודכן לאחרונה'));
   assert.ok(JSON.stringify(renderer.toJSON()).includes('טרם עודכן'));
   unmount();
+  assert.deepEqual(unexpectedRequests,[], 'Every API request must be stubbed in this suite');
   console.log('Public card checks passed: actual shared background/frame, event body, one linked-content panel, individual tournament cards and empty-section hiding.');
 } finally {
   if(renderer) act(()=>renderer.unmount());

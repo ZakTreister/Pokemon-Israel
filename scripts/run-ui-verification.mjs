@@ -21,9 +21,14 @@ const suites = [
 const failures = [];
 for (const suite of suites) {
   console.log('\n=== ' + suite + ' ===');
-  const result = spawnSync(process.execPath, [suite], { stdio: 'inherit' });
-  if (result.error) console.error(result.error);
-  if (result.status !== 0 || result.error || result.signal) failures.push(suite);
+  const invocations=suite==='scripts/verify-stage-a-ui.mjs'?[[suite],[suite,'--interactive']]:[[suite]];
+  let failed=false;
+  for(const args of invocations){
+    const result=spawnSync(process.execPath,args,{stdio:'inherit'});
+    if(result.error)console.error(result.error);
+    if(result.status!==0||result.error||result.signal)failed=true;
+  }
+  if(failed)failures.push(suite);
 }
 console.log('\nUI suites: ' + (suites.length - failures.length) + '/' + suites.length + ' passed');
 if (failures.length) {

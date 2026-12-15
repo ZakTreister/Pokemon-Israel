@@ -15,6 +15,7 @@ const vite = await createServer({
   server: { middlewareMode: true },
   appType: 'custom',
   logLevel: 'error',
+  optimizeDeps: { noDiscovery: true, include: [] },
 });
 const el = React.createElement;
 const flush = () => new Promise((resolve) => setTimeout(resolve, 20));

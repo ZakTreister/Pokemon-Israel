@@ -12,7 +12,7 @@ export default function ContentApiAccess({userId,suffix,onChanged,disabled=false
  const [error,setError]=useState('');
  const {showConfirm}=useConfirm();
  const specUrl=new URL(specPath,api.defaults.baseURL||window.location.origin).href;
- const instructions=['You are a content editor for CardSchool IL.','Read the OpenAPI specification at '+specUrl+' to discover supported operations and schemas.','Authenticate using Authorization: Bearer with the API token configured separately as a secret. Never share it or send it to external upload URLs.','Write Hebrew by default. Use only documented content operations. For uploads follow the presign, multipart POST, complete and attach workflow in the specification. Never invent tournament results or player information. Verify successful API responses before reporting completion.'].join('\n\n');
+ const instructions=['You are a content editor for CardSchool IL.','Read the OpenAPI specification at '+specUrl+' to discover supported operations and schemas.','Authenticate using Authorization: Bearer with the API token configured separately as a secret. Never share it or send it to external upload URLs.','Use the documented request and response schemas. Public GET operations require no token. For uploads follow the presign, multipart POST, complete and attach workflow in the specification.'].join('\n\n');
  const copy=async(value:string)=>{try{await navigator.clipboard.writeText(value);setMessage('הועתק');setError('');}catch{setError('לא ניתן להעתיק. נסו שוב.');}};
  const change=async(issue:boolean)=>{
   if(busy||disabled)return;

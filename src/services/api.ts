@@ -1,14 +1,14 @@
 import axios from 'axios';
-import type { Store } from '@reduxjs/toolkit';
+let onUnauthorized: (() => void) | undefined;
 
-let storeInstance: Store;
-
-export const setStore = (store: Store) => {
-  storeInstance = store;
+export const setUnauthorizedHandler = (handler: () => void) => {
+  onUnauthorized = handler;
 };
 
 // Determine the base URL based on environment
 const getBaseURL = () => {
+  // Importing this module in a Node/SSR renderer must not require a DOM.
+  if (typeof window === 'undefined') return undefined;
   // In production, use environment variable
   if (import.meta.env.PROD) {
     return import.meta.env.VITE_API_URL || window.location.origin;
@@ -45,7 +45,7 @@ const api = axios.create({
 // Request interceptor for adding auth token
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('token');
+    const token = typeof localStorage === 'undefined' ? null : localStorage.getItem('token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -73,10 +73,7 @@ api.interceptors.response.use(
       baseURL: error.config?.baseURL
     });
     
-    if (error.response?.status === 401 && storeInstance) {
-      const { logout } = await import('../features/auth/authSlice');
-      storeInstance.dispatch(logout());
-    }
+    if (error.response?.status === 401) onUnauthorized?.();
     return Promise.reject(error);
   }
 );

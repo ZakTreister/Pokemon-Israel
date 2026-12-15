@@ -1,10 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Maximize, Minimize } from 'lucide-react';
 import Button from './Button';
-
+import { Context } from './fullscreenContext';
 type Surface = { id:string; native:boolean };
-type Coordinator = { active:string|null; open:(id:string,native?:boolean)=>void; close:(id:string)=>void };
-const Context=createContext<Coordinator|null>(null);
 
 export function FullscreenProvider({children}:{children:ReactNode}){
   const [surface,setSurface]=useState<Surface|null>(null);
@@ -53,19 +51,6 @@ export function FullscreenProvider({children}:{children:ReactNode}){
 export function FullscreenScope({children}:{children:ReactNode}){
   const existing=useContext(Context);
   return existing?<>{children}</>:<FullscreenProvider>{children}</FullscreenProvider>;
-}
-export function useFullscreen(initial=false){
-  const id=useId();
-  const coordinator=useContext(Context);
-  if(!coordinator)throw new Error('FullscreenScope is required');
-  const {active,open,close}=coordinator;
-  const full=active===id;
-  const initialRef=useRef(initial);
-  useEffect(()=>{
-    if(initialRef.current)open(id,false);
-    return()=>close(id);
-  },[id,open,close]);
-  return {full,toggle:()=>full?close(id):open(id)};
 }
 export function FullscreenButton({full,onToggle,label,exitLabel,disabled=false}:{full:boolean;onToggle:()=>void;label:string;exitLabel:string;disabled?:boolean}){
   return <Button type="button" size="icon" contextual variant="outline" className="shrink-0 bg-card"
