@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import {israelScheduleClock,scheduledSyncDue,scheduledSyncExpired} from './registrationSchedule.js';
+import {israelScheduleClock,scheduledSyncDue} from './registrationSchedule.js';
 import { randomUUID } from 'node:crypto';
 import Player from '../models/playerModel.js';
 import User from '../models/userModel.js';
@@ -104,6 +104,13 @@ export function matchesManualRemoval(removals,tournamentId,fullName,city,playerI
     (normalizeName(r.name)===normalizeName(fullName)&&normalizeName(r.city)===normalizeName(city))
   ));
 }
+// An empty, incomplete or missing mapping is not evidence of completion.
+export async function allMappedTournamentsCompleted(integration){
+  const ids=[...new Set((integration.mappings||[]).map(mapping=>mapping.tournamentId&&String(mapping.tournamentId)))];
+  if(!ids.length||ids.some(id=>!id))return false;
+  const completed=await Tournament.countDocuments({_id:{$in:ids},$or:[{status:'completed'},{phase:'completed'}]});
+  return completed===ids.length;
+}
 export async function syncRegistrationIntegration(integration, dryRun=false, autoEmail=false, {scheduled=false}={}){
   if(integration.draft||integration.deletedAt)throw new Error('יש להשלים את הגדרות האינטגרציה לפני סנכרון');
   return withRegistrationLock(async()=>{
@@ -117,8 +124,8 @@ export async function syncRegistrationIntegration(integration, dryRun=false, aut
       const now=new Date();
       // Recheck the latest settings under the cross-process registration lock.
       if(!scheduledSyncDue(integration,now))return null;
-      if(scheduledSyncExpired(integration,now)){
-        // Persist the switch-off before touching Google Sheets, registrations or delivery.
+      if(await allMappedTournamentsCompleted(integration)){
+        // Same lock as configuration writes; stop before any sheet or delivery work.
         await RegistrationIntegration.updateOne({_id:integration._id},{$set:{enabled:false}});
         return null;
       }

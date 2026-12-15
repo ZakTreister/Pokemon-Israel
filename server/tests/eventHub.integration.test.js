@@ -14,6 +14,8 @@ import playerRoutes from '../routes/playerRoutes.js';
 import {hashApiToken} from '../services/apiToken.js';
 import Event from '../models/eventModel.js';
 import Tournament from '../models/tournamentModel.js';
+import {RegistrationIntegration,ExternalRegistration} from '../models/registrationIntegrationModel.js';
+import {allMappedTournamentsCompleted,syncRegistrationIntegration} from '../services/registrationSync.js';
 import Update from '../models/updateModel.js';
 import '../models/deckModel.js';
 import Team from '../models/teamModel.js';
@@ -575,5 +577,40 @@ test('content editor token lifecycle and editorial authorization are enforced by
   await ok('/updates/'+news.id,'DELETE',undefined,'admin');
   await ok('/content-pages/'+page.id,'DELETE',undefined,'admin');
   await ok('/events/'+event.id,'DELETE',undefined,'admin');
+ }
+});
+
+
+test('automatic registration sync disables only when every mapped tournament is completed, without touching the sheet or history',async()=>{
+ const date=new Date(Date.now()-86400000*2);
+ const mk=(title,status,phase)=>Tournament.create({title,description:'Schedule test',date,location:'Hall',registrationDeadline:date,type:'quarterly',status,phase});
+ const first=await mk('Finished status','completed',null),second=await mk('Still running','upcoming','running');
+ const missing=new mongoose.Types.ObjectId();
+ const map=tournamentId=>({tournamentId,rules:[{column:'event',values:['test']}]});
+ const lastRunAt=new Date(Date.now()-86400000*3),lastSummary={read:2,registered:1};
+ const integration=await RegistrationIntegration.create({name:'Finished integration fixture',enabled:true,draft:false,syncTime:'00:00',scheduleConfiguredAt:date,mappings:[map(first._id),map(second._id),map(first._id)],lastRunAt,lastSummary,lastScheduledRunAt:lastRunAt});
+ try{
+  assert.equal(await allMappedTournamentsCompleted(integration),false,'a running tournament is not completed');
+  assert.equal(await allMappedTournamentsCompleted({mappings:[]}),false);
+  assert.equal(await allMappedTournamentsCompleted({mappings:[map(first._id),map(null)]}),false);
+  assert.equal(await allMappedTournamentsCompleted({mappings:[map(first._id),map(missing)]}),false);
+  await Tournament.updateOne({_id:second._id},{$set:{phase:'setup'}});
+  assert.equal(await allMappedTournamentsCompleted(integration),false,'a pending tournament is not completed');
+  await Tournament.updateOne({_id:second._id},{$set:{phase:'completed'}});
+  assert.equal(await allMappedTournamentsCompleted(integration),true,'both legacy status and current phase count; duplicate mappings do not block shutdown');
+  // No sheet credentials or spreadsheet ID. Reaching the normal sync would fail.
+  assert.equal(await syncRegistrationIntegration(integration,false,false,{scheduled:true}),null);
+  const saved=await RegistrationIntegration.findById(integration._id).lean();
+  assert.equal(saved.enabled,false);
+  assert.equal(saved.draft,false);
+  assert.equal(+saved.lastRunAt,+lastRunAt);
+  assert.equal(+saved.lastScheduledRunAt,+lastRunAt);
+  assert.deepEqual(saved.lastSummary,lastSummary);
+  assert.equal(saved.lastScheduledAttemptAt,undefined);
+  assert.equal(await ExternalRegistration.countDocuments({integrationId:integration._id}),0);
+  assert.equal(await syncRegistrationIntegration(integration,false,false,{scheduled:true}),null,'subsequent attempts do nothing');
+ }finally{
+  await RegistrationIntegration.deleteOne({_id:integration._id});
+  await Tournament.deleteMany({_id:{$in:[first._id,second._id]}});
  }
 });

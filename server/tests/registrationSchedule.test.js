@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DEFAULT_SYNC_TIME,validSyncTime,israelScheduleClock,scheduledSyncDue,scheduledSyncExpired,applySyncTimeChange} from '../services/registrationSchedule.js';
-import {validRegistrationEndDate} from '../../shared/registrationEndDate.js';
+import {DEFAULT_SYNC_TIME,validSyncTime,israelScheduleClock,scheduledSyncDue,applySyncTimeChange} from '../services/registrationSchedule.js';
 import {RegistrationIntegration} from '../models/registrationIntegrationModel.js';
 
 test('daily sync accepts only zero-padded 24-hour minute values',()=>{
@@ -87,27 +86,4 @@ test('ordinary configuration save after the scheduled minute does not start over
  const settings={enabled:true,syncTime:'03:00',createdAt:new Date('2026-12-01T12:00:00Z'),scheduleConfiguredAt:new Date('2026-12-06T13:00:00Z')};
  assert.equal(scheduledSyncDue(settings,new Date('2026-12-06T14:00:00Z')),false);
  assert.equal(scheduledSyncDue(settings,new Date('2026-12-07T01:00:00Z')),true);
-});
-
-
-test('end date requires an actual ISO calendar date',()=>{
- for(const value of ['2026-12-20','2028-02-29','2026-01-01'])assert.equal(validRegistrationEndDate(value),true);
- for(const value of [undefined,null,'','2026-02-29','2026-04-31','2026-12-32','2026-1-1','2026-12-20T00:00:00Z','0000-01-01',123])assert.equal(validRegistrationEndDate(value),false);
-});
-test('end date is inclusive in Israel; expiry does not change due time or legacy schedules',()=>{
- const settings={enabled:true,syncTime:'07:00',endDate:'2026-12-20'};
- assert.equal(scheduledSyncExpired(settings,new Date('2026-12-20T21:59:00Z')),false);
- assert.equal(scheduledSyncExpired(settings,new Date('2026-12-20T22:00:00Z')),true);
- assert.equal(scheduledSyncDue(settings,new Date('2026-12-21T04:59:00Z')),false);
- assert.equal(scheduledSyncDue(settings,new Date('2026-12-21T05:00:00Z')),true);
- assert.equal(scheduledSyncExpired({...settings,endDate:undefined},new Date('2026-12-21T05:00:00Z')),false);
- assert.equal(scheduledSyncExpired({...settings,endDate:'2026-07-20'},new Date('2026-07-20T21:00:00Z')),true);
- assert.equal(scheduledSyncDue({...settings,enabled:false},new Date('2026-12-21T05:00:00Z')),false);
-});
-test('integration model validates a provided end date without rewriting historical records',async()=>{
- const integration=new RegistrationIntegration({name:'Example',endDate:'2026-12-20'});
- await integration.validate();
- integration.endDate='2026-02-30';await assert.rejects(()=>integration.validate(),/endDate/);
- const legacy=RegistrationIntegration.hydrate({_id:'507f1f77bcf86cd799439011',name:'Legacy'});
- await legacy.validate();assert.equal(legacy.endDate,undefined);
 });

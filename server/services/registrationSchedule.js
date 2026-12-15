@@ -1,14 +1,9 @@
-import {validRegistrationEndDate} from '../../shared/registrationEndDate.js';
 export const DEFAULT_SYNC_TIME='03:00';
 export const validSyncTime=value=>typeof value==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
 const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export function israelScheduleClock(now){
  const parts=Object.fromEntries(clock.formatToParts(now).map(({type,value})=>[type,value]));
  return {day:parts.year+'-'+parts.month+'-'+parts.day,time:parts.hour+':'+parts.minute};
-}
-// Only a configured end date can expire a schedule. Legacy records are not silently disabled.
-export function scheduledSyncExpired(integration,now=new Date()){
- return validRegistrationEndDate(integration.endDate)&&israelScheduleClock(now).day>integration.endDate;
 }
 export function scheduledSyncDue(integration,now=new Date()){
  if(!integration.enabled||integration.draft||integration.deletedAt)return false;
