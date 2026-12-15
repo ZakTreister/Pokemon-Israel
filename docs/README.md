@@ -19,7 +19,7 @@ Start here. Read only documents relevant to the approved task.
 
 ## Engineering
 - [Frontend](architecture/frontend-standards.md), [architecture and Swiss invariants](architecture/stage-a.md) (legacy filename).
-- [Permissions](architecture/permissions.md), [security](architecture/security.md), [S3/media](architecture/media-upload.md).
+- [Permissions](architecture/permissions.md), [Content API](architecture/content-api.md), [security](architecture/security.md), [S3/media](architecture/media-upload.md).
 - [Testing and CI](TESTING.md).
 
 ## Planning and history

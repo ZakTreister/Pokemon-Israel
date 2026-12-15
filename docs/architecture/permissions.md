@@ -16,6 +16,10 @@ A judge is **not** a team/player administrator.
 
 A judge may be assigned as the teacher of one or more teams. This relationship does not change the judge's authorization role or grant any admin-only mutations.
 
+### Content editor (`content_editor`)
+Content-only management with existing password login or a single revocable API token. May create, edit, publish and unpublish updates and content pages; edit static text (All Stars and rankings), gallery metadata and event marketing fields (title, description, HTML/mobile HTML, field-news visibility, featured); attach verified content media and change gallery visibility. May link updates to public teams/events as editorial metadata. Cannot create/delete events, change event dates/category/status/opening round/tournament associations, permanently delete records/assets, manage site settings, access private player photos or operate any tournament, player, integration or user management action. Content page-specific navigation flags remain editorial metadata.
+The backend content-operation allowlist applies to both editor login and API tokens; only login JWTs may read their own auth profile. Admins issue/rotate/revoke one token per editor through user management. Tokens are 256-bit random secrets; only SHA-256 hash and last four characters are persisted. Role change/removal invalidates access. No new environment variables. The same allowlist generates OpenAPI at `/api/openapi.json`; see [agent setup](content-api.md).
+
 ## Permission matrix
 
 | Action | Admin | Judge |

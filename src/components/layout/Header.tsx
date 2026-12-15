@@ -23,7 +23,7 @@ export default function Header() {
   };
   const toggleTheme = () => setTheme(theme === 'light' ? 'dark' : 'light');
   const isStaff =
-    isAuthenticated && (user?.role === 'admin' || user?.role === 'judge');
+    isAuthenticated && (user?.role === 'admin' || user?.role === 'judge' || user?.role === 'content_editor');
   const {settings,status}=useSiteSettings();
   const links = [
     ...(isStaff
@@ -58,6 +58,7 @@ export default function Header() {
               שופט
             </Badge>
           )}
+          {user?.role === 'content_editor' && <Badge variant="info" className="text-[10px]">עורך תוכן</Badge>}
           <Button
             contextual
             variant="ghost"

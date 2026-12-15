@@ -59,7 +59,7 @@ export default function LoginPage() {
           <CardHeader className="space-y-1">
             <CardTitle className="text-2xl font-extrabold">כניסת צוות</CardTitle>
             <CardDescription className="leading-relaxed">
-              כניסה למנהלים ולשופטים עם פרטי הצוות שלך
+              כניסה למנהלים, לשופטים ולעורכי תוכן עם פרטי הצוות שלך
             </CardDescription>
           </CardHeader>
           <CardContent>

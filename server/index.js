@@ -1,3 +1,4 @@
+import { editorOpenApi } from './services/contentEditorApi.js';
 import 'dotenv/config';
 import {getPublicTicket} from './services/registrationSms.js';
 import registrationIntegrationRoutes from './routes/registrationIntegrationRoutes.js';
@@ -106,6 +107,7 @@ app.get('/health', (req, res) => {
 });
 
 // API Routes
+app.get('/api/openapi.json', (_req,res)=>res.json(editorOpenApi()));
 app.use('/api/auth', authRoutes);
 app.use('/api/registration-integrations', registrationIntegrationRoutes);
 app.post('/api/registration-tickets/view',async(req,res)=>{

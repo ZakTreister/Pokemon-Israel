@@ -5,7 +5,7 @@ import type { EventMedia } from '../../types/event';
 import { MediaGallery } from './MediaGallery';
 import Button from '../ui/Button';
 import { requestError } from '../../utils/requestError';
-export default function MediaManager({owner,id,items,onChanged}:{owner:'event'|'update'|'content-page'|'gallery';id:string;items:EventMedia[];onChanged:()=>Promise<void>}){
+export default function MediaManager({owner,id,items,onChanged,allowDelete=true}:{allowDelete?:boolean;owner:'event'|'update'|'content-page'|'gallery';id:string;items:EventMedia[];onChanged:()=>Promise<void>}){
  const [local,setLocal]=useState(items),[file,setFile]=useState<File|null>(null),[youtubeUrl,setYoutubeUrl]=useState(''),[caption,setCaption]=useState(''),[cover,setCover]=useState(false),[showInGallery,setShowInGallery]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[progress,setProgress]=useState(0);
  const path=owner==='event'?'events':owner==='update'?'updates':owner==='gallery'?'gallery':'content-pages';
  const add=async()=>{if(!file&&!youtubeUrl)return;setBusy(true);setError('');
@@ -34,6 +34,6 @@ export default function MediaManager({owner,id,items,onChanged}:{owner:'event'|'
  <p role="status" className="text-sm">{busy?`מעלה ושומר... ${progress}%`:''}</p>
  <Button type="button" disabled={busy||(!file&&!youtubeUrl)||Boolean(file&&youtubeUrl)} onClick={()=>void add()}>הוסף למדיה</Button>
  </div>
- {local.map(item=><div key={item.id} className="flex justify-between items-center gap-2"><span className="text-sm truncate">{item.caption||item.kind}</span>{owner!=='gallery'&&<label className="flex gap-2 text-sm"><input type="checkbox" checked={!!item.showInGallery} disabled={busy} onChange={e=>void changeVisibility(item.id,e.target.checked)}/> בגלריה</label>}<Button type="button" disabled={busy} size="sm" variant="outline" onClick={()=>void remove(item.id)}>הסר</Button></div>)}
+ {local.map(item=><div key={item.id} className="flex justify-between items-center gap-2"><span className="text-sm truncate">{item.caption||item.kind}</span>{owner!=='gallery'&&<label className="flex gap-2 text-sm"><input type="checkbox" checked={!!item.showInGallery} disabled={busy} onChange={e=>void changeVisibility(item.id,e.target.checked)}/> בגלריה</label>}{allowDelete&&<Button type="button" disabled={busy} size="sm" variant="outline" onClick={()=>void remove(item.id)}>הסר</Button>}</div>)}
  </div>;
 }

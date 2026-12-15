@@ -1,3 +1,4 @@
+import { contentUploadPurposes } from './contentEditorApi.js';
 import { fail } from '../utils/httpError.js';
 import mongoose from 'mongoose';
 import { randomUUID } from 'node:crypto';
@@ -79,6 +80,7 @@ function imageMetadata(grant) {
 }
 export async function presignUpload(req) {
   const { purpose, entityId, contentType, size } = req.body;
+  if(req.user.role==='content_editor' && !contentUploadPurposes.includes(purpose)) fail(403,'מטרת העלאה אינה מותרת לעורך תוכן');
   if (
     ![
       ...LEAGUE_LOGOS.map(logo=>logo.purpose),
@@ -161,6 +163,7 @@ export async function completeUpload(req) {
   };
   let grant = await MediaUpload.findOne(query);
   if (!grant) fail(404, 'אישור ההעלאה פג. העלו את התמונה מחדש');
+  if(req.user.role==='content_editor' && !contentUploadPurposes.includes(grant.purpose)) fail(403,'מטרת העלאה אינה מותרת לעורך תוכן');
   // Also reject video grants issued by an older server version.
   if (!Object.hasOwn(IMAGE_TYPES, grant.contentType)) fail(400, 'העלאת סרטונים אינה נתמכת. השתמשו בקישור YouTube');
   const storage = storageFor(req);

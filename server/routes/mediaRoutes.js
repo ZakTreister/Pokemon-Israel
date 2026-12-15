@@ -7,7 +7,7 @@ import {
   privatePlayerPhoto,
 } from '../services/mediaUpload.js';
 const router = express.Router();
-router.use(protect, authorize('admin'));
+router.use(protect, authorize('admin', 'content_editor'));
 router.post(
   '/presign',
   asyncHandler(async (req, res) =>
@@ -20,6 +20,7 @@ router.post(
 );
 router.get(
   '/players/:id/photo',
+  authorize('admin'),
   asyncHandler(async (req, res) => res.json(await privatePlayerPhoto(req))),
 );
 export default router;
