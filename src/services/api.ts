@@ -7,6 +7,8 @@ export const setUnauthorizedHandler = (handler: () => void) => {
 
 // Determine the base URL based on environment
 const getBaseURL = () => {
+  // Importing this module in a Node/SSR renderer must not require a DOM.
+  if (typeof window === 'undefined') return undefined;
   // In production, use environment variable
   if (import.meta.env.PROD) {
     return import.meta.env.VITE_API_URL || window.location.origin;
@@ -43,7 +45,7 @@ const api = axios.create({
 // Request interceptor for adding auth token
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('token');
+    const token = typeof localStorage === 'undefined' ? null : localStorage.getItem('token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }

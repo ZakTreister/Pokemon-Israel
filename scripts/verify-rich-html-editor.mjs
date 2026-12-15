@@ -6,6 +6,8 @@ import { createServer } from 'vite';
 const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] } });
 let renderer;
 try {
+  const { default: api } = await vite.ssrLoadModule('/src/services/api.ts');
+  assert.equal(api.defaults.baseURL,undefined,'API imports are safe without a browser');
   const { default: Editor } = await vite.ssrLoadModule('/src/components/content/RichHtmlField.tsx');
   const { moveImageStep,moveImageAt,setImageClass,deleteEditorImage } = await vite.ssrLoadModule('/src/components/content/editorImages.ts');
   const { serializeEditor } = await vite.ssrLoadModule('/src/components/content/serializeEditor.ts');
