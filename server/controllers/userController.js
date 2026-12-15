@@ -1,3 +1,4 @@
+import { generateApiToken } from '../services/apiToken.js';
 import asyncHandler from 'express-async-handler';
 import User from '../models/userModel.js';
 import Tournament from '../models/tournamentModel.js';
@@ -125,7 +126,7 @@ export const getUsers = asyncHandler(async (req, res) => {
 // @route   PUT /api/users/:id
 // @access  Private/Admin
 export const updateUser = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.params.id);
+  const user = await User.findById(req.params.id).select('+apiTokenHash');
 
   if (!user) {
     res.status(404);
@@ -143,6 +144,10 @@ export const updateUser = asyncHandler(async (req, res) => {
   // Update user fields
   user.name = req.body.name || user.name;
   user.username = req.body.username || user.username;
+  if (req.body.role && req.body.role !== user.role) {
+    user.apiTokenHash = undefined;
+    user.apiTokenSuffix = null;
+  }
   user.role = req.body.role || user.role;
 
   // Only update password if provided
@@ -158,6 +163,7 @@ export const updateUser = asyncHandler(async (req, res) => {
     name: updatedUser.name,
     username: updatedUser.username,
     role: updatedUser.role,
+    apiTokenSuffix: updatedUser.apiTokenSuffix,
     description: updatedUser.description,
     photoUrl: publicMediaUrl(updatedUser.photoMedia),
   });
@@ -180,4 +186,17 @@ export const deleteUser = asyncHandler(async (req, res) => {
     res.status(404);
     throw new Error('User not found');
   }
+});
+export const issueContentApiToken = asyncHandler(async (req,res) => {
+  if (!/^[a-f0-9]{24}$/i.test(req.params.id)) fail(404,'משתמש לא נמצא');
+  const {token,hash,suffix}=generateApiToken();
+  const user=await User.findOneAndUpdate({_id:req.params.id,role:'content_editor'},{$set:{apiTokenHash:hash,apiTokenSuffix:suffix}},{new:true});
+  if(!user) fail(404,'עורך תוכן לא נמצא');
+  res.set('Cache-Control','no-store').status(201).json({token,suffix});
+});
+export const revokeContentApiToken = asyncHandler(async (req,res) => {
+  if (!/^[a-f0-9]{24}$/i.test(req.params.id)) fail(404,'משתמש לא נמצא');
+  const user=await User.findOneAndUpdate({_id:req.params.id,role:'content_editor'},{$unset:{apiTokenHash:1},$set:{apiTokenSuffix:null}});
+  if(!user) fail(404,'עורך תוכן לא נמצא');
+  res.set('Cache-Control','no-store').json({suffix:null});
 });

@@ -1,9 +1,10 @@
 import express from 'express';
 import asyncHandler from 'express-async-handler';
-import { protect, admin } from '../middleware/authMiddleware.js';
+import { protect, admin, authorize } from '../middleware/authMiddleware.js';
 import StaticPageText from '../models/staticPageTextModel.js';
 import { staticPageDefaults, staticPageTextFields } from '../services/staticPageTexts.js';
 
+const content = authorize('admin', 'content_editor');
 const router = express.Router();
 const view = (record) => ({ title: record.title, subtitle: record.subtitle, bodyHtml: record.bodyHtml, ...(record.mobileHtml||record.mobileEnabled?{mobileHtml:record.mobileHtml||'',mobileEnabled:!!record.mobileEnabled}:{}) });
 
@@ -13,7 +14,7 @@ router.get('/:key', asyncHandler(async (req, res) => {
   res.json(record ? view(record) : defaults);
 }));
 
-router.put('/:key', protect, admin, asyncHandler(async (req, res) => {
+router.put('/:key', protect, content, asyncHandler(async (req, res) => {
   staticPageDefaults(req.params.key);
   const fields = staticPageTextFields(req.body);
   const record = await StaticPageText.findOneAndUpdate(

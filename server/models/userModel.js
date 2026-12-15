@@ -25,9 +25,11 @@ const userSchema = new mongoose.Schema({
   },
   role: {
     type: String,
-    enum: ['player', 'judge', 'admin'],
+    enum: ['player', 'judge', 'admin', 'content_editor'],
     default: 'player',
   },
+  apiTokenHash: { type: String, select: false },
+  apiTokenSuffix: { type: String, default: null },
   description: { type: String, trim: true, maxlength: 1000, default: '' },
   photoMedia: { type: mediaSchema, default: null },
   player: {
@@ -64,10 +66,13 @@ userSchema.set('toJSON', {
     delete ret._id;
     delete ret.__v;
     delete ret.photoMedia;
+    delete ret.apiTokenHash;
     delete ret.password; // Never send password in JSON response
     return ret;
   }
 });
+
+userSchema.index({ apiTokenHash: 1 }, { unique: true, sparse: true });
 
 // The unique username field already defines its index.
 

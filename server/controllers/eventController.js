@@ -1,3 +1,4 @@
+import { eventContentKeys } from '../services/contentEditorApi.js';
 import asyncHandler from 'express-async-handler';
 import mongoose from 'mongoose';
 import Event from '../models/eventModel.js';
@@ -90,6 +91,10 @@ export const getEvent = asyncHandler(async (req,res) => {
 });
 export const getManagedEvent = asyncHandler(async (req,res) => {
   const event = await findEvent(req.params.id);
+  if(req.user.role==='content_editor') {
+    const updates=await Update.find({eventId:event._id}).sort({date:-1});
+    return res.json({...summary(event),tournaments:[],fixtures:[],updates:updates.map(u=>u.toJSON()),contentPages:await linkedPages(event,true)});
+  }
   const [tournaments, updates] = await Promise.all([
     Tournament.find({ eventId:event._id }).sort({date:1}),
     Update.find({eventId:event._id}).sort({date:-1}),
@@ -105,6 +110,7 @@ export const createEvent = asyncHandler(async (req,res) => {
 });
 export const changeEvent = asyncHandler(async (req,res) => {
   const event = await findEvent(req.params.id);
+  if(req.user.role==='content_editor' && Object.keys(req.body).some(key=>!eventContentKeys.includes(key))) fail(403,'ניתן לערוך תוכן אירוע בלבד');
   Object.assign(event,await eventFields(req.body,event));
   await event.save();
   res.json(event);
