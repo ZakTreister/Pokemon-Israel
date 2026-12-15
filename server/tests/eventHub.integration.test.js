@@ -6,6 +6,12 @@ import { createServer } from 'node:http';
 import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import User from '../models/userModel.js';
+import userRoutes from '../routes/userRoutes.js';
+import authRoutes from '../routes/authRoutes.js';
+import galleryRoutes from '../routes/galleryRoutes.js';
+import staticPageTextRoutes from '../routes/staticPageTextRoutes.js';
+import playerRoutes from '../routes/playerRoutes.js';
+import {hashApiToken} from '../services/apiToken.js';
 import Event from '../models/eventModel.js';
 import Tournament from '../models/tournamentModel.js';
 import Update from '../models/updateModel.js';
@@ -44,11 +50,11 @@ before(async()=>{
  process.env.JWT_SECRET=randomBytes(32).toString('hex');
  await mongoose.connect(process.env.STAGE_A_TEST_MONGO_URI||'mongodb://127.0.0.1:27017',{dbName});
  await Promise.all([User.init(),Event.init(),Tournament.init(),Update.init()]);
- for(const role of ['admin','judge']) {
+ for(const role of ['admin','judge','content_editor']) {
   const u=await User.create({username:'event-'+role,name:'Event '+role,password:'secret-event-123',role});
   tokens[role]=jwt.sign({id:u.id},process.env.JWT_SECRET);
  }
- const app=express();app.use(express.json());app.use('/api/events',eventRoutes);
+ const app=express();app.use(express.json());app.use('/api/users',userRoutes);app.use('/api/auth',authRoutes);app.use('/api/gallery',galleryRoutes);app.use('/api/static-page-texts',staticPageTextRoutes);app.use('/api/players',playerRoutes);app.use('/api/events',eventRoutes);
  app.use('/api/site-settings',siteSettingsRoutes);app.use('/api/content-pages',contentPageRoutes);app.use('/api/updates',updateRoutes);app.use('/api/tournaments',tournamentRoutes);
  app.use('/api/all-stars',allStarsPublicRoutes);app.use('/api/inter-team',interTeamRoutes);app.use('/api/media',mediaRoutes);
  registerSeoEndpoints(app);
@@ -495,4 +501,63 @@ test('server navigation orders fixed and CMS pages together and hides drafts',as
   const invalid=structuredClone(saved);invalid.contentPages.find(p=>p.path===row.path).order=0;
   assert.equal((await call(management,'PUT',invalid,'admin')).status,400);
  }finally{await ContentPage.deleteMany({_id:{$in:[page.id,draft.id]}});await ok(management,'PUT',original,'admin');}
+});
+
+test('content editor token lifecycle and editorial authorization are enforced by the server',async()=>{
+ const user=await User.findOne({role:'content_editor'});
+ const path='/users/'+user.id+'/api-token';
+ assert.equal((await call(path,'POST',{},'judge')).status,403);
+ assert.equal((await call(path,'POST',{},'content_editor')).status,403);
+ const first=await ok(path,'POST',{},'admin',201);
+ assert.match(first.token,/^cs_live_[a-f0-9]{64}$/);
+ assert.equal(first.suffix,first.token.slice(-4));
+ const stored=await User.findById(user.id).select('+apiTokenHash');
+ assert.equal(stored.apiTokenHash,hashApiToken(first.token));
+ assert.equal(stored.toJSON().apiTokenHash,undefined);
+ const listed=await ok('/users','GET',undefined,'admin');
+ assert.equal(listed.find(u=>u.id===user.id).apiTokenHash,undefined);
+ tokens.editorApi=first.token;
+ const news=await ok('/updates','POST',{title:'Editor news',descriptionHtml:'<p>News</p>',published:false},'editorApi',201);
+ const page=await ok('/content-pages','POST',{title:'Editor page',bodyHtml:'<p>Page</p>',status:'draft'},'editorApi',201);
+ const event=await ok('/events','POST',{title:'Editor event',category:'club',status:'published'},'admin',201);
+ try{
+  await ok('/updates/'+news.id,'PUT',{published:true},'editorApi');
+  await ok('/content-pages/'+page.id,'PUT',{status:'published'},'content_editor');
+  await ok('/events/'+event.id,'PUT',{description:'Editorial text'},'editorApi');
+  assert.equal((await ok('/events/management/'+event.id,'GET',undefined,'editorApi')).tournaments.length,0);
+  assert.equal((await call('/events/'+event.id,'PUT',{title:'Not saved',status:'draft'},'editorApi')).status,403);
+  assert.equal((await Event.findById(event.id)).title,'Editor event');
+  await ok('/gallery/management','GET',undefined,'editorApi');
+  await ok('/static-page-texts/rankings','PUT',{title:'Rankings',subtitle:'',bodyHtml:'<p>Text</p>'},'editorApi');
+  for(const [p,m,b] of [
+   ['/updates/'+news.id,'DELETE'],['/updates/'+news.id,'PUT',{imageUploadId:null}],
+   ['/content-pages/'+page.id,'DELETE'],['/events','POST',{title:'No',category:'club'}],
+   ['/events/'+event.id,'DELETE'],['/players','GET'],['/users','GET'],
+   ['/site-settings/management','GET'],['/tournaments','POST',{}],['/auth/profile','PUT',{password:'not-allowed'}],
+   ['/media/players/'+user.id+'/photo','GET'],['/media/presign','POST',{purpose:'player-photo'}],
+   [path,'POST',{}]
+  ]) assert.equal((await call(p,m,b,'editorApi')).status,403,p);
+  assert.equal((await call('/players','GET',undefined,'content_editor')).status,403);
+  await ok('/auth/profile','GET',undefined,'content_editor');
+  assert.equal((await call('/auth/profile','GET',undefined,'editorApi')).status,403);
+  const second=await ok(path,'POST',{},'admin',201);
+  assert.notEqual(second.token,first.token);
+  assert.equal((await call('/updates/management','GET',undefined,'editorApi')).status,401);
+  tokens.editorApi=second.token;
+  await ok('/updates/management','GET',undefined,'editorApi');
+  await ok(path,'DELETE',undefined,'admin');
+  assert.equal((await call('/updates/management','GET',undefined,'editorApi')).status,401);
+  tokens.editorApi=(await ok(path,'POST',{},'admin',201)).token;
+  await ok('/users/'+user.id,'PUT',{role:'judge'},'admin');
+  assert.equal((await call('/updates/management','GET',undefined,'editorApi')).status,401);
+  await ok('/users/'+user.id,'PUT',{role:'content_editor'},'admin');
+  assert.equal((await call('/updates/management','GET',undefined,'editorApi')).status,401);
+  tokens.editorApi=(await ok(path,'POST',{},'admin',201)).token;
+  await ok('/users/'+user.id,'DELETE',undefined,'admin');
+  assert.equal((await call('/updates/management','GET',undefined,'editorApi')).status,401);
+ }finally{
+  await ok('/updates/'+news.id,'DELETE',undefined,'admin');
+  await ok('/content-pages/'+page.id,'DELETE',undefined,'admin');
+  await ok('/events/'+event.id,'DELETE',undefined,'admin');
+ }
 });

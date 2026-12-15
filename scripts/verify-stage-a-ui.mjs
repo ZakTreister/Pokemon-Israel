@@ -195,6 +195,13 @@ try {
   assert.ok(headerRenderer.root.findAllByType('h1').some(n=>n.children.join('')==='404'));
   act(()=>headerRenderer.unmount());
   const Manage = await load('pages/manage/ManageDashboardPage.tsx');
+  const editorMarkup = render(Manage, '/manage', 'content_editor');
+  for (const section of ['events','updates','content-pages','texts','gallery'])
+    assert.ok(editorMarkup.includes('href="/manage/'+section+'"'), section);
+  for (const section of ['tournaments','teams','users','players','integrations','badges','site-settings'])
+    assert.ok(!editorMarkup.includes('href="/manage/'+section+'"'), section);
+  assert.ok(editorMarkup.includes('עורך תוכן'));
+
   for (const role of ['admin', 'judge']) {
     const markup = render(Manage, '/manage', role);
     assert.ok(

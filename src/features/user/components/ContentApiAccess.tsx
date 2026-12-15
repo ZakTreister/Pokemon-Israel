@@ -11,7 +11,7 @@ export default function ContentApiAccess({userId,suffix,onChanged,disabled=false
  const [message,setMessage]=useState('');
  const [error,setError]=useState('');
  const {showConfirm}=useConfirm();
- const specUrl=window.location.origin+specPath;
+ const specUrl=new URL(specPath,api.defaults.baseURL||window.location.origin).href;
  const instructions=['You are a content editor for CardSchool IL.','Read the OpenAPI specification at '+specUrl+' to discover supported operations and schemas.','Authenticate using Authorization: Bearer with the API token configured separately as a secret. Never share it or send it to external upload URLs.','Write Hebrew by default. Use only documented content operations. For uploads follow the presign, multipart POST, complete and attach workflow in the specification. Never invent tournament results or player information. Verify successful API responses before reporting completion.'].join('\n\n');
  const copy=async(value:string)=>{try{await navigator.clipboard.writeText(value);setMessage('הועתק');setError('');}catch{setError('לא ניתן להעתיק. נסו שוב.');}};
  const change=async(issue:boolean)=>{
@@ -30,7 +30,7 @@ export default function ContentApiAccess({userId,suffix,onChanged,disabled=false
   <div className="flex flex-wrap gap-2"><Button type="button" disabled={busy||disabled} onClick={()=>void change(true)}>{suffix?'הנפקת מפתח חדש':'יצירת מפתח'}</Button>{suffix&&<Button type="button" variant="destructive" disabled={busy||disabled} onClick={()=>void change(false)}>ביטול מפתח</Button>}</div>
   {token&&<div className="space-y-2 border rounded-md p-2"><p className="text-sm font-bold">המפתח המלא יוצג כאן פעם אחת בלבד. שמור אותו כסוד.</p><code dir="ltr" className="block break-all select-all">{token}</code><Button type="button" variant="outline" onClick={()=>void copy(token)}>העתק מפתח</Button><Button type="button" variant="ghost" onClick={()=>setToken('')}>הסתר מפתח</Button></div>}
   <div className="space-y-2"><p className="font-bold text-sm">מפרט OpenAPI</p><code dir="ltr" className="block break-all select-all">{specUrl}</code>
-  <div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" onClick={()=>void copy(specUrl)}>העתק כתובת</Button><Button asChild size="sm" variant="outline"><a href={specPath} download="cardschool-openapi.json">הורד OpenAPI</a></Button></div>
+  <div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" onClick={()=>void copy(specUrl)}>העתק כתובת</Button><Button asChild size="sm" variant="outline"><a href={specUrl} download="cardschool-openapi.json">הורד OpenAPI</a></Button></div>
   <p className="text-sm">הדבק את ההנחיות בסוכן והגדר את המפתח בנפרד כסוד.</p><Button type="button" variant="outline" onClick={()=>void copy(instructions)}>העתק הנחיות לסוכן AI</Button></div>
   {message&&<p role="status" className="text-sm">{message}</p>}{error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
  </section>;

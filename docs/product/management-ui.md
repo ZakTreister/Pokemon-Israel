@@ -16,6 +16,9 @@ Do not use:
 - a separate “טורנירים פנימיים” tab
 - a standalone “עונות” tab
 
+## Content editor workspace
+Content editors see overview, events, content pages, managed texts, gallery and updates only. Their overview does not mount operational cards. Event management shows editorial fields, updates and media only; no event creation, operational settings or permanent deletion controls. Admin user editing exposes token issue/rotation/revocation, a one-time copyable token, the OpenAPI URL/download and copyable agent instructions. See [Permissions](../architecture/permissions.md).
+
 ## Overview — my teams
 The management **סקירה כללית** page should surface teams for which the signed-in staff user is the assigned teacher.
 

@@ -266,3 +266,6 @@ The shared media layer supports an optional public image for Updates/News.
 
 ### League branding
 `league-kids-logo` and `league-all-stars-logo` use separate fixed singleton entity IDs under `public/site-logos/`. Admin-only verified upload grants attach through site settings; replacing/removing a logo follows the shared reference-checked cleanup. Ensure deployed S3 IAM and CloudFront allow the `public/site-logos/` prefix (existing broad public/* policies suffice).
+
+## Content editor access
+The existing presign/complete/attach flow and limits apply unchanged. Content editors may use only rich-content-image, update-image, update-media, event-media, gallery-media and content-page-media. Both grant creation and completion enforce purpose; private player photo lookup remains admin-only. The agent must send the S3 form fields and binary file directly to the presigned URL without the CardSchool bearer token.
