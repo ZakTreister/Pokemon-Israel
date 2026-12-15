@@ -81,11 +81,13 @@ function TimerSurface({
       receive(notification);
   }, [notification, tournamentId, roundNumber, receive]);
 
+  const durationVersion = snapshot?.timer.version;
+  const durationSeconds = snapshot?.timer.durationSeconds;
   useEffect(() => {
-    if (!snapshot) return;
-    setMinutes(Math.floor(snapshot.timer.durationSeconds / 60));
-    setSeconds(snapshot.timer.durationSeconds % 60);
-  }, [snapshot?.timer.version, snapshot?.timer.durationSeconds]);
+    if (durationSeconds === undefined) return;
+    setMinutes(Math.floor(durationSeconds / 60));
+    setSeconds(durationSeconds % 60);
+  }, [durationVersion, durationSeconds]);
 
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 250);

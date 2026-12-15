@@ -56,7 +56,7 @@ export function useTournamentList(management = false) {
     return () => {
       active = false;
     };
-  }, [management, filters, page, generation]);
+  }, [management, filters, page, generation, setParams]);
   const setFilters = (next: typeof filters) => {
     if(management)setParams(current=>writeTournamentListState(current,next,1),{replace:next.search!==filters.search});
     else {setLocalPage(1);setFilterState(next);}

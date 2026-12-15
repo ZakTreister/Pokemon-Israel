@@ -178,7 +178,7 @@ export default function InternalTournamentPage({ mode = 'team', backAction }: { 
       unsubscribe();
       window.clearInterval(fallback);
     };
-  }, [id, accept, live, club]);
+  }, [id, accept, live, club, tournamentActions]);
   const participantTeam = tournament?.team;
   useEffect(() => {
     if (club || !participantsView || !participantTeam) return;

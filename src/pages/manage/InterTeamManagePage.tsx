@@ -62,17 +62,20 @@ export default function InterTeamManagePage({backAction}:{backAction?:ReactNode}
    rosterDirtyRef.current=false;
    void reload().catch(e=>setError(requestError(e)));
  },[reload]);
+ const rosterTeamKey=(data?.interTeamSides??[]).map(side=>getId(side.team)).join(',');
+ const meetingId=data?.id;
+ const phase=data?.phase;
  useEffect(()=>{
-   if (!data?.interTeamSides?.length) return;
+   if (!rosterTeamKey) return;
    let active=true;
-   Promise.all(data.interTeamSides.map(async side=>[getId(side.team),(await teamsService.getTeam(getId(side.team))).players] as const))
+   Promise.all(rosterTeamKey.split(',').map(async teamId=>[teamId,(await teamsService.getTeam(teamId)).players] as const))
      .then(rows=>{if(active)setRosters(Object.fromEntries(rows));})
      .catch(e=>{if(active)setError(requestError(e));});
    return()=>{active=false;};
- },[data?.id]);
- useEffect(()=>{if(!data||data.phase==='completed')return;
+ },[meetingId,rosterTeamKey]);
+ useEffect(()=>{if(!phase||phase==='completed')return;
    return subscribeTournament(id,()=>void reload().catch(e=>setError(requestError(e))),()=>{},setTimerEvent);
- },[id,data?.phase,reload]);
+ },[id,phase,reload]);
  const round=data?.rounds.at(-1);
  useEffect(()=>{
    // Preserve an open manual edit during unrelated live updates. A stale edit
@@ -81,7 +84,7 @@ export default function InterTeamManagePage({backAction}:{backAction?:ReactNode}
      setDraft(round?.matches.map(m=>({...m,player1:getId(m.player1),player2:getId(m.player2)}))??[]);
      setDraftBench(round?.benchPlayerIds.map(getId)??[]);
    }
- },[data?.revision,pairingsEditing]);
+ },[data?.revision,round?.matches,round?.benchPlayerIds,pairingsEditing]);
  const byId=useMemo(()=>new Map(data?.playerParticipants.map(p=>[getId(p.player),p])||[]),[data]);
  const name=(id:string|null)=>id?byId.get(getId(id))?.nameSnapshot??'לא ידוע':'—';
  const sides=data?.interTeamSides??[];

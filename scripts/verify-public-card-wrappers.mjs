@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const storage={getItem:()=>null,setItem(){},removeItem(){}};
 globalThis.localStorage=storage;
-globalThis.window={localStorage:storage,location:{origin:'https://cardschool.co.il'},setTimeout,clearTimeout,setInterval,clearInterval};
+globalThis.window={localStorage:storage,location:{origin:'http://localhost'},setTimeout,clearTimeout,setInterval,clearInterval};
 let copied='';
 Object.defineProperty(globalThis,'navigator',{configurable:true,value:{userAgent:'node-test',clipboard:{writeText:async value=>{copied=value;}}}});
 const vite = await createServer({resolve:{alias:[{find:/^swiper\/react$/,replacement:fileURLToPath(new URL('./test-support/swiper-react.mjs',import.meta.url))}]},server:{middlewareMode:true},appType:'custom',logLevel:'error',optimizeDeps:{noDiscovery:true,include:[]}});
@@ -36,6 +36,7 @@ try {
   };
   const divs=()=>renderer.root.findAllByType('div');
   const buttonRequests=[];
+  contentPagesService.buttons=async target=>{buttonRequests.push(target);return [];};
   let resolveContent;
   contentPagesService.get=()=>new Promise(resolve=>{resolveContent=resolve;});
   await mount(Content,'/content/info');
