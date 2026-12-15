@@ -243,3 +243,6 @@ When touching the footer:
 - verify both desktop and mobile presentation
 
 
+
+## Route loading
+Keep the home route and shared layout eager; lazy-load other route entry points with React.lazy and a Suspense boundary inside Layout. Do not statically import management pages from App, including named legacy redirects. The production build checks the manifest for a separate management entry and an initial static JavaScript budget. Keep provider components and context hooks in separate modules.

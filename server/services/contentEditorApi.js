@@ -1,4 +1,5 @@
-// This is the single allowlist for editor requests and the agent-facing API.
+// Protected content operations define both the editor allowlist and the API contract.
+// Public reads are documented separately; they do not change protected authorization.
 const str = { type: 'string' };
 const bool = { type: 'boolean' };
 const id = { type: 'string', pattern: '^[a-fA-F0-9]{24}$' };
@@ -12,9 +13,7 @@ const event = { title: str, description: str, bodyHtml: html, ...mobile, showInF
 export const eventContentKeys = Object.keys(event);
 export const contentUploadPurposes = ['rich-content-image','update-image','update-media','event-media','gallery-media','content-page-media'];
 const media = { uploadId: id, youtubeUrl: str, caption: str, cover: bool, showInGallery: bool };
-const record = {type:'object', additionalProperties:true};
 const array = items => ({type:'array',items});
-const list = array(record);
 const integer = {type:'integer'};
 const number = {type:'number'};
 const date = {type:'string',format:'date-time'};
@@ -28,7 +27,7 @@ const eventRecord = schema({id,...event,category:{type:'string',enum:['club','al
 const tournament = schema({id,eventId:nullableId,title:str,description:str,date,location:str,doorsOpenTime:str,gamesStartTime:str,estimatedEndTime:str,image:str,type:{type:'string',enum:['quarterly','inter_team','team_internal']},lifecycle:{type:'string',enum:['upcoming','active','completed']},status:str,phase:{type:'string',nullable:true},isLive:bool,currentParticipants:integer,registeredParticipants:{...integer,nullable:true},maxParticipants:{...integer,nullable:true},teamNameSnapshot:str,team:nullableId,registrationDeadline:date,canRegister:bool});
 const standing = schema({playerName:str,position:integer,points:number,matchesPlayed:integer,roundsCounted:integer,omp:{...number,nullable:true},gwp:{...number,nullable:true},ogp:{...number,nullable:true},deck:{...schema({id,archetype:str,image:str}),nullable:true}});
 const tournamentDetail = schema({...tournament.properties,standings:array(standing),results:array(standing),rounds:array(schema({number:integer,matches:array(schema({table:integer,player1Name:str,player2Name:{...str,nullable:true},result:{...schema({winner:{type:'string',enum:['player1','player2','draw','bye']},score1:integer,score2:integer,drawnGames:integer}),nullable:true}}))})),teamScore:array(schema({name:str,matchWins:integer,matchDraws:integer,gameWins:integer}))});
-const eventDetail = schema({...eventRecord.properties,tournaments:array(tournament),updates:array(updateRecord),fixtures:list,contentPages:array(schema({id,title:str,subtitle:str,status:str}))});
+const eventDetail = schema({...eventRecord.properties,tournaments:array(tournament),updates:array(updateRecord),fixtures:array(schema({id,firstTeam:id,secondTeam:id,date,location:str,tournamentId:nullableId})),contentPages:array(schema({id,title:str,subtitle:str,status:str}))});
 const gallery = schema({id,title:str,subtitle:str,mediaItems:assets});
 const staticText = schema({title:str,subtitle:str,bodyHtml:html,...mobile});
 const team = schema({id,name:str,description:str,region:str,logo:str,coverUrl:str,playerCount:integer,fanCount:integer,isActive:bool,publicTeacher:{...schema({name:str,description:str,photoUrl:str}),nullable:true}});
