@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import {israelScheduleClock,scheduledSyncDue} from './registrationSchedule.js';
+import {israelScheduleClock,scheduledSyncDue,scheduledSyncExpired} from './registrationSchedule.js';
 import { randomUUID } from 'node:crypto';
 import Player from '../models/playerModel.js';
 import User from '../models/userModel.js';
@@ -117,6 +117,11 @@ export async function syncRegistrationIntegration(integration, dryRun=false, aut
       const now=new Date();
       // Recheck the latest settings under the cross-process registration lock.
       if(!scheduledSyncDue(integration,now))return null;
+      if(scheduledSyncExpired(integration,now)){
+        // Persist the switch-off before touching Google Sheets, registrations or delivery.
+        await RegistrationIntegration.updateOne({_id:integration._id},{$set:{enabled:false}});
+        return null;
+      }
       scheduledDay=israelScheduleClock(now).day;
       autoEmail=integration.emailEnabled===true;
       await RegistrationIntegration.updateOne({_id:integration._id},{$set:{lastScheduledAttemptAt:now}});

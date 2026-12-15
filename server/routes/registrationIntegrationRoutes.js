@@ -1,4 +1,5 @@
 import express from 'express';
+import {validRegistrationEndDate} from '../../shared/registrationEndDate.js';
 import {validSyncTime,applySyncTimeChange} from '../services/registrationSchedule.js';
 import asyncHandler from 'express-async-handler';
 import mongoose from 'mongoose';
@@ -16,7 +17,7 @@ import {validateSmsTemplate,validateSmsSender,smsConfigured} from '../services/s
 import {normalizeName} from '../services/registrationMatching.js';
 const router=express.Router();
 router.use(protect,admin,(_req,res,next)=>{res.set('Cache-Control','no-store');next();});
-const safe=fn=>asyncHandler(async(req,res)=>{try{await fn(req,res);}catch(error){res.status(400).json({message:error?.code==='INVALID_SYNC_TIME'?'יש לבחור שעת סנכרון תקינה בפורמט HH:MM':error?.code==='INVALID_ACTIVE_REGISTRATION_ID'?'קיימות הרשמות עם מזהה CardSchool לא תקין; יש לפנות למנהל המערכת':error?.code==='SHEET_WRITE_FAILED'?'נדרשת הרשאת עריכה בגיליון ובעמודת CardSchool':error?.code==='SHEET_ID_CONFLICT'?'נמצא מזהה CardSchool כפול או לא תקין בגיליון':'הפעולה נכשלה. בדקו את החיבור, הגדרות המיפוי וסטטוס הטורניר.'});}});
+const safe=fn=>asyncHandler(async(req,res)=>{try{await fn(req,res);}catch(error){res.status(400).json({message:error?.code==='INVALID_END_DATE'?'יש לבחור תאריך סיום תקין':error?.code==='INVALID_SYNC_TIME'?'יש לבחור שעת סנכרון תקינה בפורמט HH:MM':error?.code==='INVALID_ACTIVE_REGISTRATION_ID'?'קיימות הרשמות עם מזהה CardSchool לא תקין; יש לפנות למנהל המערכת':error?.code==='SHEET_WRITE_FAILED'?'נדרשת הרשאת עריכה בגיליון ובעמודת CardSchool':error?.code==='SHEET_ID_CONFLICT'?'נמצא מזהה CardSchool כפול או לא תקין בגיליון':'הפעולה נכשלה. בדקו את החיבור, הגדרות המיפוי וסטטוס הטורניר.'});}});
 const get=async id=>{const row=await RegistrationIntegration.findOne({_id:id,deletedAt:null});if(!row)throw new Error('integration not found');return row;};
 router.get('/',safe(async(_req,res)=>res.json(await RegistrationIntegration.find({deletedAt:null}).sort({createdAt:-1}))));
 router.get('/capabilities',safe(async(_req,res)=>res.json({smsAvailable:smsConfigured()})));
@@ -49,7 +50,12 @@ router.post('/email-test',safe(async(req,res)=>{
    res.status(502).json({message:description||'שליחת מייל הבדיקה נכשלה עקב שגיאת שרת. [EMAIL_TEST_FAILED]'});
  }
 }));
+function requireEndDate(value){
+ if(!validRegistrationEndDate(value)){const error=new Error('invalid end date');error.code='INVALID_END_DATE';throw error;}
+ return value;
+}
 router.post('/inspect',safe(async(req,res)=>{
+ requireEndDate(req.body.endDate);
  const id=spreadsheetId(req.body.spreadsheet),tab=String(req.body.tab||'');
  let sheet=await readSheet(id,tab),canEdit=null;
  if(tab){try{sheet=await ensureOwnedColumn(id,tab);canEdit=true;}catch(e){if(e.code!=='SHEET_WRITE_FAILED')throw e;canEdit=false;}}
@@ -61,6 +67,7 @@ router.post('/inspect',safe(async(req,res)=>{
  res.json({tabs,columns:columns.filter(c=>c&&c!==OWNED_ID),values,canEdit});
 }));
 async function config(body){
+ const endDate=requireEndDate(body.endDate);
  const draft=body.draft===true;
  if(body.syncTime!==undefined&&!validSyncTime(body.syncTime)){const error=new Error('invalid sync time');error.code='INVALID_SYNC_TIME';throw error;}
  const name=String(body.name||'').trim(),tab=String(body.tab||'').trim();
@@ -96,7 +103,7 @@ async function config(body){
  const emailSubject=String(body.emailSubject||''),emailHtml=String(body.emailHtml||'');
  const override=emailSubject||emailHtml?validateTemplate(emailSubject,emailHtml):{subject:'',html:''};
  if(!draft&&body.emailEnabled===true&&!fields.email)throw new Error('email column required');
- return {name,spreadsheetId:id,tab,fields,filterColumns,mappings,draft,smsEnabled:!draft&&smsEnabled,smsMode,smsTemplate,smsSenderId,...(body.syncTime!==undefined?{syncTime:body.syncTime}:{}),enabled:!draft&&body.enabled===true,emailEnabled:!draft&&body.emailEnabled===true,emailSubject:override.subject,emailHtml:override.html,...(body.emailSenderName!==undefined?{emailSenderName:validateSenderName(body.emailSenderName)}:{})};
+ return {name,endDate,spreadsheetId:id,tab,fields,filterColumns,mappings,draft,smsEnabled:!draft&&smsEnabled,smsMode,smsTemplate,smsSenderId,...(body.syncTime!==undefined?{syncTime:body.syncTime}:{}),enabled:!draft&&body.enabled===true,emailEnabled:!draft&&body.emailEnabled===true,emailSubject:override.subject,emailHtml:override.html,...(body.emailSenderName!==undefined?{emailSenderName:validateSenderName(body.emailSenderName)}:{})};
 }
 router.post('/',safe(async(req,res)=>res.status(201).json(await RegistrationIntegration.create({...await config(req.body),scheduleConfiguredAt:new Date()}))));
 router.put('/:id',safe(async(req,res)=>{

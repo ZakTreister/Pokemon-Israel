@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import {validRegistrationEndDate} from '../../shared/registrationEndDate.js';
 import {DEFAULT_SYNC_TIME,validSyncTime} from '../services/registrationSchedule.js';
 const ruleSchema=new mongoose.Schema({column:{type:String,required:true},values:{type:[String],required:true}},{_id:false});
 const mappingSchema=new mongoose.Schema({tournamentId:{type:mongoose.Schema.Types.ObjectId,ref:'Tournament',default:null},rules:{type:[ruleSchema],default:[]}},{_id:false});
@@ -8,6 +9,8 @@ const integrationSchema=new mongoose.Schema({
  smsEnabled:{type:Boolean,default:false},smsMode:{type:String,enum:['manual','fallback','both'],default:'manual'},smsTemplate:{type:String,default:''},smsSenderId:{type:String,default:''},
  filterColumns:[String],mappings:[mappingSchema],enabled:{type:Boolean,default:false},draft:{type:Boolean,default:false},
  deletedAt:Date,emailEnabled:{type:Boolean,default:false},emailSenderName:{type:String,default:''},emailSubject:{type:String,default:''},emailHtml:{type:String,default:''},
+ // Existing records without an end date remain readable; all configuration writes require one.
+ endDate:{type:String,validate:{validator:validRegistrationEndDate,message:'תאריך סיום אינו תקין'}},
  syncTime:{type:String,default:DEFAULT_SYNC_TIME,validate:{validator:validSyncTime,message:'שעת סנכרון אינה תקינה'}},
  scheduleConfiguredAt:Date,lastScheduledDay:String,lastScheduledAttemptAt:Date,lastScheduledRunAt:Date,
  lastRunAt:Date,lastSummary:{type:mongoose.Schema.Types.Mixed,default:null},

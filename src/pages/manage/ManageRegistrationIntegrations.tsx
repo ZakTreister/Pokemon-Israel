@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react';
+import {validRegistrationEndDate} from '../../../shared/registrationEndDate.js';
 import {useNavigate,useParams} from 'react-router-dom';
 import api from '../../services/api';
 import {requestError} from '../../utils/requestError';
@@ -11,7 +12,7 @@ import RegistrationEmailTemplateFields,{type EmailTemplate} from '../../features
 type Fields={fullName:string;city:string;email:string;phone:string};
 type Rule={column:string;values:string[]};
 type Mapping={tournamentId:string|null;rules:Rule[]};
-export type Integration={_id?:string;name:string;spreadsheetId:string;tab:string;fields:Fields;filterColumns:string[];mappings:Mapping[];enabled:boolean;syncTime?:string;lastScheduledRunAt?:string;smsEnabled?:boolean;smsMode?:'manual'|'fallback'|'both';smsTemplate?:string;smsSenderId?:string;emailEnabled?:boolean;emailSenderName?:string;emailSubject?:string;emailHtml?:string;draft?:boolean;lastRunAt?:string;lastSummary?:Record<string,number>};
+export type Integration={_id?:string;name:string;spreadsheetId:string;tab:string;fields:Fields;filterColumns:string[];mappings:Mapping[];enabled:boolean;endDate?:string;syncTime?:string;lastScheduledRunAt?:string;smsEnabled?:boolean;smsMode?:'manual'|'fallback'|'both';smsTemplate?:string;smsSenderId?:string;emailEnabled?:boolean;emailSenderName?:string;emailSubject?:string;emailHtml?:string;draft?:boolean;lastRunAt?:string;lastSummary?:Record<string,number>};
 type Inspection={tabs:string[];columns:string[];values:Record<string,string[]>;canEdit?:boolean|null};
 type Tournament={_id:string;title:string;date:string};
 type TicketCursor={through:string;after:string};
@@ -19,11 +20,11 @@ type TicketResult={sent:number;failed:number;uncertain:number;skipped:number;rem
 type TicketCounts={pending:number;sent:number;failed:number;uncertain:number;retryable:number;smsPending:number;smsSent:number;smsFailed:number;smsUncertain:number;smsFallbackPending:number;review:number;history:number};
 type Registration={_id:string;emailMissing?:boolean;whatsappAvailable?:boolean;fullName:string;city:string;state:string;reason:string;playerId?:{_id:string;firstName:string;lastName:string;city?:string}|null;tournamentId?:{_id:string;title:string;date:string}|null;sourceNeedsReview?:boolean;sourceMissing?:boolean;proposedName?:string;proposedCity?:string;proposedTournamentId?:{_id:string;title:string};smsStatus?:string;smsSentAt?:string;smsError?:string;emailStatus:string;emailSentAt?:string;emailError?:string;candidates:{id:string;name:string;city:string;active?:boolean}[]};
 const base='/api/registration-integrations';
-const empty=():Integration=>({name:'',spreadsheetId:'',tab:'',fields:{fullName:'',city:'',email:'',phone:''},filterColumns:[],mappings:[],enabled:false,smsEnabled:false,smsMode:'manual',smsTemplate:'כרטיס הכניסה של {{playerName}} לטורניר: {{ticketUrl}}',smsSenderId:'',syncTime:'03:00',emailEnabled:false,emailSenderName:'',emailSubject:'',emailHtml:'',draft:true});
+const empty=():Integration=>({name:'',spreadsheetId:'',tab:'',fields:{fullName:'',city:'',email:'',phone:''},filterColumns:[],mappings:[],enabled:false,endDate:'',smsEnabled:false,smsMode:'manual',smsTemplate:'כרטיס הכניסה של {{playerName}} לטורניר: {{ticketUrl}}',smsSenderId:'',syncTime:'03:00',emailEnabled:false,emailSenderName:'',emailSubject:'',emailHtml:'',draft:true});
 const inputClass='w-full border rounded-md p-2 bg-background';
 const labels:Record<string,string>={read:'שורות שנקראו',registered:'רישומים חדשים',existing:'כבר רשומים',review:'דורשים בדיקה',unmapped:'ללא מיפוי',failed:'נכשלו',removed:'הוסרו ידנית',emailsSent:'מיילים שנשלחו',emailsFailed:'מיילים שלא נשלחו',emailsPending:'מיילים ממתינים',citiesFilled:'ערים שהושלמו',smsSent:'SMS התקבלו בשירות',smsFailed:'SMS נכשלו'};
 const listPath='/manage/integrations';
-const hasCompleteConfig=(f:Integration)=>!!(f.name.trim()&&f.spreadsheetId.trim()&&f.tab&&f.fields.fullName&&f.filterColumns.length&&f.mappings.length&&f.mappings.every(m=>m.tournamentId&&m.rules.some(r=>r.values.length)));
+const hasCompleteConfig=(f:Integration)=>!!(validRegistrationEndDate(f.endDate)&&f.name.trim()&&f.spreadsheetId.trim()&&f.tab&&f.fields.fullName&&f.filterColumns.length&&f.mappings.length&&f.mappings.every(m=>m.tournamentId&&m.rules.some(r=>r.values.length)));
 export default function ManageRegistrationIntegrations(){
  const {id='new'}=useParams();
  return <IntegrationEditor key={id} id={id}/>;
@@ -38,7 +39,10 @@ function IntegrationEditor({id}:{id:string}){
  const [search,setSearch]=useState(''),[filterTournament,setFilterTournament]=useState(''),[filterStatus,setFilterStatus]=useState(''),[testPhone,setTestPhone]=useState('');
  const [whatsappLink,setWhatsAppLink]=useState<{registrationId:string;url:string}|null>(null);
  const [ticketProgress,setTicketProgress]=useState<{processed:number;total:number}|null>(null);
- const requestInspection=async(f:Integration)=>(await api.post<Inspection>(base+'/inspect',{spreadsheet:f.spreadsheetId,tab:f.tab,filterColumns:f.filterColumns,privateColumns:[f.fields.fullName,f.fields.email,f.fields.phone]},{timeout:60000})).data;
+ const requestInspection=async(f:Integration)=>{
+   if(!validRegistrationEndDate(f.endDate))throw new Error('יש לבחור תאריך סיום תקין לפני בדיקת החיבור');
+   return (await api.post<Inspection>(base+'/inspect',{endDate:f.endDate,spreadsheet:f.spreadsheetId,tab:f.tab,filterColumns:f.filterColumns,privateColumns:[f.fields.fullName,f.fields.email,f.fields.phone]},{timeout:60000})).data;
+ };
  const inspect=async(f:Integration)=>setInspection(await requestInspection(f));
  const loadRecords=async(recordId:string)=>{
    const [records,counts]=await Promise.all([api.get<Registration[]>(base+'/'+recordId+'/registrations'),api.get<TicketCounts>(base+'/'+recordId+'/ticket-counts')]);
@@ -54,7 +58,7 @@ function IntegrationEditor({id}:{id:string}){
          if(!active)return;
          setForm(f);setSummary(f.lastSummary||null);setLoaded(true);
          try{const [records,counts]=await Promise.all([api.get<Registration[]>(base+'/'+id+'/registrations'),api.get<TicketCounts>(base+'/'+id+'/ticket-counts')]);if(active){setRegistrations(records.data);setTicketCounts(counts.data);}}catch(e){if(active)setError(requestError(e));}
-         if(f.spreadsheetId)try{const data=await requestInspection(f);if(active)setInspection(data);}catch(e){if(active)setError(requestError(e));}
+         if(f.spreadsheetId&&validRegistrationEndDate(f.endDate))try{const data=await requestInspection(f);if(active)setInspection(data);}catch(e){if(active)setError(requestError(e));}
        }
        const {data:template}=await api.get<EmailTemplate>(base+'/email-template');if(active)setDefaultTemplate(template);
        const {data}=await api.get<Tournament[]>(base+'/tournaments');
@@ -70,6 +74,7 @@ function IntegrationEditor({id}:{id:string}){
  const setRule=(i:number,column:string,values:string[])=>mapping(i,{rules:[...form.mappings[i].rules.filter(r=>r.column!==column),...(values.length?[{column,values}]:[])]});
  const ready=hasCompleteConfig(form);
  const save=async(close=false)=>{
+   if(!validRegistrationEndDate(form.endDate))throw new Error('יש לבחור תאריך סיום תקין');
    if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(form.syncTime??'03:00'))throw new Error('יש לבחור שעת סנכרון תקינה');
    const draft=!ready;
    const payload={...form,draft,enabled:!draft&&form.enabled&&inspection.canEdit===true};
@@ -168,8 +173,8 @@ function IntegrationEditor({id}:{id:string}){
  const override=!!(form.emailSubject||form.emailHtml);
  const emailTemplate=override?{subject:form.emailSubject||'',html:form.emailHtml||'',senderName:form.emailSenderName||''}:defaultTemplate?{...defaultTemplate,senderName:form.emailSenderName||''}:null;
  const saveActions=()=> <div className="flex flex-wrap gap-2">
-   <Button disabled={busy||emailBusy||!form.name.trim()} onClick={()=>void run(()=>save())}>שמור</Button>
-   <Button variant="outline" disabled={busy||emailBusy||!form.name.trim()} onClick={()=>void run(()=>save(true))}>שמור וסגור</Button>
+   <Button disabled={busy||emailBusy||!form.name.trim()||!validRegistrationEndDate(form.endDate)} onClick={()=>void run(()=>save())}>שמור</Button>
+   <Button variant="outline" disabled={busy||emailBusy||!form.name.trim()||!validRegistrationEndDate(form.endDate)} onClick={()=>void run(()=>save(true))}>שמור וסגור</Button>
  </div>;
  return <div className="space-y-4" dir="rtl">
  <h2 className="text-2xl font-bold">{creating?'אינטגרציה חדשה':'עריכת אינטגרציה'}</h2>
@@ -178,20 +183,22 @@ function IntegrationEditor({id}:{id:string}){
  {loading?<p role="status">טוען אינטגרציה...</p>:loaded&&<>
  {saveActions()}
  {ready&&form.draft&&<p className="text-sm text-muted-foreground">האינטגרציה תצא ממצב טיוטה לאחר השמירה. סנכרון אוטומטי יופעל רק אם האפשרות מסומנת.</p>}
- {!ready&&<p className="text-sm text-muted-foreground">ההגדרות אינן מלאות. לאחר הזנת שם, השמירה תיצור טיוטה באופן אוטומטי. לאחר השלמת ההגדרות ושמירה, ניתן יהיה לסנכרן.</p>}
+ {!ready&&<p className="text-sm text-muted-foreground">ההגדרות אינן מלאות. לאחר הזנת שם ותאריך סיום, השמירה תיצור טיוטה באופן אוטומטי. לאחר השלמת ההגדרות ושמירה, ניתן יהיה לסנכרן.</p>}
  <fieldset disabled={busy} className="space-y-4">
  <Card className="p-4 space-y-3">
  <label className="block">שם האינטגרציה<input className={inputClass} value={form.name} onChange={e=>patch({name:e.target.value})}/></label>
  <label className="block">כתובת או מזהה Google Sheets<input dir="ltr" className={inputClass} value={form.spreadsheetId} onChange={e=>{patch({spreadsheetId:e.target.value,tab:'',fields:empty().fields,filterColumns:[],mappings:[]});setInspection({tabs:[],columns:[],values:{}});}}/></label>
- <Button variant="outline" onClick={()=>void run(()=>inspect(form))}>בדוק חיבור וטען לשוניות</Button>
+ <label className="block">תאריך סיום <span aria-hidden="true">*</span><input aria-label="תאריך סיום" type="date" required dir="ltr" className={inputClass} value={form.endDate??''} onChange={e=>patch({endDate:e.target.value})}/></label>
+ <p className="text-sm text-muted-foreground">הסנכרון האוטומטי יושבת בניסיון הסנכרון הראשון לאחר תאריך הסיום (שעון ישראל).</p>
+ <Button variant="outline" disabled={!validRegistrationEndDate(form.endDate)} onClick={()=>void run(()=>inspect(form))}>בדוק חיבור וטען לשוניות</Button>
  {inspection.canEdit===true&&<p role="status" className="text-sm text-green-700">הרשאת קריאה ועריכה תקינה</p>}
  {inspection.canEdit===false&&<p role="alert" className="text-sm text-destructive">אין הרשאת עריכה בגיליון. לא ניתן להפעיל אינטגרציה עד שחשבון השירות יקבל הרשאת Editor.</p>}
- <label className="block">לשונית מקור<select className={inputClass} value={form.tab} onChange={e=>{const next={...form,tab:e.target.value,fields:empty().fields,filterColumns:[],mappings:[]};setDirty(true);setForm(next);setInspection(v=>({...v,columns:[],values:{}}));void run(()=>inspect(next));}}><option value="">בחר לשונית</option>{[...new Set([...inspection.tabs,form.tab].filter(Boolean))].map(t=><option key={t}>{t}</option>)}</select></label>
+ <label className="block">לשונית מקור<select className={inputClass} disabled={!validRegistrationEndDate(form.endDate)} value={form.tab} onChange={e=>{const next={...form,tab:e.target.value,fields:empty().fields,filterColumns:[],mappings:[]};setDirty(true);setForm(next);setInspection(v=>({...v,columns:[],values:{}}));void run(()=>inspect(next));}}><option value="">בחר לשונית</option>{[...new Set([...inspection.tabs,form.tab].filter(Boolean))].map(t=><option key={t}>{t}</option>)}</select></label>
  <h3 className="font-bold">מיפוי עמודות</h3>
  {([['fullName','שם מלא'],['city','עיר'],['email','עמודת מייל (נקראת בזמן השליחה בלבד)'],['phone','עמודת טלפון (נקראת בזמן השליחה בלבד)']] as const).map(([k,label])=><label key={k} className="block">{label}<select className={inputClass} value={form.fields[k]||''} onChange={e=>patch({fields:{...form.fields,[k]:e.target.value}})}><option value="">לא הוגדר</option>{[...new Set([...inspection.columns,form.fields[k]].filter(Boolean))].map(c=><option key={c}>{c}</option>)}</select></label>)}
  <h3 className="font-bold">עמודות סינון</h3>
  <div className="grid gap-2 sm:grid-cols-2">{[...new Set([...inspection.columns,...form.filterColumns])].filter(c=>!Object.values(form.fields).includes(c)&&!/mail|phone|טלפון|מייל|דוא.?ל|נייד/i.test(c)).map(c=><label key={c} className="flex gap-2 items-center"><input type="checkbox" checked={form.filterColumns.includes(c)} onChange={e=>patch({filterColumns:e.target.checked?[...form.filterColumns,c]:form.filterColumns.filter(x=>x!==c),mappings:form.mappings.map(m=>({...m,rules:m.rules.filter(r=>e.target.checked||r.column!==c)}))})}/>{c}</label>)}</div>
- <Button variant="outline" onClick={()=>void run(()=>inspect(form))}>טען ערכי סינון מהגיליון</Button>
+ <Button variant="outline" disabled={!validRegistrationEndDate(form.endDate)} onClick={()=>void run(()=>inspect(form))}>טען ערכי סינון מהגיליון</Button>
  </Card>
  <Card className="p-4 space-y-3"><h3 className="font-bold">מיפויים לטורנירים</h3>
  {form.mappings.map((m,i)=><div key={i} className="border rounded-lg p-3 space-y-3">
