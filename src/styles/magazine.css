@@ -132,3 +132,16 @@
   .cs-mag-hero-art{min-height:0;aspect-ratio:1.58}
   .cs-mag-hero-copy{border-inline-start:0;border-top:5px solid #ffd323}
 }
+
+/* Neutral loading surfaces: keep the magazine geometry, not its decorative colors. */
+.cs-loading-skeleton{background:#fff;border-radius:8px}
+.cs-loading-skeleton .cs-loading-shape{background:#e5e7eb}
+.cs-loading-skeleton .cs-loading-hero{background:#fff;border:1px solid #f3f4f6;box-shadow:none}
+.cs-loading-skeleton .cs-loading-hero .cs-mag-hero-art{background:#e5e7eb;border-radius:8px}
+.cs-loading-skeleton .cs-loading-hero .cs-mag-hero-copy{background:#fff;border:0}
+.cs-loading-skeleton .cs-loading-hero .cs-mag-hero-copy:before,.cs-loading-skeleton .cs-loading-hero .cs-mag-hero-copy:after{display:none}
+.dark .cs-loading-skeleton,.dark .cs-loading-skeleton .cs-loading-hero,.dark .cs-loading-skeleton .cs-loading-hero .cs-mag-hero-copy{background:#171717}
+.dark .cs-loading-skeleton .cs-loading-shape,.dark .cs-loading-skeleton .cs-loading-hero .cs-mag-hero-art{background:#404040}
+.dark .cs-loading-skeleton .cs-loading-hero{border-color:#262626}
+@keyframes cs-loading-breathe{0%,100%{opacity:1}50%{opacity:.68}}
+@media(prefers-reduced-motion:no-preference){.cs-loading-skeleton .cs-loading-shape{animation:cs-loading-breathe 2.2s ease-in-out infinite}}
