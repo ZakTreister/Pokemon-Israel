@@ -11,7 +11,7 @@ import type {LeagueRow} from '../../../services/allStars';
 import type {EventSummary} from '../../../types/event';
 function Upcoming({events,allStars,loading,error}:{events:EventSummary[];allStars?:boolean;loading:boolean;error:string}){
  return <div className="space-y-3 min-w-0"><h3 className="text-xl font-bold">{allStars?'מפגשי נבחרות ואירועים קרובים':'טורנירים ואירועים קרובים'}</h3>
- {loading?<p role="status">טוען אירועים...</p>:error?<p role="alert">{error}</p>:events.length?<ContentSwiper variant="media" label={allStars?'אירועי אולסטארז קרובים':'אירועי ילדים קרובים'}>{events.map(ev=><MagazineStory key={ev.id} to={'/events/'+ev.id} title={ev.title} image={eventImage(ev)} label={ev.startDate?new Date(ev.startDate).toLocaleDateString('he-IL',{timeZone:'Asia/Jerusalem'}):'אירוע'} tone={allStars?'purple':'blue'}/>)}</ContentSwiper>:<p className="text-muted-foreground">אירועים קרובים יופיעו לאחר פרסומם.</p>}
+ {loading?<p role="status">טוען אירועים...</p>:error?<p role="alert">{error}</p>:events.length?<ContentSwiper variant="media" label={allStars?'אירועי אולסטארז קרובים':'אירועי ילדים קרובים'}>{events.map(ev=><MagazineStory key={ev.id} to={'/events/'+ev.id} title={ev.title} image={eventImage(ev)} label={ev.startDate?new Date(ev.startDate).toLocaleDateString('he-IL',{timeZone:'Asia/Jerusalem'}):'אירוע'} tone={allStars?'purple':'blue'} actionLabel="לפרטי האירוע"/>)}</ContentSwiper>:<p className="text-muted-foreground">אירועים קרובים יופיעו לאחר פרסומם.</p>}
  <Link className="font-bold" to={allStars?'/all-stars#matches':'/tournaments'}>{allStars?'לכל מפגשי הנבחרות':'לכל האירועים'} ←</Link>
  </div>;
 }

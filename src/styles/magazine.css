@@ -81,3 +81,5 @@
 .cs-mag-story-compact .cs-mag-story-caption:before{display:none}
 .cs-mag-story-compact .cs-mag-card-art{min-height:76px}
 @media(max-width:640px){.cs-mag-briefs{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-bottom:18px}.cs-mag-briefs>.cs-mag-story-wrap{flex:0 0 78%;scroll-snap-align:start}.cs-mag-briefs .cs-mag-story-compact{min-height:88px}}
+
+.cs-mag-story-action{display:block;padding:8px 12px 10px;color:var(--mag-ink);font-size:.875rem;font-weight:700;text-decoration:underline;text-underline-offset:3px}

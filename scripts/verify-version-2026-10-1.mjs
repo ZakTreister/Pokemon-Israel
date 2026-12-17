@@ -471,7 +471,14 @@ try {
   await mount(router(el(Events)));
   assert.equal(renderer.root.findAllByType('article').length,1);
   assert.equal(renderer.root.findAllByType('img').length,0);
-  assert.ok(renderer.root.findAllByType('a').some(link => link.props.href === '/events/event' && text(link) === 'למשחקים ולעדכונים'));
+  // Approved magazine redesign: the entire card is the link, not a separate button.
+  const eventCard=renderer.root.findByType('article');
+  const eventLink=eventCard.findByType('a');
+  assert.equal(eventLink.props.href,'/events/event');
+  assert.ok(eventLink.props.className.includes('cs-mag-story'));
+  assert.equal(text(eventLink.findByType('h3')),'אירוע נבחרות');
+  assert.equal(text(eventLink.findByProps({className:'cs-mag-story-action'})),'למשחקים ולעדכונים');
+  assert.equal(eventCard.findAllByType('a').length,1,'one destination for the entire card');
   assert.ok(!button('מחק'));
   unmount();
   const { publicTeams } = await load('services/publicTeams.ts');

@@ -18,7 +18,7 @@ export default function TournamentsPage(){
  <nav aria-label="סינון אירועים" className="flex flex-wrap gap-2">{([['all','הכול'],['club','אירועי הליגה הישראלית'],['all_stars','אירועי האולסטארז']] as const).map(([key,label])=><Button key={key} variant={category===key?'secondary':'outline'} onClick={()=>{setCategory(key);setPage(1);}}>{label}</Button>)}</nav>
  {error&&<p role="alert" className="text-destructive">{error}</p>}
  {loading?<p role="status">טוען אירועים...</p>:<div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
- {items.map(ev=><MagazineStory key={ev.id} title={ev.title} image={eventImage(ev)} to={'/events/'+ev.id} label={(ev.category==='club'?'חוגים':'אולסטארז')+(ev.startDate?' · '+new Date(ev.startDate).toLocaleDateString('he-IL'):'')} tone={ev.category==='all_stars'?'purple':'blue'} description={ev.description}/>)}</div>}
+ {items.map(ev=><MagazineStory key={ev.id} title={ev.title} image={eventImage(ev)} to={'/events/'+ev.id} label={(ev.category==='club'?'חוגים':'אולסטארז')+(ev.startDate?' · '+new Date(ev.startDate).toLocaleDateString('he-IL'):'')} tone={ev.category==='all_stars'?'purple':'blue'} description={ev.description} actionLabel={ev.category==='all_stars'?'למשחקים ולעדכונים':/מחנ[הו]/.test(ev.title)?'לפרטי המחנה ולהרשמה':/טורניר/.test(ev.title)?'לפרטי הטורניר ולהרשמה':'לפרטי האירוע'}/>)}</div>}
  {!loading&&!items.length&&!error&&<p>עדיין אין אירועים בסינון זה.</p>}
  <Pagination page={page} totalPages={pages} total={total} onChange={setPage} busy={loading}/>
  </div></div>;
