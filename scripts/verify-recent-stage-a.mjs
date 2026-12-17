@@ -220,7 +220,15 @@ try {
   unmount();
   const { default: PublicUpdateCard }=await load('features/updates/components/PublicUpdateCard.tsx');
   await mount(router(el(PublicUpdateCard,{update:coverUpdate,full:true})));
-  assert.deepEqual(renderer.root.findAllByType('img').map(img=>img.props.src),['/cover.jpg','/second.jpg']);
+  assert.deepEqual(renderer.root.findAllByType('img').map(img=>img.props.src),['/second.jpg']);
+  unmount();
+  await mount(router(el(PublicUpdateCard,{update:coverUpdate})));
+  assert.equal(renderer.root.findByType('img').props.src,'/cover.jpg');
+  unmount();
+  const inlineUpdate={...coverUpdate,image:undefined,mediaItems:[],descriptionHtml:'<p>תוכן הידיעה</p><img src="https://cdn.example.test/inline.jpg" alt="תמונה">'};
+  await mount(router(el(PublicUpdateCard,{update:inlineUpdate,full:true})));
+  assert.equal(renderer.root.findAllByType('img').length,0,'Expanded article must not add a cover outside its HTML');
+  assert.ok(renderer.root.findAll(node=>typeof node.props.dangerouslySetInnerHTML?.__html==='string').some(node=>node.props.dangerouslySetInnerHTML.__html.includes('https://cdn.example.test/inline.jpg')),'Original inline image must remain in HTML');
   unmount();
 
   const { default: UpdateCarouselMedia } = await load('components/media/UpdateCarouselMedia.tsx');

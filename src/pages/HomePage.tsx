@@ -36,7 +36,7 @@ export default function HomePage(){
  useEffect(()=>{let active=true;if(!extraIds){setExtraEvents([]);return;}Promise.all(extraIds.split(',').map(id=>eventsService.get(id).catch(()=>null))).then(rows=>{if(active)setExtraEvents(rows.filter((row):row is NonNullable<typeof row>=>!!row));});return()=>{active=false};},[extraIds]);
  useEffect(()=>{let active=true;dispatch(fetchUpdates());
   Promise.all([eventsService.list({category:'club',pageSize:16}),eventsService.list({category:'all_stars',pageSize:16})]).then(([a,b])=>{if(active)setEvents([...a.items,...b.items]);}).catch(e=>{if(active)setEventsError(requestError(e));}).finally(()=>{if(active)setEventsLoading(false);});
-  getNationalRankings({pageSize:3}).then(r=>{if(active)setLeaders(r.rankings);}).catch(e=>{if(active)setLeadersError(requestError(e));}).finally(()=>{if(active)setLeadersLoading(false);});
+  getNationalRankings({pageSize:6}).then(r=>{if(active)setLeaders(r.rankings);}).catch(e=>{if(active)setLeadersError(requestError(e));}).finally(()=>{if(active)setLeadersLoading(false);});
   publicTeams.list().then(t=>{if(active)setTeams(t);}).catch(e=>{if(active)setError(requestError(e));});
   allStarsService.overview().then(o=>{if(active)setOverview(o);}).catch(e=>{if(active)setStandingsError(requestError(e));}).finally(()=>{if(active)setStandingsLoading(false);});
   return()=>{active=false};
