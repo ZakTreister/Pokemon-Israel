@@ -282,6 +282,9 @@ try {
   unmount();
   await act(async()=>{renderer=TestRenderer.create(el(MemoryRouter,{future:{v7_startTransition:true,v7_relativeSplatPath:true}},el(LeagueSections,{leaders:[],standings:[],events:[],error:'',leadersLoading:true,eventsLoading:true,standingsLoading:true})));});
   assert.ok(JSON.stringify(renderer.toJSON()).includes('טוען דירוג...'));
+  const busySkeletons=renderer.root.findAll(node=>node.type==='div'&&node.props['aria-busy']===true&&node.props.role==='status');
+  assert.equal(busySkeletons.length,5);
+  assert.ok(busySkeletons.every(node=>node.findAll(child=>typeof child.props.className==='string'&&child.props.className.includes('motion-safe:animate-pulse')).length>0));
   assert.ok(!JSON.stringify(renderer.toJSON()).includes('הדירוג יופיע כשיהיו תוצאות'));
   assert.ok(!JSON.stringify(renderer.toJSON()).includes('אירועים קרובים יופיעו לאחר פרסומם'));
   unmount();
