@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../ui/LoadingSkeleton';
 import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {publicTeams} from '../../services/publicTeams';
@@ -26,6 +27,6 @@ export default function AllStarsTeamsSection({teams:provided,favorite:providedFa
  return <section id="choose-team" className="container py-10 scroll-mt-24 space-y-4">
   <SectionHeading icon={<LeagueLogo league="allStars" decorative className="size-10" fallback={<Shield size={22}/>}/>} title="איזו נבחרת אתם מעודדים?" subtitle="ליגת האולסטארז · נבחרות למתקדמים"/>
   <Link to="/all-stars" className="block font-bold text-purple-700 dark:text-purple-300">לכל הנבחרות והדירוגים ←</Link>
-  {error||loadError?<p role="alert">{error||loadError}</p>:rows===null?<p role="status">טוען נבחרות...</p>:!rows.length?<p>נבחרות יופיעו כאן לאחר פתיחתן.</p>:<TeamFanCards teams={rows} favorite={providedFavorite??ownFavorite}/>}
+  {error||loadError?<p role="alert">{error||loadError}</p>:rows===null?<LoadingSkeleton label="טוען נבחרות..." variant="team" count={4}/>:!rows.length?<p>נבחרות יופיעו כאן לאחר פתיחתן.</p>:<TeamFanCards teams={rows} favorite={providedFavorite??ownFavorite}/>}
  </section>;
 }
