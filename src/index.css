@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&family=Secular+One&display=swap');
+@import './styles/magazine.css';
 @font-face {
   font-family: 'Rubik';
   font-style: normal;
@@ -37,8 +39,8 @@
     --cs-white: #ffffff;
     --cs-ink: #0a1938;
     --cs-muted: #687595;
-    --cs-bg: #eef4fb;
-    --cs-bg-light: #f7faff;
+    --cs-bg: #f0f1f4;
+    --cs-bg-light: #f7f7f8;
     --cs-line: #d9e5f2;
     --color-fire: 0 84% 63%;
     --color-water: 210 100% 60%;
@@ -50,7 +52,7 @@
     --color-dragon: 258 96% 64%;
     --color-dark: 240 12% 18%;
 
-    --background: 212 62% 96%;
+    --background: 220 12% 95%;
     --foreground: 222 70% 12%;
 
     --card: 0 0% 100%;
@@ -129,7 +131,8 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground font-rubik antialiased;
+    @apply bg-background text-foreground antialiased;
+    font-family: 'Heebo', 'Rubik', Arial, sans-serif;
   }
   h1,
   h2,
@@ -138,6 +141,8 @@
   h5,
   h6 {
     @apply font-bold tracking-tight;
+    font-family: 'Secular One', 'Heebo', 'Rubik', sans-serif;
+    font-weight: 400;
   }
 }
 
@@ -197,7 +202,7 @@
 
 @layer base {
   body {
-    background-image: linear-gradient(var(--cs-bg-light), var(--cs-bg));
+    background-image: none;
   }
   .dark body {
     background-image: none;
@@ -236,18 +241,10 @@
     clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
   }
   .cs-card-frame {
-    filter: drop-shadow(0 14px 17px rgba(6, 26, 69, 0.18));
+    filter: none;
   }
   .cs-public-card {
-    border-radius: 0;
-    clip-path: polygon(
-      14px 0,
-      100% 0,
-      100% calc(100% - 14px),
-      calc(100% - 14px) 100%,
-      0 100%,
-      0 14px
-    );
+    border-radius: 10px;
   }
   .cs-stat {
     position: relative;

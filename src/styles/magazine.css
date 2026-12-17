@@ -1,0 +1,64 @@
+/* CardSchool editorial visual language; UI content remains real, selectable and responsive. */
+.cs-mag-home,.cs-mag-hero,.cs-mag-story,.cs-mag-league,.cs-mag-news-article{--mag-ink:#0a1541;--mag-blue:#075bc0;--mag-yellow:#ffdb22;--mag-purple:#54218b;--mag-red:#bc2436;--mag-paper:#fff}
+.cs-mag-header{border-bottom:4px solid #ffd323;box-shadow:none}
+.cs-mag-header .cs-nav-link[aria-current="page"]{background:#ffd323;color:#0a1541;border-radius:2px;clip-path:polygon(5% 0,100% 0,95% 100%,0 100%)}
+.cs-mag-wordmark{position:relative;isolation:isolate;font-style:italic;white-space:nowrap}
+.cs-mag-wordmark:after{content:'';position:absolute;inset:auto 0 0 0;height:5px;background:#ffd323;transform:skewX(-20deg) rotate(-2deg);z-index:-1}
+.cs-mag-cover{padding-top:16px}
+.cs-mag-home .cs-ticker{background:#0a1541}
+.cs-mag-hero{position:relative;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);min-width:0;min-height:320px;overflow:hidden;background:var(--mag-paper);border-bottom:6px solid var(--mag-yellow);color:var(--mag-ink);isolation:isolate}
+.cs-mag-hero-art{position:relative;min-width:0;min-height:320px;background:var(--mag-blue);overflow:hidden}
+.cs-mag-hero-art img{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:cover;object-position:var(--cs-focus,50% 50%)}
+.cs-mag-hero-copy{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;isolation:isolate;padding:clamp(22px,3vw,42px)}
+.cs-mag-hero-copy:before{content:'';position:absolute;inset:0 -13px 0 0;background:var(--mag-paper);z-index:-1;clip-path:polygon(0 0,100% 0,calc(100% - 13px) 100%,0 100%)}
+.cs-mag-hero-copy:after,.cs-mag-league:before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:radial-gradient(circle,currentColor 1.1px,transparent 1.5px);background-size:8px 8px;opacity:.18;mask-image:linear-gradient(115deg,#000,transparent 38%,transparent 78%,#000)}
+.cs-mag-tag{display:inline-block;background:#ffdb22;color:#0a1541;padding:4px 13px;font-weight:800;clip-path:polygon(7% 0,100% 0,93% 100%,0 100%);font-size:13px}
+.cs-mag-hero h1,.cs-mag-hero h3{font-family:'Secular One','Heebo',sans-serif;font-weight:400;line-height:1.06;letter-spacing:-.025em;font-size:clamp(2.15rem,4.5vw,4.25rem);margin:10px 0 12px;overflow-wrap:anywhere}
+.cs-mag-hero-description{font-size:clamp(1rem,1.35vw,1.2rem);font-weight:500;margin-bottom:16px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.cs-mag-action{display:inline-flex;align-items:center;gap:12px;min-height:44px;padding:9px 18px;color:#0a1541;background:#ffdb22;border:2px solid #0a1541;border-radius:4px;box-shadow:3px 3px 0 #0a1541;font-weight:800;margin-top:10px;transition:transform .18s}
+.cs-mag-action:hover{transform:translateY(-2px)}
+.cs-mag-section{padding-top:28px;padding-bottom:12px}
+.cs-mag-section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.cs-mag-ribbon{display:inline-block;max-width:100%;background:#ffdb22;color:#0a1541;padding:8px 20px 9px;transform:rotate(-1.2deg);border-bottom:4px solid #0a1541;clip-path:polygon(3% 0,100% 0,97% 100%,0 100%);font-size:clamp(1.5rem,3vw,2.35rem);line-height:1.15}
+.cs-mag-stories{display:grid;grid-template-columns:1.12fr 1fr 1fr .95fr;gap:12px}
+.cs-mag-story{--mag-accent:#075bc0;--mag-caption:#fff;min-width:0;display:flex;flex-direction:column;border-radius:5px;overflow:hidden;background:var(--mag-paper);color:var(--mag-ink);transition:transform .18s;box-shadow:0 2px 0 #0a1541}
+.cs-mag-story:hover{transform:translateY(-3px)}
+.cs-mag-story:focus-visible,.cs-mag-league:focus-visible,.cs-mag-action:focus-visible{outline:3px solid #1688f2;outline-offset:3px}
+.cs-mag-story.cs-mag-purple{--mag-accent:#54218b}
+.cs-mag-story.cs-mag-red{--mag-accent:#bc2436}
+.cs-mag-story.cs-mag-gold{--mag-accent:#ffdb22;--mag-caption:#0a1541}
+.cs-mag-story-art{position:relative;aspect-ratio:1.52;overflow:hidden;background:var(--mag-accent)}
+.cs-mag-story-art img{display:block;width:100%;height:100%;object-fit:cover}
+.cs-mag-story-art .cs-mag-tag{position:absolute;top:8px;inset-inline-start:8px;max-width:90%;font-size:12px;white-space:normal}
+.cs-mag-story-caption{position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px;flex:1;min-height:58px;padding:12px;background:var(--mag-accent);color:var(--mag-caption)}
+.cs-mag-story-caption h3{font-family:'Secular One','Heebo',sans-serif;font-size:clamp(1rem,1.6vw,1.35rem);line-height:1.25;overflow-wrap:anywhere}
+.cs-mag-story-description{padding:12px;font-size:.9rem;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cs-mag-card-art{display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-height:100px;isolation:isolate;background-image:radial-gradient(circle,#ffffff35 1.2px,transparent 1.5px);background-size:10px 10px;overflow:hidden}
+.cs-mag-card-art i{display:block;width:22%;max-width:140px;aspect-ratio:2/3;border:3px solid #fff;border-radius:7px;background:#0a1541;box-shadow:inset 0 0 0 5px #ffd323,0 2px 0 #0a1541;transform:rotate(-17deg);position:relative}
+.cs-mag-card-art i:nth-child(2){z-index:1;transform:rotate(0) scale(1.12);margin-inline:-6%}
+.cs-mag-card-art i:nth-child(3){transform:rotate(17deg)}
+.cs-mag-card-art i:after{content:'';position:absolute;inset:23% 17%;background:#ffd323;clip-path:polygon(50% 0,61% 36%,100% 50%,64% 61%,50% 100%,37% 64%,0 50%,36% 37%)}
+.cs-mag-hero-fallback{position:absolute;inset:0}
+.cs-mag-league{position:relative;min-height:176px;display:flex;align-items:center;gap:20px;padding:24px;overflow:hidden;isolation:isolate;color:#fff;border-bottom:5px solid #ffd323}
+.cs-mag-league-kids{background:#075bc0}
+.cs-mag-league-stars{background:#54218b}
+.cs-mag-league-logo{width:clamp(65px,10vw,126px);height:clamp(65px,10vw,126px);flex-shrink:0;object-fit:contain}
+.cs-mag-league h2{font-size:clamp(1.6rem,3vw,2.6rem);line-height:1.12;color:#fff}
+.cs-mag-league-cta{display:inline-block;margin-top:10px;padding:5px 12px;background:#ffdb22;color:#0a1541;font-weight:800;clip-path:polygon(5% 0,100% 0,95% 100%,0 100%)}
+.cs-mag-league:hover .cs-mag-league-cta{text-decoration:underline}
+.cs-mag-rank-table th,.cs-mag-rank-table td{padding:7px 9px;text-align:start}
+.cs-mag-rank-table thead{background:#0a1541;color:white}
+.cs-mag-rank-table tbody tr:nth-child(even){background:hsl(var(--muted))}
+.cs-mag-news-article{background:hsl(var(--card));border:1px solid hsl(var(--border));scroll-margin-top:100px}
+.cs-mag-news-heading{background:#075bc0;color:#fff;padding:12px 16px;font-family:'Secular One','Heebo',sans-serif;font-size:1.75rem}
+.cs-mag-page-hero{background-image:none!important;border-bottom:5px solid #ffd323}
+.dark .cs-mag-home,.dark .cs-mag-hero,.dark .cs-mag-story,.dark .cs-mag-league,.dark .cs-mag-news-article{--mag-paper:#13213a;--mag-ink:#f1f5f9}
+.dark .cs-mag-header .cs-mag-wordmark{color:#0a1541}
+.cs-mag-hero-small{display:flex;flex-direction:column;min-height:0}
+.cs-mag-hero-small .cs-mag-hero-art{min-height:0;aspect-ratio:1.58}
+.cs-mag-hero-small .cs-mag-hero-art img{object-position:var(--cs-focus-mobile,50% 50%)}
+.cs-mag-hero-small h3{font-size:2rem}
+.cs-mag-hero-small .cs-mag-hero-copy:before{inset:0;clip-path:none}
+@media(max-width:900px){.cs-mag-stories{grid-template-columns:repeat(2,minmax(0,1fr))}.cs-mag-hero{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}}
+@media(max-width:640px){.cs-mag-cover{padding-top:8px}.cs-mag-hero{display:flex;flex-direction:column;min-height:0}.cs-mag-hero-art{aspect-ratio:1.58;min-height:0}.cs-mag-hero-art img{object-position:var(--cs-focus-mobile,50% 50%)}.cs-mag-hero-copy{padding:20px}.cs-mag-hero-copy:before{inset:0;clip-path:none}.cs-mag-hero h1{font-size:clamp(2rem,9vw,3.4rem)}.cs-mag-section{padding-top:20px}.cs-mag-stories{gap:9px}.cs-mag-story-caption{padding:9px;min-height:52px}.cs-mag-league{min-height:142px;padding:18px;gap:14px}.cs-mag-ribbon{padding-inline:12px}.cs-mag-section-head>a{font-size:.85rem;white-space:nowrap}}
+@media(prefers-reduced-motion:reduce){.cs-mag-action,.cs-mag-story{transition:none}.cs-mag-action:hover,.cs-mag-story:hover{transform:none}}
