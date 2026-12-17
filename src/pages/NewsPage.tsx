@@ -22,6 +22,7 @@ export default function NewsPage() {
   return (
     <div>
       <PageHero
+        variant="light"
         title="חדשות הליגה"
         highlightWord="חדשות"
         subtitle="העדכונים וההכרזות של קהילת CardSchool"

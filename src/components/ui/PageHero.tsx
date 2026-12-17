@@ -1,6 +1,6 @@
-import { ReactNode } from 'react';
-import {LeagueLogo} from '../../features/siteSettings/LeagueLogo';
-import type {LeagueLogoKey} from '../../../shared/siteSettings';
+import type { ReactNode } from 'react';
+import { LeagueLogo } from '../../features/siteSettings/LeagueLogo';
+import type { LeagueLogoKey } from '../../../shared/siteSettings';
 import { cn } from '../../utils/cn';
 
 interface PageHeroProps {
@@ -13,77 +13,34 @@ interface PageHeroProps {
   className?: string;
 }
 
+/** Public interior-page title band. The homepage uses its photo-led magazine cover. */
 export function PageHero({
-  title,
-  league,
-  subtitle,
-  highlightWord,
-  children,
-  variant = 'dark',
-  className,
+  title, league, subtitle, highlightWord, children,
+  variant = 'dark', className,
 }: PageHeroProps) {
-  const allStars = variant === 'all-stars';
-  const dark = variant !== 'light';
-  const renderTitle = () => {
-    if (!highlightWord || !title.includes(highlightWord)) {
-      return title;
-    }
-    const parts = title.split(highlightWord);
-    return (
-      <>
-        {parts[0]}
-        <span className={allStars ? 'text-amber-300' : dark ? 'text-gold' : 'text-blue-500'}>
-          {highlightWord}
-        </span>
-        {parts[1]}
-      </>
-    );
-  };
-
+  const tone = variant === 'all-stars' ? 'purple' : variant === 'light' ? 'editorial' : 'kids';
+  const at = highlightWord ? title.indexOf(highlightWord) : -1;
   return (
-    <section
-      className={cn(
-        'relative overflow-hidden',
-        allStars
-          ? 'bg-purple-900 text-white cs-mag-page-hero'
-          : dark ? 'bg-hero-navy text-white cs-mag-page-hero' : 'bg-section-light text-foreground',
-        className,
-      )}
-    >
-      {dark && (
-        <>
-          <div className="absolute inset-0 halftone-dots opacity-40" />
-          <div className="absolute inset-0 diagonal-lines" />
-        </>
-      )}
-      <div
-        aria-hidden="true"
-        className="cs-hero-lightning absolute left-[12%] top-8 hidden h-36 w-16 bg-gold/15 md:block"
-      />
-      <div className="container relative py-12 md:py-16">
-        <div className="max-w-3xl">
-          {league&&<LeagueLogo league={league} decorative className="mb-4 h-20 sm:h-28 max-w-[14rem]"/>}
-          <p className={cn("mb-4 text-xs font-bold tracking-[.2em]", allStars ? "text-amber-300" : "text-blue-cyan")}>
-            CARDSCHOOL IL / POKÉMON TCG
-          </p>
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold leading-tight mb-4">
-            {renderTitle()}
-          </h1>
-          {subtitle && (
-            <p
-              className={cn(
-                'text-base md:text-lg mb-6',
-                allStars ? 'text-purple-100' : dark ? 'text-blue-200' : 'text-muted-foreground',
-              )}
-            >
-              {subtitle}
-            </p>
-          )}
-          {children && <div className="flex flex-wrap gap-3">{children}</div>}
+    <section className={cn('cs-mag-page-hero', 'cs-mag-page-hero--' + tone, className)}>
+      <div className="container cs-mag-page-hero-inner">
+        <div className="cs-mag-page-hero-heading">
+          {league && <LeagueLogo league={league} decorative className="cs-mag-page-hero-logo"/>}
+          <div className="cs-mag-page-hero-copy">
+            <h1>
+              {at >= 0 && highlightWord ? <>{title.slice(0,at)}<span className="cs-mag-page-hero-accent">{highlightWord}</span>{title.slice(at+highlightWord.length)}</> : title}
+            </h1>
+            {subtitle && <p className="cs-mag-page-hero-subtitle">{subtitle}</p>}
+            {children && <div className="cs-mag-page-hero-extra">{children}</div>}
+          </div>
+        </div>
+        <div className="cs-mag-page-hero-decoration" aria-hidden="true">
+          <span className="cs-mag-page-hero-dots"/>
+          <svg viewBox="0 0 100 100" fill="none" focusable="false">
+            {tone === 'purple' ? <path d="M50 6 62 35 94 38 70 58 77 90 50 73 23 90 30 58 6 38 38 35Z" fill="currentColor"/> : tone === 'kids' ? <path d="M58 4 12 59H43L32 96 89 40H56L72 4Z" fill="currentColor"/> : <><path d="M27 11 77 19 65 91 15 83Z" stroke="currentColor" strokeWidth="5"/><path d="M44 8 92 29 62 96" stroke="currentColor" strokeWidth="5"/><path d="M47 32 52 45 67 50 53 56 48 70 42 56 28 50 42 45Z" fill="currentColor"/></>}
+          </svg>
         </div>
       </div>
     </section>
   );
 }
-
 export default PageHero;
