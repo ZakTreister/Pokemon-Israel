@@ -45,14 +45,13 @@ export function PageHero({
       className={cn(
         'relative overflow-hidden',
         allStars
-          ? 'bg-gradient-to-br from-purple-950 via-purple-900 to-purple-800 text-white'
-          : dark ? 'bg-hero-navy text-white' : 'bg-section-light text-foreground',
+          ? 'bg-purple-900 text-white cs-mag-page-hero'
+          : dark ? 'bg-hero-navy text-white cs-mag-page-hero' : 'bg-section-light text-foreground',
         className,
       )}
     >
       {dark && (
         <>
-          <div aria-hidden="true" className={cn("absolute inset-0", allStars ? "bg-[radial-gradient(ellipse_at_80%_20%,rgba(251,191,36,0.12),transparent_50%)]" : "bg-hero-glow")} />
           <div className="absolute inset-0 halftone-dots opacity-40" />
           <div className="absolute inset-0 diagonal-lines" />
         </>

@@ -30,6 +30,7 @@ test('purpose namespaces and CloudFront URLs never turn private media into publi
   assert.throws(() => uploadNamespace('player-photo', 'quarterly'));
   assert.equal(uploadNamespace('player-deck', 'team'), 'public/players');
   assert.equal(uploadNamespace('update-image'), 'public/updates');
+  assert.equal(uploadNamespace('homepage-image'), 'public/homepage');
   assert.throws(() => uploadNamespace('export'));
   assert.throws(() => uploadNamespace('player-photo', 'admin'));
   assert.equal(

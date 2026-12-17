@@ -998,9 +998,13 @@ try {
     const upcomingLinks=upcomingCarousel.findAllByType('a');
     assert.deepEqual(upcomingLinks.map(a=>a.props.href),expectedLinks);
     for(const link of upcomingLinks){
-      const cards=link.findAllByType('div').filter(n=>n.props.className?.split(' ').includes('bg-card'));
-      assert.equal(cards.length,1);
-      assert.ok(cards[0].parent.props.className.includes('cs-card-frame'));
+      // Approved magazine cards replace the previous text-only Card wrapper.
+       assert.ok(link.props.className.includes('cs-mag-story'));
+       assert.equal(link.findAllByType('div').filter(n=>n.props.className==='cs-mag-story-art').length,1);
+       assert.equal(link.findAllByType('div').filter(n=>n.props.className==='cs-mag-story-caption').length,1);
+       assert.equal(link.findAllByType('h3').length,1);
+       assert.equal(text(link.findByProps({className:'cs-mag-story-action'})),'לפרטי האירוע');
+       assert.equal(link.findAllByType('a').length,1,'single clickable event card');
     }
   }
   assert.ok(homeApiRequests.includes('/api/all-stars/overview'));

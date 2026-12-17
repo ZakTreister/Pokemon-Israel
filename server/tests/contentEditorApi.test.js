@@ -32,6 +32,10 @@ test('OpenAPI documents authorized content operations and existing public reads'
  for(const path of ['/api/players','/api/users','/api/site-settings/management','/api/tournaments/management','/api/auth/profile','/api/media/players/'+id+'/photo'])
   assert.equal(editorRequestAllowed('GET',path),false,path);
  assert.equal(editorRequestAllowed('POST','/api/events'),false);
+ assert.equal(editorRequestAllowed('GET','/api/site-settings/homepage'),true);
+ assert.equal(editorRequestAllowed('PUT','/api/site-settings/homepage'),true);
+ assert.equal(editorRequestAllowed('PUT','/api/site-settings/management'),false);
+ assert.ok(contentUploadPurposes.includes('homepage-image'));
  assert.equal(editorRequestAllowed('DELETE','/api/updates/'+id),false);
  assert.equal(editorRequestAllowed('PUT','/api/events/'+id+'/tournaments/'+id),false);
  assert.equal(editorRequestAllowed('PUT','/api/events/not-an-id'),false);

@@ -80,7 +80,7 @@ export default function Header() {
     </>
   );
   return (
-    <header className="sticky top-0 z-40 border-b border-navy-700/10 bg-white/90 shadow-panel backdrop-blur-[15px]">
+    <header className="cs-mag-header sticky top-0 z-40 bg-white">
       <div className="container">
         <div className="flex min-h-[72px] items-center justify-between gap-3">
           <Link
@@ -89,11 +89,11 @@ export default function Header() {
             onClick={() => setIsMenuOpen(false)}
             aria-label="CardSchool — דף הבית"
           >
-            <LeagueLogo league={/^\/(all-stars|teams)(\/|$)/.test(location.pathname)?'allStars':'kids'} decorative className="h-12 w-12 shrink-0" fallback={<span className="flex h-10 w-10 items-center justify-center rounded-md bg-gold-gradient"><Zap size={24} fill="currentColor"/></span>}/>
+            <LeagueLogo league={/^\/(all-stars|teams)(\/|$)/.test(location.pathname)?'allStars':'kids'} decorative className="h-12 w-12 shrink-0" fallback={<span className="flex h-10 w-10 items-center justify-center rounded-md bg-gold"><Zap size={24} fill="currentColor"/></span>}/>
             <span>
               <span
                 dir="ltr"
-                className="block text-xl font-black tracking-tight"
+                className="cs-mag-wordmark block text-xl font-black tracking-tight"
               >
                 CardSchool<span className="text-blue-500"> IL</span>
               </span>
