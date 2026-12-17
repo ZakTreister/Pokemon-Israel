@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {defaultHomepage,selectHomeFeature,activeHomeConfig,eventIsCurrent,validHomeLink} from '../../shared/homepage.js';
+import {homepageFields} from '../services/homepageSettings.js';
+const today='2026-12-17',id='a'.repeat(24),other='b'.repeat(24);
+const past={id,status:'published',featured:true,startDate:'2026-12-08',endDate:'2026-12-12'};
+const next={id:other,status:'published',featured:false,startDate:'2026-12-20'};
+const news={id:other,title:'סיכום חנוכה',date:'2026-12-16',published:true,showInNews:true};
+test('automatic cover retires past featured event and uses actual news',()=>{
+ assert.equal(selectHomeFeature(defaultHomepage(),[past,next],[news],today).kind,'news');
+ assert.equal(selectHomeFeature(defaultHomepage(),[past],[],today).kind,'default');
+ assert.equal(selectHomeFeature(defaultHomepage(),[past,next],[],today).kind,'event');
+ assert.equal(selectHomeFeature(defaultHomepage(),[{...next,featured:true}],[news],today).kind,'event');
+ assert.equal(eventIsCurrent({...past,endDate:'2026-12-17'},today),true);
+});
+test('manual selection, expiration and publication fallback',()=>{
+ const config={...defaultHomepage(),mode:'event',id,expiresOn:today};
+ assert.equal(selectHomeFeature(config,[past],[news],today).kind,'event');
+ assert.equal(activeHomeConfig(config,'2026-12-18').mode,'auto');
+ assert.equal(selectHomeFeature(config,[{...past,status:'draft'}],[news],today).kind,'news');
+ assert.equal(selectHomeFeature({...config,mode:'news',id:other},[],[{...news,published:false}],today).kind,'default');
+});
+test('homepage configuration validates modes, references, focus and links',()=>{
+ assert.equal(homepageFields({...defaultHomepage(),mode:'news',id}).id,id);
+ assert.throws(()=>homepageFields({...defaultHomepage(),mode:'news',id:'bad'}));
+ assert.throws(()=>homepageFields({...defaultHomepage(),mode:'custom',title:'x',ctaText:'x',ctaUrl:'javascript:alert(1)'}));
+ assert.throws(()=>homepageFields({...defaultHomepage(),focusX:101}));
+ assert.throws(()=>homepageFields({...defaultHomepage(),expiresOn:'2026-02-30'}));
+ assert.throws(()=>homepageFields({...defaultHomepage(),items:[{kind:'news',id},{kind:'news',id}]}));
+ assert.equal(validHomeLink('//evil.example'),false);
+ assert.equal(validHomeLink('/news#update-x'),true);
+ assert.equal(validHomeLink('https://cardschool.co.il'),true);
+});

@@ -1,3 +1,4 @@
+import {defaultHomepage} from './homepage.js';
 import {STATIC_CONTENT_LINK_TARGETS,staticContentLinkTarget,isRetiredPublicPage} from './contentLinkTargets.js';
 export const LEAGUE_LOGOS=Object.freeze([
  {key:'kids',label:'לוגו ליגת הילדים',purpose:'league-kids-logo',entityId:'000000000000000000000002'},
@@ -15,7 +16,7 @@ export const FOOTER_ORDER=['/','/tournaments','/rankings','/all-stars','/news','
 export const TRAILING_PAGES=['/store','/birthday'];
 export function defaultSiteSettings(){
  const pages=STATIC_CONTENT_LINK_TARGETS.map(({path})=>({path,order:(HEADER_ORDER.indexOf(path)+1)*10,active:true,menu:['/rankings','/all-stars','/tournaments','/news','/store','/birthday'].includes(path),footer:['/','/tournaments','/rankings','/all-stars','/news','/store','/birthday'].includes(path)}));
- const settings={pages,contentPages:[],
+ const settings={pages,contentPages:[],homepage:defaultHomepage(),
  socials:SOCIAL_PLATFORMS.map(({key})=>({key,enabled:false,url:''})),logos:{kids:'',allStars:''}};
  return {...settings,navigation:buildNavigation(settings)};
 }

@@ -1,3 +1,4 @@
+import {homepageView} from './homepageSettings.js';
 import ContentPage from '../models/contentPageModel.js';
 import SiteSettings from '../models/siteSettingsModel.js';
 import {publicMediaUrl} from './storage/mediaMetadata.js';
@@ -8,6 +9,7 @@ const ID='site';
 export function settingsView(record){
  const defaults=defaultSiteSettings();
  return {
+  homepage:homepageView(record),
   logos:{kids:publicMediaUrl(record?.kidsLogoMedia),allStars:publicMediaUrl(record?.allStarsLogoMedia)},
   pages:defaults.pages.map(p=>{const saved=record?.pages?.find(x=>x.path===p.path);return saved?{path:p.path,active:p.path==='/'||saved.active!==false,menu:!!saved.menu,footer:!!saved.footer,order:Number.isInteger(saved.order)?saved.order:p.order}:p;}),
   socials:defaults.socials.map(s=>{const saved=record?.socials?.find(x=>x.key===s.key);return saved?{key:s.key,enabled:!!saved.enabled,url:saved.url||''}:s;}),
