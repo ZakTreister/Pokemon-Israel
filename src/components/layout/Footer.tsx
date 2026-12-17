@@ -2,7 +2,8 @@ import { Link } from 'react-router-dom';
 import {LeagueLogo} from '../../features/siteSettings/LeagueLogo';
 import {useSiteSettings} from '../../features/siteSettings/SiteSettingsProvider';
 import {SOCIAL_PLATFORMS,validSocialUrl} from '../../../shared/siteSettings';
-import { Zap, ArrowUpLeft, Mail, Facebook, Instagram, Youtube, Music2, MessageCircle } from 'lucide-react';
+import { CardSchoolMark } from '../ui/MagazineDecoration';
+import { ArrowUpLeft, Mail, Facebook, Instagram, Youtube, Music2, MessageCircle } from 'lucide-react';
 
 export default function Footer() {
   const {settings,status}=useSiteSettings();
@@ -16,7 +17,7 @@ export default function Footer() {
         <div className="grid gap-8 sm:grid-cols-2 md:grid-cols-[1.4fr_1fr_1fr]">
           <div>
             <Link to="/" className="mb-4 flex items-center gap-3 text-white">
-              {!settings.logos?.kids&&!settings.logos?.allStars&&<span className="flex h-10 w-10 items-center justify-center rounded-md bg-gold text-navy-700"><Zap size={23} fill="currentColor"/></span>}
+              <CardSchoolMark className="cs-mag-brand-mark shrink-0"/>
               <span dir="ltr" className="text-2xl font-black">
                 CardSchool <span className="text-gold">IL</span>
               </span>

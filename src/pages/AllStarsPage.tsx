@@ -10,6 +10,8 @@ import type { Team } from '../types/team';
 import {TeamFanCards} from '../components/teams/AllStarsTeamsSection';
 import {useFavoriteSelection} from '../features/teams/hooks/useFavoriteTeam';
 import {updateForTeam} from '../features/home/utils/favoriteContent';
+import MagazineStory from '../features/home/components/MagazineStory';
+import {eventImage,newsImage,newsHref} from '../features/home/utils/homeMedia';
 import ManagedPageIntro from '../components/content/ManagedPageIntro';
 import { Card } from '../components/ui/Card';
 import RankingFreshness from '../components/rankings/RankingFreshness';
@@ -89,6 +91,6 @@ export default function AllStarsPage(){
  <section className="space-y-4"><h2 className="text-2xl font-extrabold">איזו נבחרת אתם מעודדים?</h2><TeamFanCards teams={teams} favorite={fan}/></section>
  <WeeklyTrainingResults teams={teams} favoriteId={favorite}/>
  <TeamTeachers teams={teams}/>
- <section><Card variant="public" className="space-y-3 p-4 sm:p-6"><h2 className="text-2xl font-extrabold">מה חדש בליגה?</h2><div className="grid gap-3 sm:grid-cols-2">{events.map(ev=><Link key={ev.id} className="cs-public-card p-4" to={'/events/'+ev.id}><h3 className="font-bold">{ev.title}</h3><p className="line-clamp-2 text-muted-foreground">{ev.description}</p></Link>)}</div>{leagueUpdates.slice(0,6).map(u=><Link key={u.id} to={"/news/"+u.id} className="block border rounded-lg p-3"><strong>{u.title}</strong>{u.image&&<img className="mt-2 w-full max-w-xs aspect-video object-cover rounded-lg" src={u.image} alt="" loading="lazy"/>}</Link>)}</Card></section>
+ <section><Card variant="public" className="space-y-3 p-4 sm:p-6"><h2 className="text-2xl font-extrabold">מה חדש בליגה?</h2><div className="grid gap-3 sm:grid-cols-2">{events.map(ev=><MagazineStory key={ev.id} title={ev.title} image={eventImage(ev)} to={'/events/'+ev.id} label="אירועים" tone="purple" description={ev.description}/>)}</div><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{leagueUpdates.slice(0,6).map(u=><MagazineStory key={u.id} title={u.title} image={newsImage(u)} to={newsHref(u)} label="חדשות" tone="purple"/>)}</div></Card></section>
  </>}</div></div>;
 }

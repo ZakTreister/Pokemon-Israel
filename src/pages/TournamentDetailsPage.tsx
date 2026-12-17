@@ -85,7 +85,7 @@ export default function TournamentDetailsPage() {
       {error && <p role="alert">{error}</p>}
       {!t && !error && <p role="status">טוען טורניר...</p>}
       {t && <>
-        <div className="cs-public-card p-6 space-y-3">
+        <div className={"cs-public-card cs-mag-tournament-heading p-6 space-y-3"+(t.type==="quarterly"?"":" cs-mag-tournament-stars")}>
           {t.type !== 'inter_team' && cover}
           <div className="flex items-center gap-3"><LeagueLogo league={t.type==='quarterly'?'kids':'allStars'} decorative className="size-16 shrink-0"/><h1 className="text-3xl font-extrabold">{t.title}</h1></div>
           <p>{tournamentTypes[t.type]} · {tournamentStatuses[t.lifecycle]}</p>

@@ -200,7 +200,7 @@ export default function TeamPage() {
       ) : (
         <>
           {team.coverUrl&&<img src={team.coverUrl} alt={"תמונת "+team.name} className="w-full max-h-72 object-cover rounded-xl mb-4"/>}
-          <div className="cs-public-card flex flex-wrap gap-6 items-center p-6 mb-6" style={{borderTop:"4px solid "+(team.themeColor||"#2563eb")}}>
+          <div className={"cs-public-card flex flex-wrap gap-6 items-center p-6 mb-6"+(!management?" cs-mag-profile-heading":"")} style={{borderTop:"4px solid "+(team.themeColor||"#2563eb")}}>
             <TeamEmblem team={team} />
             <div>
               <p className="text-blue-500 font-bold">ALL STARS</p>

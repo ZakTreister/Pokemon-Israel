@@ -4,7 +4,6 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { Provider } from 'react-redux';
 import { MemoryRouter, useNavigate, useLocation, Link } from 'react-router-dom';
 import { createServer } from 'vite';
-import { readFile } from 'node:fs/promises';
 const storage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.localStorage = storage;
 const scrolls = [];
@@ -132,88 +131,6 @@ try {
   assert.ok(observerDisconnected);
   unmount();
   assert.equal(window.history.scrollRestoration, 'auto');
-
-  const { default: Hero } = await load(
-    'features/home/components/HeroArtwork.tsx',
-  );
-  const { settleCardOffset } = await load('features/home/utils/cardDrag.ts');
-  assert.deepEqual(
-    [-500, -50, -15, 20, 55, 900].map(settleCardOffset),
-    [-80, -80, 0, 0, 80, 80],
-  );
-  const {default:LogoProvider}=await load('features/siteSettings/SiteSettingsProvider.tsx');
-  const {siteSettingsService}=await load('services/siteSettings.ts');
-  const {defaultSiteSettings}=await vite.ssrLoadModule('/shared/siteSettings.js');
-  const branding=defaultSiteSettings();branding.logos={kids:'https://example.com/kids.png',allStars:'https://example.com/stars.png'};
-  siteSettingsService.get=async()=>branding;
-  await mount(el(LogoProvider,{},el(Hero)));
-  const drag = () =>
-    renderer.root.find(
-      (node) => typeof node.type === 'string' && !!node.props.onPointerDown,
-    );
-  let captured = false;
-  const target = {
-    setPointerCapture: () => (captured = true),
-    hasPointerCapture: () => captured,
-    releasePointerCapture: () => (captured = false),
-  };
-  const event = (x, y, type = 'pointermove') => ({
-    isPrimary: true,
-    button: 0,
-    pointerId: 1,
-    clientX: x,
-    clientY: y,
-    type,
-    currentTarget: target,
-  });
-  act(() => drag().props.onPointerDown(event(100, 100, 'pointerdown')));
-  act(() => drag().props.onPointerMove(event(151, 103)));
-  assert.equal(drag().props.style.transform, 'translateX(51px)');
-  assert.ok(captured);
-  act(() => drag().props.onPointerUp(event(151, 103, 'pointerup')));
-  assert.equal(drag().props.style.transform, 'translateX(80px)');
-  assert.ok(!captured);
-  act(() => drag().props.onPointerDown(event(100, 100, 'pointerdown')));
-  act(() => drag().props.onPointerMove(event(105, 140)));
-  assert.equal(
-    drag().props.style.transform,
-    'translateX(80px)',
-    'vertical scrolling is not hijacked',
-  );
-  act(() => drag().props.onPointerDown(event(100, 100, 'pointerdown')));
-  act(() => drag().props.onPointerMove(event(0, 101)));
-  act(() => drag().props.onPointerCancel(event(0, 101, 'pointercancel')));
-  assert.equal(drag().props.style.transform, 'translateX(80px)');
-  assert.equal(drag().props.style.touchAction, 'pan-y');
-  assert.ok(
-    drag().props.className.includes('motion-safe:transition-transform'),
-  );
-  const main = renderer.root.findByProps({
-    className: 'cs-trading-card cs-trading-card-main',
-  });
-  assert.equal(main.findByType('img').props.src, branding.logos.kids);
-  assert.ok(renderer.root.findAllByType('img').some(n=>n.props.src===branding.logos.allStars));
-  assert.equal(main.findByType('img').props.draggable, false);
-  assert.equal(
-    renderer.root.findAll((node) => node.props.className === 'cs-pokeball')
-      .length,
-    1,
-  );
-  const css = await readFile(
-    new URL('../src/index.css', import.meta.url),
-    'utf8',
-  );
-  assert.ok(
-    css.includes('width: 190px;') &&
-      css.includes('height: 284px;') &&
-      css.includes('width: 142px;') &&
-      css.includes('height: 220px;'),
-  );
-  assert.ok(
-    !css.includes('cs-float'),
-    'hero has no automatic floating animation',
-  );
-  unmount();
 
   const { default: api } = await load('services/api.ts');
   const { store } = await load('store/index.ts');

@@ -3,9 +3,11 @@
 > **November 2026 event-hub specification overrides conflicting Stage A details below.** See [event-hub-rollout.md](./event-hub-rollout.md). Public `/tournaments` lists Event records; staff `/manage/tournaments` lists all tournament types. Weekly internal All-Stars tournaments need no Event.
 
 
-The current CardSchool editorial refresh takes precedence over the older featured-event-only and visual descriptions below. The homepage is a photo-first Japanese trading-card-inspired magazine: Secular One headings, Heebo body, flat brand colors, restrained halftone details, angled labels, blue/yellow kids and purple/gold All-Stars identities. News/event thumbnails are genuine published media, never demo photographs or fabricated rankings. A shared photo-first cover separates text from images at all sizes and supports independent desktop/mobile focus. Always render one visible, outlined magazine cover (including a branded card-art fallback when a photo is absent or fails), with no additional traditional hero. Interior pages use the shared flat-color PageHero defined in navigation-content.md.
+The current CardSchool editorial refresh takes precedence over the older featured-event-only and visual descriptions below. The homepage is a photo-first Japanese trading-card-inspired magazine: Secular One headings, Heebo body, flat brand colors, restrained halftone details, angled labels, blue/yellow kids and purple/gold All-Stars identities. News/event thumbnails are genuine published media, never demo photographs or fabricated rankings. A shared photo-first cover separates text from images at all sizes and supports independent desktop/mobile focus. Always render one visible, outlined magazine cover (including a branded card-art fallback when a photo is absent or fails), with no additional traditional hero. The former draggable trading-card artwork has been retired; the static magazine fallback remains. Interior pages use the shared flat-color PageHero defined in navigation-content.md.
 
 Admin and content editor can open **ניהול דף הבית** in **ניהול עדכונים**. Choose auto, a published news article, a published event, or custom headline/copy/CTA; optionally upload an alternative cover, set focus and inclusive Israel expiry day, and select up to four ordered supplementary published news/event cards. Empty slots fill automatically. When more content exists, up to three additional automatic compact editorial links form a horizontal magazine strip without duplicating the four main cards or cover. Auto prioritizes currently featured (not ended) events, then latest public news, then next current event. Expired/removed/unpublished choices fall back safely; old events may only be explicitly selected. No edit to global navigation settings is granted to content editors. Keep the real-time public competitions immediately below the cover, then favorite team, new editorial stories, league panels and compact canonical rankings, team selection and registration. The retired field-news carousel stays removed; the new editorial cards use published news/events and homepage choices, not the old field-news source. News index cards link to the full selected article, including attached images, via existing hash URLs. No change to tournament scoring, management or projection.
+
+The approved HTML magazine demo is the visual reference for the December 17 fidelity pass: photo-led angled cover and comic burst, ink-edged cut-corner CTA, skewed editorial strip, clipped photo/caption story cards, two illustrated league banners, ribbon section titles and compact ranked/event panels. The two approved original demo creature crops are local WebP assets in public/images/magazine; they decorate the banners without replacing the configured league logos. Public interior pages share the same palette, card, heading, gallery and action styles; staff pages and scoring/registration behavior are not redesigned. Preserve neutral loading skeletons, three ranking leaders and current top movers. No additional visual test framework is required.
 
 The previous Stage A layout is retained below as context only where not superseded.
 
@@ -73,24 +75,6 @@ Preserve the CardSchool visual system.
 Use strong card hierarchy and prominent CTA/button styling consistent with the site's `shadow-button` treatment where appropriate.
 Keep the page responsive and RTL-safe.
 
-
-## Hero trading-card interaction
-The three decorative trading cards in the homepage hero remain the same sizes and keep their current overall layout.
-
-They are directly manipulable:
-- on touch/mobile, users can drag/swipe the card group horizontally with a finger
-- use natural snap behavior so cards settle into clear positions after release
-- desktop mouse/trackpad drag may use the same interaction where practical
-- do not replace direct manipulation with automatic floating animation
-- do not resize/enlarge the center card as part of this change
-- preserve accessibility and respect `prefers-reduced-motion` for transition animation
-
-Approved card artwork:
-- center/main card: use the site's existing Pikachu image asset
-- one side card: Poké Ball
-- other side card: trophy
-
-Only the artwork/content inside the cards changes for this requirement; card dimensions remain unchanged.
 
 ## Featured All-Stars event fixtures
 When the featured homepage Event is an All-Stars event, show all its public associated fixtures in chronological order under the single event heading. Preserve team names, logos and VS; show only the Event start date once in the hero, never individual fixture dates or times; use two columns on desktop when multiple fixtures exist and one column on mobile. A single fixture retains the existing presentation. Never show fixtures belonging to another event.

@@ -86,7 +86,7 @@ export default function RankingsPage() {
     <div>
       <ManagedPageIntro pageId="rankings"/>
       <div className="container py-12">
-        <section className="mb-7"><h2 className="text-xl font-extrabold mb-3">מובילי הדירוג הארצי</h2>{leadersLoading?<p role="status">טוען דירוג...</p>:leadersError?<p role="alert">{leadersError}</p>:<RankingPodium leaders={leaders}/>}</section>
+        <section className="mb-7"><h2 className="cs-mag-panel-title text-xl font-extrabold mb-3">מובילי הדירוג הארצי</h2>{leadersLoading?<p role="status">טוען דירוג...</p>:leadersError?<p role="alert">{leadersError}</p>:<RankingPodium leaders={leaders}/>}</section>
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <label className="block font-bold sm:flex-1 sm:max-w-md">
             איפה אתם בדירוג? חפשו את השם שלכם
@@ -109,7 +109,7 @@ export default function RankingsPage() {
           </label>
         </div>
         <details className="mb-6 border rounded-lg p-4"><summary className="font-bold cursor-pointer">איך צוברים נקודות?</summary><p className="mt-3">הנקודות בדירוג הארצי מצטברות מטורנירי החוגים. בשוויון נקודות הדירוג נקבע לפי מספר ההשתתפויות (מהגבוה לנמוך), ושחקנים עם ניקוד ומספר השתתפויות זהים חולקים מקום. המקום הבא עוקב ללא דילוג. צבירת הנקודות תהיה באירוע הבא.</p>{nextEvent&&<Button asChild variant="outline" className="mt-3"><Link to={'/events/'+nextEvent.id}>{nextEvent.title}</Link></Button>}</details>
-        {!!data?.topMovers?.length&&<section className="cs-public-card p-4 mb-6"><h2 className="font-bold text-lg mb-2">העלייה הגדולה בדירוג</h2><div className="flex flex-wrap gap-3">{data.topMovers.map(row=><span key={row.playerId} className="font-bold">{row.playerName} <span className="text-emerald-600">↑ {row.rankChange} מקומות</span></span>)}</div></section>}
+        {!!data?.topMovers?.length&&<section className="cs-public-card p-4 mb-6"><h2 className="cs-mag-panel-title font-bold text-lg mb-2">העלייה הגדולה בדירוג</h2><div className="flex flex-wrap gap-3">{data.topMovers.map(row=><span key={row.playerId} className="font-bold">{row.playerName} <span className="text-emerald-600">↑ {row.rankChange} מקומות</span></span>)}</div></section>}
         {error && <p role="alert" className="text-destructive mb-4">{error}</p>}
         {data === null && busy ? (
           <p role="status">טוען דירוג...</p>

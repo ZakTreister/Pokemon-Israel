@@ -22,8 +22,10 @@ function LayoutContent({ children }: LayoutProps) {
   const waiting=!!target&&target!=='/'&&status==='loading';
   const unavailable=!!target&&target!=='/'&&status==='error';
   const disabled=!pageActive(settings,pathname);
+  const publicSite=!/^\/(?:manage|admin|dashboard)(?:\/|$)/.test(pathname);
+  const stars=/^\/(?:all-stars|teams)(?:\/|$)/.test(pathname);
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className={"flex min-h-screen flex-col"+(publicSite?" cs-public-site"+(stars?" cs-public-stars":""):"")}>
       <RouteScroll />
       <Header />
       <a
