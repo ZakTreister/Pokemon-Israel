@@ -213,6 +213,8 @@ try {
   await mount(router(el(MagazineHero,{feature:coverFeature})));
   assert.equal(renderer.root.findByType('h1').children.join(''),coverUpdate.title);
   assert.equal(renderer.root.findByType('img').props.src,'/cover.jpg');
+  assert.equal(renderer.root.findByType('section').props['aria-label'],'כתבת השער');
+  assert.equal(renderer.root.findAllByProps({className:'cs-mag-card-art cs-mag-hero-fallback'}).length,1,'fallback art remains behind a broken/missing photo');
   assert.equal(renderer.root.findByType('a').props.href,'/news#update-recap');
   assert.equal(renderer.root.findByType('section').props.style['--cs-focus-mobile'],'50% 20%');
   unmount();

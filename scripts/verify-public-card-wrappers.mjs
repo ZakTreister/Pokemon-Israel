@@ -50,7 +50,7 @@ try {
   assert.equal(renderer.toJSON(),null,'no placeholder hero or content during loading');
   assert.equal(buttonRequests.length,0);
   await act(async()=>{resolveContent({id:'info',title:'כללי All Stars',isAllStars:true,bodyHtml:'',mediaItems:[]});await new Promise(resolve=>setImmediate(resolve));});
-  assert.match(renderer.root.findByType('section').props.className,/purple/);
+  assert.match(renderer.root.findByType('section').props.className,/cs-mag-page-hero--purple/);
   assert.equal(renderer.root.findAllByProps({'aria-label':'תוכן העמוד'}).length,0);
   unmount();
   buttonRequests.length=0;
@@ -65,7 +65,7 @@ try {
   assert.equal(related.findByType('h2').children.join(''),'קישורים נוספים');
   card(related.parent);
   assert.equal(related.findByType('a').props.href,'/content/rules');
-  assert.match(renderer.root.findByType('section').props.className,/bg-hero-navy/);
+  assert.match(renderer.root.findByType('section').props.className,/cs-mag-page-hero--kids/);
   assert.ok(JSON.stringify(renderer.toJSON()).indexOf('תוכן לדוגמה')<JSON.stringify(renderer.toJSON()).indexOf('כללי הליגה'));
   assert.deepEqual(buttonRequests,['/content/info']);
   unmount();
@@ -76,7 +76,7 @@ try {
   await mount(Event,'/events/event');
   assert.equal(renderer.toJSON(),null);
   await act(async()=>{resolveEvent({...event,category:'all_stars'});await new Promise(resolve=>setImmediate(resolve));});
-  assert.match(renderer.root.findAllByType('section')[0].props.className,/purple/);
+  assert.match(renderer.root.findAllByType('section')[0].props.className,/cs-mag-page-hero--purple/);
   unmount();
   for(const [phase,lifecycle,isLive] of [['setup','upcoming',false],['running','active',true],['completed','completed',false]]){
    eventsService.get=async()=>({...event,tournaments:[{...event.tournaments[0],type:'inter_team',phase,lifecycle,isLive}]});
@@ -88,7 +88,7 @@ try {
   }
   eventsService.get=async()=>event;
   await mount(Event,'/events/event');
-  assert.match(renderer.root.findAllByType('section')[0].props.className,/bg-hero-navy/);
+  assert.match(renderer.root.findAllByType('section')[0].props.className,/cs-mag-page-hero--kids/);
   card(divs().find(n=>n.props['aria-label']==='תוכן האירוע'));
   const linked=divs().filter(n=>n.props['aria-label']==='מידע נוסף');
   assert.equal(linked.length,1);
@@ -284,6 +284,14 @@ try {
   assert.ok(JSON.stringify(renderer.toJSON()).includes('טוען דירוג...'));
   assert.ok(!JSON.stringify(renderer.toJSON()).includes('הדירוג יופיע כשיהיו תוצאות'));
   assert.ok(!JSON.stringify(renderer.toJSON()).includes('אירועים קרובים יופיעו לאחר פרסומם'));
+  unmount();
+  const rankedPlayers=Array.from({length:7},(_,i)=>({playerId:'rank-'+i,position:i+1,playerName:'Player '+(i+1),points:70-i}));
+  await act(async()=>{renderer=TestRenderer.create(el(MemoryRouter,{future:{v7_startTransition:true,v7_relativeSplatPath:true}},el(LeagueSections,{leaders:rankedPlayers,standings:[],events:[],error:''})));});
+  const rankingRows=renderer.root.findByType('tbody').findAllByType('tr');
+  assert.equal(rankingRows.length,6);
+  assert.ok(rankingRows.slice(0,3).every(row=>!row.props.className));
+  assert.ok(rankingRows.slice(3).every(row=>row.props.className==='hidden lg:table-row'));
+  assert.deepEqual(rankingRows.map(row=>row.findAllByType('td')[0].children.join('')),['1','2','3','4','5','6']);
   unmount();
   const {default:DataTable}=await load('components/ui/DataTable.tsx');
   await act(async()=>{renderer=TestRenderer.create(el(DataTable,{showRowNumbers:true,rows:[{id:'a',position:1},{id:'b',position:1},{id:'c',position:2}],rowKey:r=>r.id,columns:[{key:'position',label:'מקום',value:r=>r.position}]}));});

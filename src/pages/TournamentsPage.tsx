@@ -13,7 +13,7 @@ export default function TournamentsPage(){
  useEffect(()=>{let active=true;setLoading(true);setError('');
  eventsService.list({page,pageSize:12,...(category==='all'?{}:{category})}).then(data=>{if(active){setItems(data.items);setTotal(data.total);setPages(data.totalPages);}}).catch(e=>{if(active)setError(requestError(e));}).finally(()=>{if(active)setLoading(false);});
  return ()=>{active=false};},[category,page]);
- return <div><PageHero title="אירועים" highlightWord="אירועים" subtitle="כל האירועים, המשחקים, התמונות והסיפורים של הליגה"/>
+ return <div><PageHero variant="light" title="אירועים" highlightWord="אירועים" subtitle="כל האירועים, המשחקים, התמונות והסיפורים של הליגה"/>
  <div className="container py-10 space-y-6">
  <nav aria-label="סינון אירועים" className="flex flex-wrap gap-2">{([['all','הכול'],['club','אירועי הליגה הישראלית'],['all_stars','אירועי האולסטארז']] as const).map(([key,label])=><Button key={key} variant={category===key?'secondary':'outline'} onClick={()=>{setCategory(key);setPage(1);}}>{label}</Button>)}</nav>
  {error&&<p role="alert" className="text-destructive">{error}</p>}
