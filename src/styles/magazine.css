@@ -51,7 +51,7 @@
 .cs-mag-rank-table tbody tr:nth-child(even){background:hsl(var(--muted))}
 .cs-mag-news-article{background:hsl(var(--card));border:1px solid hsl(var(--border));scroll-margin-top:100px}
 .cs-mag-news-heading{background:#075bc0;color:#fff;padding:12px 16px;font-family:'Secular One','Heebo',sans-serif;font-size:1.75rem}
-.cs-mag-page-hero{background-image:none!important;border-bottom:5px solid #ffd323}
+
 .dark .cs-mag-home,.dark .cs-mag-hero,.dark .cs-mag-story,.dark .cs-mag-league,.dark .cs-mag-news-article{--mag-paper:#13213a;--mag-ink:#f1f5f9}
 .dark .cs-mag-header .cs-mag-wordmark{color:#0a1541}
 .cs-mag-hero-small{display:flex;flex-direction:column;min-height:0}
@@ -83,3 +83,52 @@
 @media(max-width:640px){.cs-mag-briefs{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-bottom:18px}.cs-mag-briefs>.cs-mag-story-wrap{flex:0 0 78%;scroll-snap-align:start}.cs-mag-briefs .cs-mag-story-compact{min-height:88px}}
 
 .cs-mag-story-action{display:block;padding:8px 12px 10px;color:var(--mag-ink);font-size:.875rem;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+
+/* One interior-page header system: solid league colors, compact editorial masthead. */
+.cs-mag-page-hero{
+  --cs-heading-bg:#075bc0;--cs-heading-ink:#fff;--cs-heading-accent:#ffd323;
+  background-color:var(--cs-heading-bg);background-image:none;color:var(--cs-heading-ink);
+  position:relative;overflow:hidden;isolation:isolate;border-bottom:5px solid var(--cs-heading-accent);
+}
+.cs-mag-page-hero--kids{--cs-heading-bg:#075bc0}
+.cs-mag-page-hero--purple{--cs-heading-bg:#54218b}
+.cs-mag-page-hero--editorial{--cs-heading-bg:#ffd323;--cs-heading-ink:#061a45;--cs-heading-accent:#061a45;border-bottom-width:3px}
+.cs-mag-page-hero-inner{position:relative;display:flex;align-items:center;min-height:158px;padding-block:24px;gap:20px}
+.cs-mag-page-hero-heading{display:flex;align-items:center;gap:22px;flex:1;min-width:0;position:relative;z-index:1}
+.cs-mag-page-hero-logo{width:clamp(64px,10vw,112px);height:clamp(64px,10vw,112px);flex:none;object-fit:contain}
+.cs-mag-page-hero-copy{min-width:0;max-width:850px}
+.cs-mag-page-hero h1{font-family:'Secular One','Heebo','Rubik',sans-serif;font-size:clamp(1.9rem,3.7vw,3rem);font-weight:400;line-height:1.18;margin:0;overflow-wrap:anywhere;color:var(--cs-heading-ink)}
+.cs-mag-page-hero-accent{color:var(--cs-heading-accent)}
+.cs-mag-page-hero--editorial .cs-mag-page-hero-accent{color:inherit}
+.cs-mag-page-hero-subtitle{font-size:clamp(1rem,1.7vw,1.15rem);line-height:1.5;margin-top:6px;overflow-wrap:anywhere}
+.cs-mag-page-hero-extra{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:10px}
+.cs-mag-page-hero-decoration{flex:none;width:clamp(86px,15vw,175px);position:relative;align-self:stretch;display:grid;place-items:center;color:var(--cs-heading-accent);pointer-events:none}
+.cs-mag-page-hero-decoration svg{width:clamp(52px,8vw,100px);height:auto;position:relative;transform:rotate(-9deg)}
+.cs-mag-page-hero-dots{position:absolute;inset:-30px -30px -30px -10px;background-image:radial-gradient(circle,currentColor 1.3px,transparent 1.6px);background-size:8px 8px;opacity:.19;clip-path:polygon(35% 0,100% 0,100% 100%,0 100%)}
+.cs-mag-page-hero--editorial .cs-mag-page-hero-inner{min-height:94px;padding-block:15px}
+.cs-mag-page-hero--editorial h1{font-size:clamp(1.65rem,3vw,2.45rem)}
+.cs-mag-page-hero--editorial .cs-mag-page-hero-decoration svg{width:53px}
+.cs-mag-page-hero--editorial .cs-mag-page-hero-subtitle{font-size:1rem}
+.cs-mag-cover{padding-block-start:16px}
+.cs-mag-hero{min-height:360px;border:2px solid #061a45;border-bottom:6px solid #ffd323;box-shadow:0 3px 0 #061a45}
+.cs-mag-hero-art{min-height:360px}
+.cs-mag-hero-art img{z-index:1}
+.cs-mag-hero-copy{z-index:2}
+.cs-mag-hero-copy:before{inset:0;clip-path:none}
+.cs-mag-hero-copy{border-inline-start:5px solid #ffd323}
+.cs-mag-hero-fallback{display:flex;align-items:center;justify-content:center}
+.cs-mag-hero-small{min-height:0}
+.cs-mag-hero-small .cs-mag-hero-art{min-height:0}
+.cs-mag-hero-small .cs-mag-hero-copy{border-inline-start:0;border-top:5px solid #ffd323}
+@media(max-width:640px){
+  .cs-mag-page-hero-inner{min-height:112px;padding-block:17px;gap:8px}
+  .cs-mag-page-hero-heading{gap:12px;align-items:flex-start}
+  .cs-mag-page-hero-logo{width:54px;height:54px}
+  .cs-mag-page-hero-decoration{width:42px}
+  .cs-mag-page-hero-decoration svg{width:38px}
+  .cs-mag-page-hero--editorial .cs-mag-page-hero-inner{min-height:74px;padding-block:12px}
+  .cs-mag-page-hero--editorial .cs-mag-page-hero-decoration svg{width:34px}
+  .cs-mag-hero{min-height:0}
+  .cs-mag-hero-art{min-height:0;aspect-ratio:1.58}
+  .cs-mag-hero-copy{border-inline-start:0;border-top:5px solid #ffd323}
+}

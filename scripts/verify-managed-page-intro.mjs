@@ -22,8 +22,10 @@ try {
     await act(async () => { renderer = TestRenderer.create(React.createElement(Intro, { pageId })); });
     const [hero, body] = renderer.toJSON();
     assert.equal(hero.type, 'section');
-    assert.match(hero.props.className, pageId === 'all-stars' ? /purple/ : /bg-hero-navy/);
+    assert.match(hero.props.className, pageId === 'all-stars' ? /cs-mag-page-hero--purple/ : /cs-mag-page-hero--kids/);
     assert.equal(body.type, 'div');
+    assert.ok(!/gradient|bg-hero-navy|bg-section-light/.test(hero.props.className));
+    assert.equal(renderer.root.findByType('h1').children.join(''),'כותרת '+pageId);
     const html = renderer.root.find(node => node.type === 'div' && node.props.dangerouslySetInnerHTML?.__html === '<p>תוכן ' + pageId + '</p>');
     assert.ok(body.children[0].children[0].props.className.includes('cs-public-card'));
     assert.ok(html);
@@ -31,6 +33,11 @@ try {
     renderer = null;
   }
   assert.deepEqual(calls, ['all-stars', 'rankings']);
+  const {PageHero}=await vite.ssrLoadModule('/src/components/ui/PageHero.tsx');
+  await act(async()=>{renderer=TestRenderer.create(React.createElement(PageHero,{variant:'light',title:'חדשות הליגה',subtitle:'עדכונים'}));});
+  assert.match(renderer.toJSON().props.className,/cs-mag-page-hero--editorial/);
+  assert.equal(renderer.root.findByType('h1').children.join(''),'חדשות הליגה');
+  act(()=>renderer.unmount());renderer=null;
   staticPageTextsService.get = async () => ({ title: '', subtitle: '', bodyHtml: '' });
   await act(async () => { renderer = TestRenderer.create(React.createElement(Intro, { pageId: 'rankings' })); });
   assert.equal(renderer.toJSON(), null);
