@@ -24,6 +24,7 @@ import Button from '../components/ui/Button';
 export default function HomePage(){
  const dispatch=useAppDispatch(),{updates,isLoading:updatesBusy,hasLoaded:updatesLoaded,error:updatesError}=useAppSelector(s=>s.updates);
  const [events,setEvents]=useState<EventSummary[]>([]),[leaders,setLeaders]=useState<NationalRanking[]>([]),[error,setError]=useState('');
+ const [topMovers,setTopMovers]=useState<NationalRanking[]>([]);
  const [leadersLoading,setLeadersLoading]=useState(true),[eventsLoading,setEventsLoading]=useState(true),[standingsLoading,setStandingsLoading]=useState(true);
  const [leadersError,setLeadersError]=useState(''),[eventsError,setEventsError]=useState(''),[standingsError,setStandingsError]=useState('');
  const [overview,setOverview]=useState<Overview|null>(null),[teams,setTeams]=useState<Team[]|null>(null),[live,setLive]=useState<Meeting[]>([]);
@@ -36,7 +37,7 @@ export default function HomePage(){
  useEffect(()=>{let active=true;if(!extraIds){setExtraEvents([]);return;}Promise.all(extraIds.split(',').map(id=>eventsService.get(id).catch(()=>null))).then(rows=>{if(active)setExtraEvents(rows.filter((row):row is NonNullable<typeof row>=>!!row));});return()=>{active=false};},[extraIds]);
  useEffect(()=>{let active=true;dispatch(fetchUpdates());
   Promise.all([eventsService.list({category:'club',pageSize:16}),eventsService.list({category:'all_stars',pageSize:16})]).then(([a,b])=>{if(active)setEvents([...a.items,...b.items]);}).catch(e=>{if(active)setEventsError(requestError(e));}).finally(()=>{if(active)setEventsLoading(false);});
-  getNationalRankings({pageSize:6}).then(r=>{if(active)setLeaders(r.rankings);}).catch(e=>{if(active)setLeadersError(requestError(e));}).finally(()=>{if(active)setLeadersLoading(false);});
+  getNationalRankings({pageSize:3}).then(r=>{if(active){setLeaders(r.rankings);setTopMovers(r.topMovers??[]);}}).catch(e=>{if(active)setLeadersError(requestError(e));}).finally(()=>{if(active)setLeadersLoading(false);});
   publicTeams.list().then(t=>{if(active)setTeams(t);}).catch(e=>{if(active)setError(requestError(e));});
   allStarsService.overview().then(o=>{if(active)setOverview(o);}).catch(e=>{if(active)setStandingsError(requestError(e));}).finally(()=>{if(active)setStandingsLoading(false);});
   return()=>{active=false};
@@ -62,7 +63,7 @@ export default function HomePage(){
  <ActivePublicTournaments/>
  {selectedTeam&&<MyFavoriteTeam key={selectedTeam.id} team={{...selectedTeam,fanCount:favorite.counts[selectedTeam.id]??selectedTeam.fanCount}} overview={overview} live={live} updates={updates} overviewLoading={standingsLoading} overviewError={standingsError} updatesLoading={updatesBusy||(!updatesLoaded&&!updates.length&&!updatesError)} updatesError={updatesError||''}/>}
  <MagazineStories events={[...future,...availableEvents.filter(e=>config.items.some(item=>item.kind==='event'&&item.id===e.id)&&!future.some(f=>f.id===e.id))]} updates={sortedUpdates} items={config.items} feature={feature} loading={updatesBusy||eventsLoading} error={updatesError||eventsError}/>
- <LeagueSections leaders={leaders} standings={overview?.standings??[]} events={future} error={error} leadersLoading={leadersLoading} eventsLoading={eventsLoading} standingsLoading={standingsLoading} leadersError={leadersError} eventsError={eventsError} standingsError={standingsError}/>
+ <LeagueSections leaders={leaders} topMovers={topMovers} standings={overview?.standings??[]} events={future} error={error} leadersLoading={leadersLoading} eventsLoading={eventsLoading} standingsLoading={standingsLoading} leadersError={leadersError} eventsError={eventsError} standingsError={standingsError}/>
  <AllStarsTeamsSection teams={teams} loadError={error} favorite={favorite}/>
  <section className="bg-navy-700 text-white py-9"><div className="container flex items-center justify-between flex-wrap gap-4"><div><h2 className="text-2xl font-extrabold">מצטרפים לחוג הפוקימון</h2><p>לימוד, משחק וחברים קרוב לבית</p></div><Button asChild variant="cta"><a href={TRIAL_REGISTRATION_URL} target="_blank" rel="noopener noreferrer">להרשמה לחוג</a></Button></div></section>
  </div>;
