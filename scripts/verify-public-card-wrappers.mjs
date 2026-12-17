@@ -285,6 +285,14 @@ try {
   assert.ok(!JSON.stringify(renderer.toJSON()).includes('הדירוג יופיע כשיהיו תוצאות'));
   assert.ok(!JSON.stringify(renderer.toJSON()).includes('אירועים קרובים יופיעו לאחר פרסומם'));
   unmount();
+  const rankedPlayers=Array.from({length:7},(_,i)=>({playerId:'rank-'+i,position:i+1,playerName:'Player '+(i+1),points:70-i}));
+  await act(async()=>{renderer=TestRenderer.create(el(MemoryRouter,{future:{v7_startTransition:true,v7_relativeSplatPath:true}},el(LeagueSections,{leaders:rankedPlayers,standings:[],events:[],error:''})));});
+  const rankingRows=renderer.root.findByType('tbody').findAllByType('tr');
+  assert.equal(rankingRows.length,6);
+  assert.ok(rankingRows.slice(0,3).every(row=>!row.props.className));
+  assert.ok(rankingRows.slice(3).every(row=>row.props.className==='hidden lg:table-row'));
+  assert.deepEqual(rankingRows.map(row=>row.findAllByType('td')[0].children.join('')),['1','2','3','4','5','6']);
+  unmount();
   const {default:DataTable}=await load('components/ui/DataTable.tsx');
   await act(async()=>{renderer=TestRenderer.create(el(DataTable,{showRowNumbers:true,rows:[{id:'a',position:1},{id:'b',position:1},{id:'c',position:2}],rowKey:r=>r.id,columns:[{key:'position',label:'מקום',value:r=>r.position}]}));});
   assert.equal(renderer.root.findAllByType('th')[0].children.length,0);
