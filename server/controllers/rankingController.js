@@ -3,10 +3,10 @@ import Tournament from '../models/tournamentModel.js';
 import HistoricalRanking from '../models/historicalRankingModel.js';
 import Player from '../models/playerModel.js';
 import User from '../models/userModel.js';
-import { hasRankingResults, nationalRankingFreshness } from '../services/rankingFreshness.js';
+import { nationalRankingFreshness } from '../services/rankingFreshness.js';
 import {
   buildNationalRanking,
-  HISTORICAL_CUTOFF,
+  latestRankingEventTournamentIds,
   HISTORICAL_RANKING_SOURCE,
   regularTournamentFilter,
 } from '../services/nationalRankings.js';
@@ -33,11 +33,11 @@ export const getNationalRankings = asyncHandler(async (req, res) => {
   // Retain archived results solely for their deletion timestamp. They never
   // contribute to points, participation, movers or the latest included event.
   const sourceTournaments = await Tournament.find(query).setOptions({includeDeleted:true})
-    .select('title results finalStandings engineVersion type closedAt date createdAt updatedAt deletedAt')
+    .select('title results finalStandings engineVersion type eventId closedAt date createdAt updatedAt deletedAt')
     .lean();
   const tournaments=sourceTournaments.filter(row=>!row.deletedAt);
   const tournamentRows = [];
-  const latest = tournaments.filter(hasRankingResults).sort((a,b) => new Date(b.closedAt || b.date).getTime() - new Date(a.closedAt || a.date).getTime() || String(b._id).localeCompare(String(a._id)))[0];
+  const latestEventTournamentIds = latestRankingEventTournamentIds(tournaments);
   for (const tournament of tournaments) {
     if (tournament.engineVersion === 'swiss-v1') {
       for (const result of tournament.finalStandings || []) {
@@ -101,7 +101,7 @@ export const getNationalRankings = asyncHandler(async (req, res) => {
     page: requestedPage,
     pageSize: requestedPageSize,
     offset: Number.parseInt(req.query.offset, 10),
-    ...(latest ? { previousTournamentRows: tournamentRows.filter(row => row.tournamentId !== String(latest._id)) } : {}),
+    ...(latestEventTournamentIds.size ? { previousTournamentRows: tournamentRows.filter(row => !latestEventTournamentIds.has(row.tournamentId)) } : {}),
     sort: typeof req.query.sort === 'string' ? req.query.sort : 'position',
     descending: req.query.descending === 'true',
   });
