@@ -65,7 +65,7 @@ export default function HomePage(){
 
  </MagazineHero>}</div>
  <ActivePublicTournaments/>
- {selectedTeam&&<MyFavoriteTeam key={selectedTeam.id} team={{...selectedTeam,fanCount:favorite.counts[selectedTeam.id]??selectedTeam.fanCount}} overview={overview} live={live} updates={updates} overviewLoading={standingsLoading} overviewError={standingsError} updatesLoading={updatesBusy||(!updatesLoaded&&!updates.length&&!updatesError)} updatesError={updatesError||''}/>}
+ {selectedTeam&&<MyFavoriteTeam key={selectedTeam.id} team={{...selectedTeam,fanCount:favorite.counts[selectedTeam.id]??selectedTeam.fanCount}} overview={overview} live={live} updates={updates} overviewLoading={standingsLoading} overviewError={standingsError} updatesLoading={updatesLoading} updatesError={updatesError||''}/>}
  <MagazineStories events={[...future,...availableEvents.filter(e=>config.items.some(item=>item.kind==='event'&&item.id===e.id)&&!future.some(f=>f.id===e.id))]} updates={sortedUpdates} items={config.items} feature={feature} loading={updatesLoading||eventsLoading||resolvedExtraIds!==extraIds} error={updatesError||eventsError}/>
  <LeagueSections leaders={leaders} topMovers={topMovers} standings={overview?.standings??[]} events={future} error={error} leadersLoading={leadersLoading} eventsLoading={eventsLoading} standingsLoading={standingsLoading} leadersError={leadersError} eventsError={eventsError} standingsError={standingsError}/>
  <AllStarsTeamsSection teams={teams} loadError={error} favorite={favorite}/>
