@@ -12,9 +12,9 @@ export default function MagazineStories({events,updates,items,feature,loading,er
   const key=ref.kind+':'+ref.id;if(used.has(key))return [];used.add(key);
   if(ref.kind==='news'){const u=updates.find(u=>u.id===ref.id);return u?[{key,title:u.title,image:newsImage(u),to:newsHref(u),label:'חדשות',tone:'blue' as const}]:[];}
   const e=events.find(e=>e.id===ref.id);return e?[{key,title:e.title,image:eventImage(e),to:'/events/'+e.id,label:e.category==='all_stars'?'אולסטארז':'אירועים',tone:e.category==='all_stars'?'purple' as const:'gold' as const}]:[];
- }).slice(0,4);
+ }).slice(0,7);
  if(!stories.length&&!loading&&!error)return null;
- return <section className="container cs-mag-section" aria-label="חדשות ואירועים"><div className="cs-mag-section-head"><h2 className="cs-mag-ribbon">מה חדש בקהילה?</h2><Link to="/news" className="font-bold">לכל החדשות ←</Link></div>
+ return <section className="container cs-mag-section" aria-label="חדשות ואירועים">{stories.length>4&&<div className="cs-mag-briefs" aria-label="עוד סיפורים ואירועים">{stories.slice(4).map(({key,...story})=><MagazineStory key={key} {...story} compact/>)}</div>}<div className="cs-mag-section-head"><h2 className="cs-mag-ribbon">מה חדש בקהילה?</h2><Link to="/news" className="font-bold">לכל החדשות ←</Link></div>
  {loading&&!stories.length&&<p role="status">טוען עדכונים...</p>}{error&&!stories.length&&<p role="alert">{error}</p>}
- <div className="cs-mag-stories">{stories.map(({key,...story},i)=><MagazineStory key={key} {...story} tone={story.tone==='blue'?(['red','blue','gold','purple'] as const)[i]:story.tone}/>)}</div></section>;
+ <div className="cs-mag-stories">{stories.slice(0,4).map(({key,...story},i)=><MagazineStory key={key} {...story} tone={story.tone==='blue'?(['red','blue','gold','purple'] as const)[i]:story.tone}/>)}</div></section>;
 }

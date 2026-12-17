@@ -205,6 +205,22 @@ try {
   assert.equal(renderer.root.findAllByType('article').length,2);
   unmount();
 
+  // The editorial cover keeps text independent from photography and opens real content.
+  const { default: MagazineHero } = await load('features/home/components/MagazineHero.tsx');
+  const { defaultHomepage } = await vite.ssrLoadModule('/shared/homepage.js');
+  const coverUpdate={id:'recap',title:'סיכום אירועי חנוכה',content:'תמונות מהאירוע',date:'2026-12-16',image:'/cover.jpg',mediaItems:[{id:'photo2',kind:'image',url:'/second.jpg',caption:'תמונה נוספת'}]};
+  const coverFeature={kind:'news',update:coverUpdate,config:{...defaultHomepage(),focusX:35,mobileFocusY:20}};
+  await mount(router(el(MagazineHero,{feature:coverFeature})));
+  assert.equal(renderer.root.findByType('h1').children.join(''),coverUpdate.title);
+  assert.equal(renderer.root.findByType('img').props.src,'/cover.jpg');
+  assert.equal(renderer.root.findByType('a').props.href,'/news#update-recap');
+  assert.equal(renderer.root.findByType('section').props.style['--cs-focus-mobile'],'50% 20%');
+  unmount();
+  const { default: PublicUpdateCard }=await load('features/updates/components/PublicUpdateCard.tsx');
+  await mount(router(el(PublicUpdateCard,{update:coverUpdate,full:true})));
+  assert.deepEqual(renderer.root.findAllByType('img').map(img=>img.props.src),['/cover.jpg','/second.jpg']);
+  unmount();
+
   const { default: UpdateCarouselMedia } = await load('components/media/UpdateCarouselMedia.tsx');
   const baseUpdate = {id:'news-video',title:'עדכון מהטורניר',date:'2026-11-24',content:''};
   const imageAsset = {id:'photo',kind:'image',url:'https://cdn.example.test/photo.webp',caption:''};
