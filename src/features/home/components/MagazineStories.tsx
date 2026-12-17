@@ -1,3 +1,4 @@
+import LoadingSkeleton from '../../../components/ui/LoadingSkeleton';
 import {Link} from 'react-router-dom';
 import type {HomeReference,HomeFeature} from '../../../../shared/homepage';
 import type {EventSummary} from '../../../types/event';
@@ -16,6 +17,6 @@ export default function MagazineStories({events,updates,items,feature,loading,er
  }).slice(0,7);
  if(!stories.length&&!loading&&!error)return null;
  return <section className="container cs-mag-section" aria-label="חדשות ואירועים">{stories.length>4&&<div className="cs-mag-briefs" aria-label="עוד סיפורים ואירועים">{stories.slice(4).map(({key,...story})=><MagazineStory key={key} {...story} compact/>)}</div>}<div className="cs-mag-section-head"><h2 className="cs-mag-ribbon">מה חדש בקהילה?</h2><Link to="/news" className="font-bold">לכל החדשות ←</Link></div>
- {loading&&!stories.length&&<p role="status">טוען עדכונים...</p>}{error&&!stories.length&&<p role="alert">{error}</p>}
+ {loading&&!stories.length&&<LoadingSkeleton label="טוען עדכונים..." variant="story" count={4}/>}{error&&!stories.length&&<p role="alert">{error}</p>}
  <div className="cs-mag-stories">{stories.slice(0,4).map(({key,...story},i)=><MagazineStory key={key} {...story} tone={story.tone==='blue'?(['red','blue','gold','purple'] as const)[i]:story.tone}/>)}</div></section>;
 }
