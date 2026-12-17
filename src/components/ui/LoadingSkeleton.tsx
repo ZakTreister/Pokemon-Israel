@@ -1,7 +1,7 @@
 type SkeletonProps = { label: string; className?: string; variant?: 'lines' | 'ranking' | 'story' | 'team' | 'hero'; count?: number };
 export default function LoadingSkeleton({label,className='',variant='lines',count=3}:SkeletonProps){
  const block='rounded-md bg-muted motion-safe:animate-pulse';
- return <div role="status" aria-busy="true" className={className}>
+ return <div role="status" aria-busy={true} className={className}>
   <span className="sr-only">{label}</span>
   <div aria-hidden="true" className={variant==='hero'?'cs-mag-hero':variant==='story'?'cs-mag-stories':variant==='team'?'grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4':'space-y-3'}>
    {variant==='hero'?<><div className={'cs-mag-hero-art '+block}/><div className="cs-mag-hero-copy space-y-4"><div className={block+' h-5 w-24'}/><div className={block+' h-10 w-4/5'}/><div className={block+' h-5 w-full'}/><div className={block+' h-12 w-40'}/></div></>:
