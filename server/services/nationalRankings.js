@@ -1,3 +1,5 @@
+import { hasRankingResults } from './rankingFreshness.js';
+
 export const HISTORICAL_RANKING_SOURCE = 'national-league-through-2026-11-16';
 // The imported spreadsheet is an as-of snapshot. Completed regular tournaments
 // on or before that date must not be counted again.
@@ -10,6 +12,20 @@ export const regularTournamentFilter = (hasHistoricalSnapshot = false) => ({
   type: { $in: [null, 'quarterly'] },
   ...(hasHistoricalSnapshot ? { date: { $gt: HISTORICAL_CUTOFF } } : {}),
 });
+
+// Compare against the ranking without any results from the latest contributing event.
+export function latestRankingEventTournamentIds(tournaments) {
+  const contributing = tournaments.filter(row => !row.deletedAt && hasRankingResults(row));
+  const linked = contributing.filter(row => row.eventId);
+  const candidates = linked.length ? linked : contributing;
+  const latest = [...candidates].sort((a, b) =>
+    new Date(b.date || b.closedAt).getTime() - new Date(a.date || a.closedAt).getTime()
+    || String(b._id).localeCompare(String(a._id)))[0];
+  if (!latest) return new Set();
+  return new Set((latest.eventId
+    ? linked.filter(row => String(row.eventId) === String(latest.eventId))
+    : [latest]).map(row => String(row._id)));
+}
 
 export const normalizeRankingName = (value = '') =>
   String(value).normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('he');

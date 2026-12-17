@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildNationalRanking, normalizeRankingName, regularTournamentFilter, HISTORICAL_CUTOFF } from '../services/nationalRankings.js';
+import { buildNationalRanking, latestRankingEventTournamentIds, normalizeRankingName, regularTournamentFilter, HISTORICAL_CUTOFF } from '../services/nationalRankings.js';
 
 const history = [
   { _id: 'a', playerName: 'שחקן א', points: 103, tournaments: 7, isAllStars: true },
@@ -104,4 +104,34 @@ test('offset supports initial 25 rows followed by batches without overlapping', 
   assert.equal(next.rankings[0].position,26);
   assert.equal(next.rankings[24].position,50);
   assert.equal(buildNationalRanking(rows,[],{pageSize:25,offset:50}).rankings.length,10);
+});
+
+test('latest event movers include every completed contributing tournament linked to that event', () => {
+  const tournament = (_id,eventId,date,extra={}) => ({_id,eventId,date,results:[{player:'p'}],...extra});
+  const ids=latestRankingEventTournamentIds([
+    tournament('old','old-event','2026-11-20',{closedAt:'2026-12-16'}),
+    tournament('first','latest-event','2026-12-08'),
+    tournament('last','latest-event','2026-12-10'),
+    tournament('empty','future-event','2026-12-15',{results:[]}),
+    tournament('deleted','future-event','2026-12-16',{deletedAt:'2026-12-17'}),
+    tournament('standalone',null,'2026-12-12'),
+  ]);
+  assert.deepEqual([...ids].sort(),['first','last']);
+  const baseline=[
+    {_id:'a',player:'a',playerName:'A',points:10,tournaments:1},
+    {_id:'b',player:'b',playerName:'B',points:8,tournaments:1},
+    {_id:'c',player:'c',playerName:'C',points:6,tournaments:1},
+  ];
+  const rows=[
+    {tournamentId:'first',playerId:'c',playerKind:'player',points:3},
+    {tournamentId:'last',playerId:'c',playerKind:'player',points:3},
+  ];
+  const result=buildNationalRanking(baseline,rows,{previousTournamentRows:rows.filter(row=>!ids.has(row.tournamentId))});
+  assert.equal(result.topMovers[0].playerId,'historical:c');
+  assert.equal(result.topMovers[0].rankChange,2);
+});
+test('legacy standalone ranking tournaments retain a latest-tournament fallback',()=>{
+  const rows=[{_id:'a',date:'2026-12-01',results:[{player:'p'}]},{_id:'b',date:'2026-12-02',engineVersion:'swiss-v1',finalStandings:[{player:'p'}]}];
+  assert.deepEqual([...latestRankingEventTournamentIds(rows)],['b']);
+  assert.equal(latestRankingEventTournamentIds([]).size,0);
 });
