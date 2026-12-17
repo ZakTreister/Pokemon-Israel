@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { Link, NavLink, useNavigate,useLocation } from 'react-router-dom';
 import {LeagueLogo} from '../../features/siteSettings/LeagueLogo';
 import {useSiteSettings} from '../../features/siteSettings/SiteSettingsProvider';
-import { X, LogOut, Sun, Moon, Menu as MenuIcon, Zap } from 'lucide-react';
+import { X, LogOut, Sun, Moon, Menu as MenuIcon } from 'lucide-react';
 import { useAppSelector, useAppDispatch } from '../../hooks/redux';
 import { logout } from '../../features/auth/authSlice';
 import { useTheme } from '../ThemeProvider';
 import Button from '../ui/Button';
 import { Badge } from '../ui/Badge';
+import {CardSchoolMark} from '../ui/MagazineDecoration';
 
 export default function Header() {
   const { theme, setTheme } = useTheme();
@@ -89,7 +90,8 @@ export default function Header() {
             onClick={() => setIsMenuOpen(false)}
             aria-label="CardSchool — דף הבית"
           >
-            <LeagueLogo league={/^\/(all-stars|teams)(\/|$)/.test(location.pathname)?'allStars':'kids'} decorative className="h-12 w-12 shrink-0" fallback={<span className="flex h-10 w-10 items-center justify-center rounded-md bg-gold"><Zap size={24} fill="currentColor"/></span>}/>
+            <LeagueLogo league={/^\/(all-stars|teams)(\/|$)/.test(location.pathname)?'allStars':'kids'} decorative className="h-12 w-12 shrink-0" />
+            <CardSchoolMark className="cs-mag-brand-mark shrink-0"/>
             <span>
               <span
                 dir="ltr"

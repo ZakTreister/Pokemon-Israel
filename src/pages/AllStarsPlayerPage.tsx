@@ -92,7 +92,7 @@ export default function AllStarsPlayerPage() {
           </div>
           <section
             aria-label="פרטי שחקן"
-            className="cs-public-card p-6 space-y-3"
+            className="cs-public-card cs-mag-profile-heading p-6 space-y-3"
           >
             <p className="text-blue-500 font-bold">ALL STARS</p>
             <h1 className="text-3xl font-extrabold">

@@ -145,3 +145,117 @@
 .dark .cs-loading-skeleton .cs-loading-hero{border-color:#262626}
 @keyframes cs-loading-breathe{0%,100%{opacity:1}50%{opacity:.68}}
 @media(prefers-reduced-motion:no-preference){.cs-loading-skeleton .cs-loading-shape{animation:cs-loading-breathe 2.2s ease-in-out infinite}}
+
+/* The approved HTML demo is the visual reference: strong ink edges, angled
+   frames, photo-led stories, skewed strips and two illustrated league banners.
+   Public controls are scoped to the public layout; staff controls stay intact. */
+.cs-public-site{--public-ink:#0a1541;--public-accent:#075bc0;--public-paper:#fff;--public-gold:#ffdb22;background:#f0f1f4}
+.cs-public-stars{--public-accent:#54218b}
+.dark .cs-public-site{--public-paper:#13213a;background:hsl(var(--background))}
+.cs-mag-brand-mark{width:38px;height:42px}
+.cs-public-site .cs-mag-header{border-bottom:5px solid #ffdb22;isolation:isolate}
+.cs-public-site .cs-mag-header:after{content:'';position:absolute;left:0;top:0;width:110px;height:100%;background:radial-gradient(circle,#0867cc 1.2px,transparent 1.6px) 0 0/8px 8px;mask-image:linear-gradient(90deg,#000,transparent);pointer-events:none;z-index:-1}
+.cs-public-site .cs-mag-wordmark{font:italic 900 clamp(1.25rem,2vw,1.85rem)/1 Heebo,Arial,sans-serif;letter-spacing:-1px}
+.cs-public-site .cs-mag-wordmark:after{height:7px}
+.cs-public-site .cs-nav-link{padding-inline:7px}
+.cs-public-site .cs-nav-link[aria-current="page"]{background:#ffdb22;color:#0a1541;border-radius:0;clip-path:polygon(8% 0,100% 0,92% 100%,0 100%)}
+.cs-public-site .cs-nav-link:focus-visible{outline:2px solid #075bc0;outline-offset:2px}
+.cs-public-site footer{border-top:5px solid #ffdb22}
+.cs-public-site footer h2{font-size:1.1rem}
+.cs-mag-hero:not(.cs-loading-hero){grid-template-columns:minmax(0,2.1fr) minmax(0,1fr);min-height:420px;border:0;border-bottom:7px solid #ffdb22;box-shadow:none}
+.cs-mag-hero:not(.cs-loading-hero) .cs-mag-hero-art{min-height:420px}
+.cs-mag-hero:not(.cs-loading-hero) .cs-mag-hero-copy{border:0;padding:46px 34px 40px 30px}
+.cs-mag-hero:not(.cs-loading-hero) .cs-mag-hero-copy:before{inset:0 -34px 0 0;clip-path:polygon(0 0,93% 0,100% 100%,0 100%);background:var(--mag-paper)}
+.cs-mag-hero:not(.cs-loading-hero) .cs-mag-hero-copy:after{background:radial-gradient(circle,#1268ca 1.4px,transparent 1.9px) 0 0/9px 9px;mask-image:radial-gradient(ellipse at 0 0,#000,transparent 48%);opacity:.8}
+.cs-mag-burst{position:absolute;left:8px;top:8px;width:72px;height:72px;z-index:-1;pointer-events:none}
+.cs-mag-hero:not(.cs-loading-hero) .cs-mag-hero-copy>h1,.cs-mag-hero:not(.cs-loading-hero) .cs-mag-hero-copy>h3{font-size:clamp(3rem,6vw,5.5rem);letter-spacing:-.035em;line-height:.99;margin:8px 0 16px}
+.cs-mag-hero:not(.cs-loading-hero) .cs-mag-hero-description{font-size:clamp(1rem,1.55vw,1.3rem);max-width:29ch;font-weight:700;margin-bottom:24px}
+.cs-mag-action{padding:3px;background:#0a1541;border:0;border-radius:0;box-shadow:none;clip-path:polygon(10px 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%,0 11px)}
+.cs-mag-action-inner{display:flex;align-items:center;justify-content:space-between;gap:14px;background:#ffdb22;padding:9px 22px;min-height:41px;clip-path:polygon(8px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 8px)}
+.cs-mag-action:focus-visible{background:#075bc0}
+.cs-mag-section-head{margin-bottom:17px}
+.cs-mag-ribbon{padding:9px 28px 10px;transform:rotate(-1.7deg);background:#ffdb22;box-shadow:inset -4px -4px 0 #0a1541;border-bottom:0;clip-path:polygon(3% 0,100% 0,97% 100%,0 100%);font-size:clamp(1.5rem,3.15vw,2.5rem)}
+.cs-mag-section-head>a{border-bottom:2px solid currentColor}
+.cs-mag-story-wrap>.cs-mag-story:not(.cs-mag-story-compact){border-radius:0;box-shadow:none;background:transparent;overflow:visible;filter:drop-shadow(1px 3px 0 #0a1541)}
+.cs-mag-story:not(.cs-mag-story-compact) .cs-mag-story-art{clip-path:polygon(6% 0,100% 0,94% 100%,0 100%);aspect-ratio:1.52}
+.cs-mag-story:not(.cs-mag-story-compact) .cs-mag-story-caption{clip-path:polygon(4% 0,100% 0,100% 78%,95% 100%,0 100%,0 20%);min-height:58px;margin-top:-3px;padding:12px 16px}
+.cs-mag-story:not(.cs-mag-story-compact) .cs-mag-story-caption:before,.cs-mag-story-art:after{display:none}
+.cs-mag-story .cs-mag-story-caption h3{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.15}
+.cs-mag-story-description,.cs-mag-story-action{background:var(--mag-paper)}
+.cs-mag-story-description{padding:12px 16px}
+.cs-mag-story:not(.cs-mag-story-compact):hover{transform:translateY(-4px) rotate(-.45deg)}
+.cs-mag-story:focus-visible{outline:3px solid #1688f2;outline-offset:5px}
+.cs-mag-briefs{gap:3px;padding:5px;transform:skewX(-5deg);margin-inline:10px;border:0}
+.cs-mag-story-compact .cs-mag-story-caption{transform:skewX(5deg)}
+.cs-mag-story-compact .cs-mag-story-art img{transform:skewX(5deg) scale(1.12)}
+.cs-mag-story-compact .cs-mag-story-caption h3{font-weight:700;font-family:Heebo,Arial,sans-serif}
+.cs-mag-story-compact .cs-mag-tag{background:#54218b;color:#fff}
+.cs-mag-league-panel{background:transparent!important;border:0!important;overflow:visible;box-shadow:none!important}
+.cs-mag-league{min-height:255px;position:relative;isolation:isolate;padding:28px 25px;clip-path:polygon(0 8%,96% 0,100% 90%,4% 100%);border-bottom:7px solid #ffdb22;align-items:center}
+.cs-mag-league-stars{clip-path:polygon(3% 0,100% 7%,95% 100%,0 91%)}
+.cs-mag-league:before{inset:0;background:radial-gradient(circle,#fff 1.2px,transparent 1.6px) 0 0/9px 9px;mask-image:linear-gradient(110deg,#0008,transparent 35%,transparent 75%,#000);opacity:.7}
+.cs-mag-league:after{inset:0 auto 0 0;width:44%;height:100%;background:#075bc0 url('/images/magazine/kids.webp') center/cover no-repeat;clip-path:polygon(0 0,100% 0,88% 100%,0 100%);mask-image:linear-gradient(90deg,#000 65%,transparent 100%);opacity:1}
+.cs-mag-league-stars:after{background:#54218b url('/images/magazine/stars.webp') center/cover no-repeat}
+.cs-mag-league-copy{width:65%;position:relative;display:flex;align-items:flex-start;flex-direction:column;gap:4px}
+.cs-mag-league-sigil{font-size:24px;color:#ffdb22;line-height:1}
+.cs-mag-league-logo{width:54px;height:54px;object-fit:contain}
+.cs-mag-league h2{font-size:clamp(1.8rem,3.2vw,3rem);line-height:1.03;text-shadow:2px 3px 0 #061a4566;margin:6px 0 9px;overflow-wrap:anywhere}
+.cs-mag-league-stars h2{color:#ffdb22}
+.cs-mag-league p{font-size:14px;max-width:25ch}
+.cs-mag-league-cta{border:2px solid #0a1541;padding:7px 13px;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.cs-mag-league-body{background:var(--public-paper,hsl(var(--card)));border-bottom:5px solid #075bc0;margin-top:18px}
+.cs-mag-league-stars+.cs-mag-league-body{border-bottom-color:#54218b}
+.cs-mag-panel-title{display:table;padding:7px 15px;color:white;background:var(--public-accent,#075bc0);box-shadow:3px 3px 0 #0a1541;clip-path:polygon(3% 0,100% 0,97% 100%,0 100%);transform:rotate(-.6deg)}
+.cs-mag-league-stars+.cs-mag-league-body .cs-mag-panel-title{background:#54218b}
+.cs-mag-rank-table thead{background:#dce3ec;color:#0a1541}
+.cs-mag-rank-table tbody tr:nth-child(even){background:hsl(var(--muted))}
+.cs-mag-rank-table th:last-child,.cs-mag-rank-table td:last-child{text-align:end;font-variant-numeric:tabular-nums}
+.cs-public-site .cs-mag-page-hero{border-bottom-width:6px}
+.cs-public-site .cs-mag-page-hero-decoration{transform:skewX(-7deg)}
+.cs-public-site .cs-mag-page-hero--editorial .cs-mag-page-hero-copy{border-bottom:3px solid #0a1541;padding-bottom:4px;transform:rotate(-.6deg)}
+.cs-public-site .cs-mag-page-hero--kids,.cs-public-site .cs-mag-page-hero--purple{border-bottom-color:#ffdb22}
+.cs-public-site .cs-public-card:not(.cs-mag-league-panel){border-radius:5px}
+.cs-public-site .cs-public-card>h2:not(.cs-mag-panel-title){border-inline-start:5px solid var(--public-accent);padding-inline-start:10px;line-height:1.2}
+.cs-public-site .cs-public-card .cs-mag-profile-heading h1,.cs-public-site .cs-mag-profile-heading h1{font-size:clamp(2rem,4vw,3rem)}
+.cs-public-site .cs-mag-profile-heading,.cs-public-site .cs-mag-tournament-heading{border-bottom:5px solid var(--public-accent);border-radius:5px;position:relative}
+.cs-public-site .cs-mag-tournament-stars{--public-accent:#54218b}
+.cs-public-site .cs-mag-profile-heading h1,.cs-public-site .cs-mag-tournament-heading h1{border-inline-start:5px solid var(--public-accent);padding-inline-start:12px}
+.cs-public-site .cs-mag-gallery-item{border-radius:5px;border-bottom:4px solid var(--public-accent)}
+.cs-public-site .cs-mag-gallery-item figcaption{background:var(--public-accent);color:white;font-weight:700}
+.cs-public-site #main-content :is(.bg-blue-gradient,.bg-gold-gradient),.cs-public-site aside .bg-gold-gradient{background-image:none}
+.cs-public-site #main-content .bg-blue-gradient{background-color:var(--public-accent);box-shadow:2px 3px 0 #0a1541;border:2px solid #0a1541;border-radius:3px}
+.cs-public-site :is(#main-content,aside) .bg-gold-gradient{background-color:#ffdb22;color:#0a1541;box-shadow:2px 3px 0 #0a1541;border:2px solid #0a1541;border-radius:3px}
+.cs-public-site #main-content .shadow-button.border-2{box-shadow:2px 3px 0 #0a1541;border-radius:3px}
+.cs-public-site .cs-mag-news-heading{background:var(--public-accent)}
+.cs-public-site .cs-mag-news-article{border-bottom:5px solid var(--public-accent)}
+/* The loading skeleton deliberately stays neutral and does not inherit decoration. */
+.cs-mag-hero.cs-mag-hero-small:not(.cs-loading-hero){min-height:0}
+.cs-mag-hero.cs-mag-hero-small:not(.cs-loading-hero) .cs-mag-hero-art{min-height:0;aspect-ratio:1.58}
+.cs-mag-hero.cs-mag-hero-small:not(.cs-loading-hero) .cs-mag-hero-copy{padding:19px 20px 25px}
+.cs-mag-hero.cs-mag-hero-small:not(.cs-loading-hero) .cs-mag-hero-copy:before{inset:-15px 0 0;clip-path:polygon(0 15px,100% 0,100% 100%,0 100%)}
+.cs-mag-hero.cs-mag-hero-small:not(.cs-loading-hero) .cs-mag-hero-copy>h3{font-size:clamp(2rem,5vw,3rem)}
+@media(max-width:860px){
+ .cs-mag-hero:not(.cs-loading-hero),.cs-mag-hero:not(.cs-loading-hero) .cs-mag-hero-art{min-height:345px}
+ .cs-mag-hero:not(.cs-loading-hero) .cs-mag-hero-copy{padding:24px 20px}
+ .cs-mag-hero:not(.cs-loading-hero) .cs-mag-hero-copy>h1,.cs-mag-hero:not(.cs-loading-hero) .cs-mag-hero-copy>h3{font-size:clamp(2.65rem,6.5vw,4.1rem)}
+ .cs-mag-league{min-height:225px;padding:22px 18px}
+}
+@media(max-width:650px){
+ .cs-public-site .cs-mag-header:after{width:55px}
+ .cs-mag-brand-mark{width:30px;height:33px}
+ .cs-mag-hero:not(.cs-loading-hero),.cs-mag-hero:not(.cs-loading-hero) .cs-mag-hero-art{min-height:0}
+ .cs-mag-hero:not(.cs-loading-hero){display:flex;flex-direction:column}
+ .cs-mag-hero:not(.cs-loading-hero) .cs-mag-hero-copy{padding:19px 20px 25px}
+ .cs-mag-hero:not(.cs-loading-hero) .cs-mag-hero-copy:before{inset:-15px 0 0;clip-path:polygon(0 15px,100% 0,100% 100%,0 100%)}
+ .cs-mag-hero:not(.cs-loading-hero) .cs-mag-hero-copy>h1,.cs-mag-hero:not(.cs-loading-hero) .cs-mag-hero-copy>h3{font-size:clamp(2.35rem,10vw,3.45rem);margin:7px 0 9px}
+ .cs-mag-hero:not(.cs-loading-hero) .cs-mag-hero-description{font-size:1rem;margin-bottom:13px;max-width:35ch}
+ .cs-mag-burst{width:60px;height:60px}
+ .cs-mag-briefs{transform:none;margin-inline:0}
+ .cs-mag-story-compact .cs-mag-story-caption,.cs-mag-story-compact .cs-mag-story-art img{transform:none}
+ .cs-mag-story:not(.cs-mag-story-compact) .cs-mag-story-caption{min-height:50px;padding:9px 10px}
+ .cs-mag-ribbon{padding:8px 14px 9px}
+ .cs-mag-league{min-height:210px;padding:25px 19px}
+ .cs-mag-league h2{font-size:clamp(1.6rem,7vw,2.25rem)}
+ .cs-mag-league-logo{width:44px;height:44px}
+}
+@media(prefers-reduced-motion:reduce){.cs-mag-story:hover,.cs-mag-action:hover{transform:none}}
