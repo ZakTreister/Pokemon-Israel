@@ -1,18 +1,20 @@
 import SiteSettings from '../models/siteSettingsModel.js';
 import Event from '../models/eventModel.js';
 import Update from '../models/updateModel.js';
-import {defaultHomepage,HOME_MODES,HOME_IMAGE_ENTITY_ID,validHomeLink} from '../../shared/homepage.js';
+import {defaultHomepage,HOME_BANNER_IMAGES,HOME_MODES,HOME_IMAGE_ENTITY_ID,validHomeLink} from '../../shared/homepage.js';
 import {publicMediaUrl} from './storage/mediaMetadata.js';
 import {resolveUpload,finishAttachment} from './mediaUpload.js';
 import {fail} from '../utils/httpError.js';
 const idPattern=/^[a-f0-9]{24}$/i;
 export function homepageView(record){
- return {...defaultHomepage(),...(record?.homepage||{}),imageUrl:publicMediaUrl(record?.homepageImageMedia)};
+ return {...defaultHomepage(),...(record?.homepage||{}),imageUrl:publicMediaUrl(record?.homepageImageMedia),
+  ...Object.fromEntries(HOME_BANNER_IMAGES.map(({urlField,mediaField})=>[urlField,publicMediaUrl(record?.[mediaField])]))};
 }
 export function homepageFields(input){
  if(!input||!HOME_MODES.includes(input.mode))fail(400,'סוג תוכן ראשי אינו תקין');
  const fields=defaultHomepage();
  delete fields.imageUrl;
+ for(const {urlField} of HOME_BANNER_IMAGES)delete fields[urlField];
  fields.mode=input.mode;
  for(const [key,max] of Object.entries({title:140,description:500,ctaText:80,ctaUrl:2048,expiresOn:10})){
   const value=input[key]??'';
@@ -57,8 +59,13 @@ export async function saveHomepageSettings(req){
  const refs=[...fields.items,...(['event','news'].includes(fields.mode)?[{kind:fields.mode,id:fields.id}]:[])];
  await Promise.all(refs.map(assertPublished));
  const previous=await SiteSettings.findById('site').lean();
- const attachment=await resolveUpload(req,'homepage-image',HOME_IMAGE_ENTITY_ID,previous?.homepageImageMedia);
- const record=await SiteSettings.findOneAndUpdate({_id:'site'},{$set:{homepage:fields,...(attachment?{homepageImageMedia:attachment.media}:{})}},{upsert:true,new:true,runValidators:true}).lean();
- await finishAttachment(req,attachment,previous?.homepageImageMedia);
+ const targets=[{mediaField:'homepageImageMedia',purpose:'homepage-image',entityId:HOME_IMAGE_ENTITY_ID},...HOME_BANNER_IMAGES];
+ const attachments=await Promise.all(targets.map(async({mediaField,purpose,entityId})=>({
+  mediaField,previousMedia:previous?.[mediaField],
+  attachment:await resolveUpload(req,purpose,entityId,previous?.[mediaField]),
+ })));
+ const mediaUpdates=Object.fromEntries(attachments.filter(({attachment})=>attachment).map(({mediaField,attachment})=>[mediaField,attachment.media]));
+ const record=await SiteSettings.findOneAndUpdate({_id:'site'},{$set:{homepage:fields,...mediaUpdates}},{upsert:true,new:true,runValidators:true}).lean();
+ await Promise.all(attachments.map(({attachment,previousMedia})=>finishAttachment(req,attachment,previousMedia)));
  return homepageView(record);
 }

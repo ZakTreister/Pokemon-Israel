@@ -2,9 +2,19 @@ import type {EventSummary} from '../src/types/event';
 import type {Update} from '../src/types/update';
 export type HomeMode='auto'|'news'|'event'|'custom';
 export type HomeReference={kind:'news'|'event';id:string};
-export interface HomepageSettings {mode:HomeMode;id:string;title:string;description:string;ctaText:string;ctaUrl:string;expiresOn:string;focusX:number;focusY:number;mobileFocusX:number;mobileFocusY:number;imageUrl:string;items:HomeReference[]}
+export interface HomepageSettings {mode:HomeMode;id:string;title:string;description:string;ctaText:string;ctaUrl:string;expiresOn:string;focusX:number;focusY:number;mobileFocusX:number;mobileFocusY:number;imageUrl:string;kidsBannerUrl:string;allStarsBannerUrl:string;items:HomeReference[]}
 export type HomeFeature={kind:'default'|'custom';config:HomepageSettings}|{kind:'event';event:EventSummary;config:HomepageSettings}|{kind:'news';update:Update;config:HomepageSettings};
 export const HOME_IMAGE_ENTITY_ID:string;
+export type HomeBannerUploadField='kidsBannerUploadId'|'allStarsBannerUploadId';
+export const HOME_BANNER_IMAGES:readonly {
+ key:'kids'|'allStars';
+ urlField:'kidsBannerUrl'|'allStarsBannerUrl';
+ mediaField:'kidsBannerMedia'|'allStarsBannerMedia';
+ uploadField:HomeBannerUploadField;
+ purpose:'homepage-kids-banner'|'homepage-all-stars-banner';
+ entityId:string;
+ label:string;
+}[];
 export const HOME_MODES:readonly HomeMode[];
 export function defaultHomepage():HomepageSettings;
 export function israelDay(value:Date|string|number):string;

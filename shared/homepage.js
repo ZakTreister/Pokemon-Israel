@@ -1,7 +1,11 @@
 export const HOME_IMAGE_ENTITY_ID='000000000000000000000004';
+export const HOME_BANNER_IMAGES=[
+ {key:'kids',urlField:'kidsBannerUrl',mediaField:'kidsBannerMedia',uploadField:'kidsBannerUploadId',purpose:'homepage-kids-banner',entityId:'000000000000000000000005',label:'תמונת באנר לליגת הילדים'},
+ {key:'allStars',urlField:'allStarsBannerUrl',mediaField:'allStarsBannerMedia',uploadField:'allStarsBannerUploadId',purpose:'homepage-all-stars-banner',entityId:'000000000000000000000006',label:'תמונת באנר לליגת All-Stars'},
+];
 export const HOME_MODES=['auto','news','event','custom'];
 export function defaultHomepage(){
- return {mode:'auto',id:'',title:'',description:'',ctaText:'',ctaUrl:'',expiresOn:'',focusX:50,focusY:50,mobileFocusX:50,mobileFocusY:50,imageUrl:'',items:[]};
+ return {mode:'auto',id:'',title:'',description:'',ctaText:'',ctaUrl:'',expiresOn:'',focusX:50,focusY:50,mobileFocusX:50,mobileFocusY:50,imageUrl:'',kidsBannerUrl:'',allStarsBannerUrl:'',items:[]};
 }
 export function israelDay(value){
  return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(value));
@@ -17,7 +21,7 @@ export function eventIsCurrent(event,today){
  try{return israelDay(event.endDate||event.startDate)>=today;}catch{return false;}
 }
 export function activeHomeConfig(config,today){
- return config.expiresOn&&config.expiresOn<today?{...defaultHomepage(),items:config.items}:config;
+ return config.expiresOn&&config.expiresOn<today?{...defaultHomepage(),items:config.items,kidsBannerUrl:config.kidsBannerUrl,allStarsBannerUrl:config.allStarsBannerUrl}:config;
 }
 export function selectHomeFeature(config,events,updates,today){
  const active=activeHomeConfig(config,today);

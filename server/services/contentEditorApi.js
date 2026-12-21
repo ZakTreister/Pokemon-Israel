@@ -1,5 +1,6 @@
 // Protected content operations define both the editor allowlist and the API contract.
 // Public reads are documented separately; they do not change protected authorization.
+import {HOME_BANNER_IMAGES} from '../../shared/homepage.js';
 const str = { type: 'string' };
 const bool = { type: 'boolean' };
 const id = { type: 'string', pattern: '^[a-fA-F0-9]{24}$' };
@@ -11,7 +12,7 @@ const news = { title: str, description: str, content: str, descriptionHtml: html
 const page = { title: str, subtitle: str, bodyHtml: html, ...mobile, status: { type: 'string', enum: ['draft','published'] }, showInNavigation: bool, navigationLabel: str, showInFieldNews: bool, isAllStars: bool, showAsButton: bool, buttonLabel: str, buttonTargets: { type:'array', items: str } };
 const event = { title: str, description: str, bodyHtml: html, ...mobile, showInFieldNews: bool, featured: bool };
 export const eventContentKeys = Object.keys(event);
-export const contentUploadPurposes = ['rich-content-image','update-image','update-media','event-media','gallery-media','content-page-media','homepage-image'];
+export const contentUploadPurposes = ['rich-content-image','update-image','update-media','event-media','gallery-media','content-page-media','homepage-image',...HOME_BANNER_IMAGES.map(({purpose})=>purpose)];
 const media = { uploadId: id, youtubeUrl: str, caption: str, cover: bool, showInGallery: bool };
 const array = items => ({type:'array',items});
 const integer = {type:'integer'};
@@ -56,10 +57,10 @@ const queryParameters={
 };
 const homeReference=schema({kind:{type:'string',enum:['news','event']},id},['kind','id']);
 const homeFields={mode:{type:'string',enum:['auto','news','event','custom']},id:str,title:str,description:str,ctaText:str,ctaUrl:str,expiresOn:str,focusX:integer,focusY:integer,mobileFocusX:integer,mobileFocusY:integer,items:{type:'array',items:homeReference,maxItems:4}};
-const homeRecord=schema({...homeFields,imageUrl:str});
+const homeRecord=schema({...homeFields,imageUrl:str,...Object.fromEntries(HOME_BANNER_IMAGES.map(({urlField})=>[urlField,str]))});
 const operations = [
  ['GET','/api/site-settings/homepage','getHomepageContent',null,homeRecord],
- ['PUT','/api/site-settings/homepage','editHomepageContent',schema({...homeFields,homepageImageUploadId:nullableId},['mode']),homeRecord],
+ ['PUT','/api/site-settings/homepage','editHomepageContent',schema({...homeFields,homepageImageUploadId:nullableId,...Object.fromEntries(HOME_BANNER_IMAGES.map(({uploadField})=>[uploadField,nullableId]))},['mode']),homeRecord],
  ['GET','/api/updates/management','listManagedUpdates',null,array(updateRecord)],
  ['POST','/api/updates','createUpdate',schema(news,['title']),updateRecord,201],
  ['PUT','/api/updates/{id}','editUpdate',schema(news),updateRecord],

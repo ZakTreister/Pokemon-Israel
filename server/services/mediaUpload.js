@@ -3,7 +3,7 @@ import { fail } from '../utils/httpError.js';
 import mongoose from 'mongoose';
 import { randomUUID } from 'node:crypto';
 import MediaUpload from '../models/mediaUploadModel.js';
-import {HOME_IMAGE_ENTITY_ID} from '../../shared/homepage.js';
+import {HOME_BANNER_IMAGES,HOME_IMAGE_ENTITY_ID} from '../../shared/homepage.js';
 import {LEAGUE_LOGOS} from '../../shared/siteSettings.js';
 import {BADGE_PROGRAM_ID} from '../models/badgeProgramModel.js';
 import { s3Storage } from './storage/s3Storage.js';
@@ -38,7 +38,7 @@ export function validateImage(buffer, mime) {
     fail(400, 'ניתן להעלות PNG, JPEG או WebP בלבד');
 }
 export function uploadNamespace(purpose, playerType) {
-  if(purpose==='homepage-image')return 'public/homepage';
+  if(purpose==='homepage-image'||HOME_BANNER_IMAGES.some(banner=>banner.purpose===purpose))return 'public/homepage';
   if (purpose === 'rich-content-image') return 'public/content-pages';
   if (purpose === 'staff-photo') return 'public/staff';
   if (purpose === 'team-logo' || purpose==='team-cover') return 'public/teams';
@@ -82,6 +82,7 @@ function imageMetadata(grant) {
 }
 export async function presignUpload(req) {
   const { purpose, entityId, contentType, size } = req.body;
+  const homeBanner=HOME_BANNER_IMAGES.find(banner=>banner.purpose===purpose);
   if(req.user.role==='content_editor' && !contentUploadPurposes.includes(purpose)) fail(403,'מטרת העלאה אינה מותרת לעורך תוכן');
   if (
     ![
@@ -100,6 +101,7 @@ export async function presignUpload(req) {
       'gallery-media',
       'rich-content-image',
       'homepage-image',
+      ...HOME_BANNER_IMAGES.map(banner=>banner.purpose),
     ].includes(purpose)
   )
     fail(400, 'מטרת העלאה לא נתמכת');
@@ -109,9 +111,10 @@ export async function presignUpload(req) {
   if (purpose === 'staff-photo' && !validId(entityId)) fail(400, 'יש לבחור משתמש להעלאת תמונה');
   let entity, id;
   const leagueLogo=LEAGUE_LOGOS.find(logo=>logo.purpose===purpose);
-  if(purpose==='homepage-image'){
-    if(entityId!==HOME_IMAGE_ENTITY_ID)fail(400,'מזהה תמונת שער לא חוקי');
-    id=new mongoose.Types.ObjectId(HOME_IMAGE_ENTITY_ID);
+  if(purpose==='homepage-image'||homeBanner){
+    const expectedId=homeBanner?.entityId??HOME_IMAGE_ENTITY_ID;
+    if(entityId!==expectedId)fail(400,'מזהה תמונת דף הבית לא חוקי');
+    id=new mongoose.Types.ObjectId(expectedId);
   }else if(leagueLogo){
     if(entityId!==leagueLogo.entityId)fail(400,'מזהה לוגו לא חוקי');
     id=new mongoose.Types.ObjectId(leagueLogo.entityId);
@@ -221,7 +224,7 @@ export async function completeUpload(req) {
   };
 }
 export async function resolveUpload(req, purpose, id, currentMedia) {
-  const field =
+  const field = HOME_BANNER_IMAGES.find(banner=>banner.purpose===purpose)?.uploadField ?? (
     purpose === 'homepage-image' ? 'homepageImageUploadId' :
     purpose === 'league-kids-logo' ? 'kidsLogoUploadId'
     : purpose === 'league-all-stars-logo' ? 'allStarsLogoUploadId'
@@ -235,7 +238,7 @@ export async function resolveUpload(req, purpose, id, currentMedia) {
           ? 'imageUploadId'
           : purpose === 'player-deck'
             ? 'deckUploadId'
-            : 'photoUploadId';
+            : 'photoUploadId');
   const value = req.body[field];
   if (value === undefined) return null;
   if (value === null) return { media: null, id };
@@ -286,13 +289,14 @@ export async function finishAttachment(req, attachment, previous) {
   try {
     const key = previous.storageKey;
     const referenced = await Promise.all(
-      ['Team', 'Player', 'BadgeDefinition', 'Update', 'Player', 'Team', 'Event', 'Event', 'Update','ContentPage','Gallery','BadgeProgram','SiteSettings','SiteSettings','User','SiteSettings'].map(
+      [...HOME_BANNER_IMAGES.map(({mediaField})=>mongoose.models.SiteSettings?.exists({[mediaField+'.storageKey']:key})),
+      ...['Team', 'Player', 'BadgeDefinition', 'Update', 'Player', 'Team', 'Event', 'Event', 'Update','ContentPage','Gallery','BadgeProgram','SiteSettings','SiteSettings','User','SiteSettings'].map(
         (name, index) =>
           mongoose.models[name]?.exists({
             [`${['logoMedia', 'photoMedia', 'imageMedia', 'imageMedia', 'deckMedia', 'coverMedia', 'coverMedia', 'mediaItems.media', 'mediaItems.media','mediaItems.media','mediaItems.media','imageMedia','kidsLogoMedia','allStarsLogoMedia','photoMedia','homepageImageMedia'][index]}.storageKey`]:
               key,
           }),
-      ),
+      )],
     );
     const url = publicMediaUrl(previous);
     // Historical tournament artwork stores a public URL snapshot, not a media
