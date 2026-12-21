@@ -324,6 +324,22 @@ try {
     assert.ok(!editorMarkup.includes('href="/manage/'+section+'"'), section);
   assert.ok(editorMarkup.includes('עורך תוכן'));
 
+  for (const role of ['admin','content_editor']) {
+    const siteContent = render(Manage, '/manage/texts', role);
+    assert.ok(siteContent.includes('תוכן האתר'));
+    for (const path of ['home','all-stars','rankings'])
+      assert.ok(siteContent.includes('href="/manage/texts/'+path+'"'), path);
+    const homepageEditor = render(Manage, '/manage/texts/home', role);
+    assert.ok(homepageEditor.includes('טוען הגדרות דף הבית'));
+    assert.ok(homepageEditor.includes('href="/manage/texts"'));
+    const updates = render(Manage, '/manage/updates', role);
+    assert.ok(updates.includes('עדכון חדש'));
+    assert.ok(updates.includes('סינון לפי אירוע'));
+    assert.ok(!updates.includes('ניהול דף הבית'));
+  }
+  assert.ok(!render(Manage, '/manage/texts/home', 'judge').includes('טוען הגדרות דף הבית'));
+
+
   for (const role of ['admin', 'judge']) {
     const markup = render(Manage, '/manage', role);
     assert.ok(
