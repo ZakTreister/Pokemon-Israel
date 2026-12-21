@@ -31,6 +31,7 @@ import ManageGallery from './ManageGallery';
 import ManageContentPages from './ManageContentPages';
 import ManageContentPageEditor from './ManageContentPageEditor';
 import ManageSiteSettings from './ManageSiteSettings';
+import HomepageEditor from '../../features/home/components/HomepageEditor';
 import ManageStaticPageTexts from './ManageStaticPageTexts';
 import ManageStaticPageTextEditor from './ManageStaticPageTextEditor';
 import AdminTournaments from '../admin/AdminTournaments';
@@ -88,7 +89,7 @@ export default function ManageDashboardPage() {
   const links = [
     ['', 'סקירה כללית'],
     ...(!editor ? [['teams', 'נבחרות All-Stars'],['tournaments','טורנירים']] : []),
-    ...(content ? [['events', 'אירועים'],['content-pages','עמודי תוכן'],['texts','ניהול טקסטים'],['gallery','גלריה']] : []),
+    ...(content ? [['events', 'אירועים'],['content-pages','עמודי תוכן'],['texts','תוכן האתר'],['gallery','גלריה']] : []),
     ...(editor ? [['updates','עדכונים']] : []),
     ...(admin ? [['site-settings','הגדרות האתר']] : []),
     ...(admin
@@ -204,7 +205,7 @@ export default function ManageDashboardPage() {
                     ? location.pathname.split('/').filter(Boolean).length > 3
                       ? 'נבחרת'
                       : 'נבחרות All-Stars'
-                    : location.pathname.startsWith('/manage/events/') ? 'אירועים' : location.pathname.startsWith('/manage/content-pages/') ? 'עמודי תוכן' : location.pathname.startsWith('/manage/texts/') ? 'ניהול טקסטים' : location.pathname.startsWith('/manage/integrations/') ? 'אינטגרציות' : 'טורנירים')
+                    : location.pathname.startsWith('/manage/events/') ? 'אירועים' : location.pathname.startsWith('/manage/content-pages/') ? 'עמודי תוכן' : location.pathname.startsWith('/manage/texts/') ? 'תוכן האתר' : location.pathname.startsWith('/manage/integrations/') ? 'אינטגרציות' : 'טורנירים')
                 }
               />
             )}
@@ -249,6 +250,7 @@ export default function ManageDashboardPage() {
               {content && <Route path="content-pages/:id" element={<ManageContentPageEditor contentOnly={editor} />} />}
               {admin && <Route path="site-settings" element={<ManageSiteSettings />} />}
               {content && <Route path="texts" element={<ManageStaticPageTexts />} />}
+              {content && <Route path="texts/home" element={<HomepageEditor />} />}
               {content && <Route path="texts/:id" element={<ManageStaticPageTextEditor />} />}
               {content && <Route path="events/:id" element={<ManageEventPage contentOnly={editor} />} />}
               <Route
