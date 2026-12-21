@@ -14,9 +14,12 @@ test('automatic cover retires past featured event and uses actual news',()=>{
  assert.equal(eventIsCurrent({...past,endDate:'2026-12-17'},today),true);
 });
 test('manual selection, expiration and publication fallback',()=>{
- const config={...defaultHomepage(),mode:'event',id,expiresOn:today};
+ const config={...defaultHomepage(),mode:'event',id,expiresOn:today,kidsBannerUrl:'/kids.png',allStarsBannerUrl:'/stars.png'};
  assert.equal(selectHomeFeature(config,[past],[news],today).kind,'event');
- assert.equal(activeHomeConfig(config,'2026-12-18').mode,'auto');
+ const expired=activeHomeConfig(config,'2026-12-18');
+ assert.equal(expired.mode,'auto');
+ assert.equal(expired.kidsBannerUrl,config.kidsBannerUrl);
+ assert.equal(expired.allStarsBannerUrl,config.allStarsBannerUrl);
  assert.equal(selectHomeFeature(config,[{...past,status:'draft'}],[news],today).kind,'news');
  assert.equal(selectHomeFeature({...config,mode:'news',id:other},[],[{...news,published:false}],today).kind,'default');
 });

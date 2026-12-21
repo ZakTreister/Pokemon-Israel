@@ -11,7 +11,7 @@
 .cs-mag-hero-art img{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:cover;object-position:var(--cs-focus,50% 50%);z-index:1}
 .cs-mag-hero-copy{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;isolation:isolate;padding:clamp(22px,3vw,42px);z-index:2}
 .cs-mag-hero-copy:before{content:'';position:absolute;z-index:-1}
-.cs-mag-hero-copy:after,.cs-mag-league:before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none}
+.cs-mag-hero-copy:after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none}
 .cs-mag-tag{display:inline-block;background:#ffdb22;color:#0a1541;padding:4px 13px;font-weight:800;clip-path:polygon(7% 0,100% 0,93% 100%,0 100%);font-size:13px}
 .cs-mag-hero h1,.cs-mag-hero h3{font-family:'Secular One','Heebo',sans-serif;font-weight:400;overflow-wrap:anywhere}
 .cs-mag-hero-description{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
@@ -65,7 +65,7 @@
 .cs-mag-story-wrap>.cs-mag-story{height:100%}
 .cs-mag-hero-copy .cs-mag-tag{position:relative;transform:rotate(-2deg)}
 .cs-mag-hero-copy .cs-mag-tag:after{content:'';position:absolute;inset-inline-end:2px;top:2px;width:5px;height:5px;background:#0a1541;transform:rotate(45deg)}
-.cs-mag-league:after{content:'';position:absolute;z-index:-1;inset:0 auto 0 0;width:44%;height:100%;background:#075bc0 url('/images/magazine/kids.webp') center/cover no-repeat;clip-path:polygon(0 0,100% 0,88% 100%,0 100%);mask-image:linear-gradient(90deg,#000 65%,transparent 100%)}
+.cs-mag-league-art{position:absolute;z-index:-1;inset:0 auto 0 0;width:44%;height:100%;object-fit:cover;object-position:center;pointer-events:none;clip-path:polygon(0 0,100% 0,88% 100%,0 100%);mask-image:linear-gradient(90deg,#000 65%,transparent 100%)}
 .cs-mag-briefs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:5px;margin-bottom:25px;background:#ffdb22;transform:skewX(-5deg);margin-inline:10px}
 .cs-mag-story-compact{display:grid;grid-template-columns:minmax(0,42%) minmax(0,58%);box-shadow:none;border-radius:0;min-height:76px}
 .cs-mag-story-compact .cs-mag-story-art{height:100%;min-height:76px;aspect-ratio:auto}
@@ -160,8 +160,6 @@
 .cs-mag-story:not(.cs-mag-story-compact):hover{transform:translateY(-4px) rotate(-.45deg)}
 .cs-mag-story:focus-visible{outline:3px solid #1688f2;outline-offset:5px}
 .cs-mag-league-panel{background:transparent!important;border:0!important;overflow:visible;box-shadow:none!important}
-.cs-mag-league:before{inset:0;background:radial-gradient(circle,#fff 1.2px,transparent 1.6px) 0 0/9px 9px;mask-image:linear-gradient(110deg,#0008,transparent 35%,transparent 75%,#000);opacity:.7}
-.cs-mag-league-stars:after{background:#54218b url('/images/magazine/stars.webp') center/cover no-repeat}
 .cs-mag-league-copy{width:65%;position:relative;display:flex;align-items:flex-start;flex-direction:column;gap:4px}
 .cs-mag-league-sigil{font-size:24px;color:#ffdb22;line-height:1}
 .cs-mag-league-stars h2{color:#ffdb22}

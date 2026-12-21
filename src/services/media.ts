@@ -2,6 +2,8 @@ import axios from 'axios';
 import api from './api';
 export type UploadPurpose =
   | 'homepage-image'
+  | 'homepage-kids-banner'
+  | 'homepage-all-stars-banner'
   | 'league-kids-logo'
   | 'league-all-stars-logo'
   | 'team-logo'

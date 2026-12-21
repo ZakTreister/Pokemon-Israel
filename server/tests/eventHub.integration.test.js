@@ -449,6 +449,34 @@ test('site settings preserve defaults, authorize writes and synchronize fixed ro
 });
 
 
+test('content editors independently save and remove homepage league banner images',async()=>{
+ const root='/site-settings',home=root+'/homepage',role='content_editor';
+ const original=await ok(root);
+ assert.equal(original.homepage.kidsBannerUrl,'');
+ assert.equal(original.homepage.allStarsBannerUrl,'');
+ const getImage=async(purpose,entityId)=>{
+  const grant=await ok('/media/presign','POST',{purpose,entityId,contentType:'image/png',size:8},role,201);
+  return ok('/media/'+grant.uploadId+'/complete','POST',undefined,role);
+ };
+ const kidsId='000000000000000000000005',starsId='000000000000000000000006';
+ assert.equal((await call('/media/presign','POST',{purpose:'homepage-kids-banner',entityId:starsId,contentType:'image/png',size:8},role)).status,400);
+ const kids=await getImage('homepage-kids-banner',kidsId);
+ const stars=await getImage('homepage-all-stars-banner',starsId);
+ try{
+  assert.equal((await call(home,'PUT',{mode:'auto',kidsBannerUploadId:kids.uploadId},'judge')).status,403);
+  assert.equal((await call(home,'PUT',{mode:'auto',kidsBannerUploadId:stars.uploadId},role)).status,400);
+  const saved=await ok(home,'PUT',{mode:'auto',kidsBannerUploadId:kids.uploadId,allStarsBannerUploadId:stars.uploadId},role);
+  assert.equal(saved.kidsBannerUrl,kids.url);
+  assert.equal(saved.allStarsBannerUrl,stars.url);
+  assert.deepEqual((await ok(root)).logos,original.logos);
+  await ok(home,'PUT',{mode:'auto',kidsBannerUploadId:null,allStarsBannerUrl:'https://example.test/not-an-upload.png'},role);
+  const publicHome=(await ok(root)).homepage;
+  assert.equal(publicHome.kidsBannerUrl,'');
+  assert.equal(publicHome.allStarsBannerUrl,stars.url);
+  assert.equal(publicHome.imageUrl,original.homepage.imageUrl);
+ }finally{await ok(home,'PUT',{...original.homepage,kidsBannerUploadId:null,allStarsBannerUploadId:null},role);}
+});
+
 test('CMS All Stars hero flag persists, defaults off, and validates boolean input',async()=>{
  const root='/content-pages';
  const regular=await ok(root,'POST',{title:'Regular page',status:'published'},'admin',201);
