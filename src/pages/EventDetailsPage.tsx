@@ -23,7 +23,7 @@ function EventDetails({id}:{id:string}){
  if(error)return <div className="container py-8"><p role="alert" className="text-destructive">{error}</p></div>;
  if(!event)return null;
  const allStars=event.category==='all_stars';
- return <div><PageHero league={allStars?'allStars':'kids'} variant={allStars?'all-stars':'dark'} title={event.title} highlightWord="אירוע" subtitle={event.description}>
+ return <div data-analytics-kind="event" data-analytics-id={event.status==='published'?event.id:undefined}><PageHero league={allStars?'allStars':'kids'} variant={allStars?'all-stars':'dark'} title={event.title} highlightWord="אירוע" subtitle={event.description}>
  <p className="text-sm font-bold text-white/90" aria-label="סוג ותאריך האירוע">{event.category==='club'?'אירוע חוגים':'אירוע אולסטארז'} {event.startDate&&'· '+new Date(event.startDate).toLocaleDateString('he-IL')}</p>
  </PageHero>
  <div className="container py-8 space-y-8">
@@ -52,5 +52,6 @@ function EventDetails({id}:{id:string}){
  {!!event.contentPages?.length&&<Card variant="public" role="region" aria-label="מידע נוסף" className="p-5 space-y-3"><h2 className="text-xl font-extrabold">מידע נוסף</h2>{event.contentPages.map(page=><Link key={page.id} to={'/content/'+page.id} className="block rounded-lg border p-3 hover:border-blue-500"><strong>{page.title}</strong>{page.subtitle&&<p className="text-sm text-muted-foreground">{page.subtitle}</p>}</Link>)}</Card>}
 
  </>
+ <div data-analytics-end aria-hidden="true" className="h-px"/>
  </div></div>;
 }

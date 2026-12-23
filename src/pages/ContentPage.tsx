@@ -19,12 +19,13 @@ function ContentPageBody({id}:{id:string}){
  if(!page)return null;
  const allStars=!!page.isAllStars;
  const hasMedia=!!page.mediaItems?.length,hasBody=!!(page.bodyHtml?.trim()||page.mobileEnabled&&page.mobileHtml?.trim());
- return <div>
+ return <div data-analytics-kind="guide" data-analytics-id={page.status==='published'?page.id:undefined}>
  <PageHero league={allStars?'allStars':'kids'} variant={allStars?'all-stars':'dark'} title={page.title} subtitle={page.subtitle}/>
  {(hasMedia||hasBody)&&<div className="container py-8 space-y-5">
  {hasMedia&&<MediaGallery carousel items={page.mediaItems}/>}
  {hasBody&&<Card variant="public" className="p-5 sm:p-8" role="article" aria-label="תוכן העמוד"><SafeHtml html={page.bodyHtml} mobileHtml={page.mobileHtml} mobileEnabled={page.mobileEnabled}/></Card>}
  </div>}
+ <div data-analytics-end aria-hidden="true" className="h-px" />
  <ContentPageLinks target={'/content/'+page.id}/>
  </div>;
 }

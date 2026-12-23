@@ -15,7 +15,7 @@ Start here. Read only documents relevant to the approved task.
 | Registration | [Google Sheets, QR, SES, SMS, WhatsApp](product/registration-integrations.md) |
 | Identity and teams | [Players](product/players.md), [teams](product/teams.md), [badges](product/badges-seasons.md) |
 | Scoring | [Rankings](product/rankings.md), [historical baseline](HISTORICAL_RANKINGS_IMPORT.md) |
-| Public site and CMS | [Event hub](product/event-hub-rollout.md), [news/events](product/news-events.md), [navigation/CMS](product/navigation-content.md), [content details](product/content-events-refresh-20261125.md), [homepage](product/homepage.md), [SEO](product/seo-phase-one.md) |
+| Public site and CMS | [Event hub](product/event-hub-rollout.md), [news/events](product/news-events.md), [navigation/CMS](product/navigation-content.md), [content details](product/content-events-refresh-20261125.md), [homepage](product/homepage.md), [SEO](product/seo-phase-one.md), [GA4 measurement](product/analytics.md) |
 
 ## Engineering
 - [Frontend](architecture/frontend-standards.md), [architecture and Swiss invariants](architecture/stage-a.md) (legacy filename).
