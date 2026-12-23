@@ -163,13 +163,17 @@ export class Analytics {
       this.opened=true;
       this.globals.csAnalyticsDataLayer=[];
       this.command('consent','default',privacy);
-      this.command('js',new Date());
-      this.command('set',{allow_google_signals:false,allow_ad_personalization_signals:false,allow_enhanced_conversions:false,url_passthrough:false,ads_data_redaction:true});
-      this.command('config',this.id,{...context,
+      // Configure safe defaults before the Google tag's initialization event.
+      // Some remotely configured Google tags auto-initialize on gtag('js').
+      const config={...context,
         campaign_id:'(not set)',campaign_content:'(not set)',campaign_term:'(not set)',campaign_name:'(not set)',
         ...this.acquisition,send_page_view:false,
-        allow_google_signals:false,allow_ad_personalization_signals:false,
-        cookie_domain:'none',cookie_expires:86400*7,cookie_update:false});
+        allow_google_signals:false,allow_ad_personalization_signals:false,allow_enhanced_conversions:false,
+        url_passthrough:false,ads_data_redaction:true,
+        cookie_domain:'none',cookie_expires:86400*7,cookie_update:false};
+      this.command('set',config);
+      this.command('js',new Date());
+      this.command('config',this.id,config);
       this.acquisition={};
       const script=this.doc.createElement('script');
       script.async=true;

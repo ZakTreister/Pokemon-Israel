@@ -40,6 +40,14 @@ try{
  analytics.view(pageFor('/',''),'home');
  analytics.view(pageFor('/',''),'home');
  assert.equal(scripts.length,1);assert.equal(scripts[0].referrerPolicy,'no-referrer');
+ // The downloaded real Google tag auto-initialized on 'js' with its
+ // current URL until safe defaults were set first. Guard the ordering.
+ const initial=commands();
+ const jsIndex=initial.findIndex(c=>c[0]==='js');
+ const safeDefaultsIndex=initial.findIndex(c=>c[0]==='set'&&c[1]?.send_page_view===false);
+ assert.ok(safeDefaultsIndex>=0&&safeDefaultsIndex<jsIndex);
+ assert.equal(initial[safeDefaultsIndex][1].page_location,'https://cardschool.co.il/');
+ assert.equal(initial[safeDefaultsIndex][1].allow_google_signals,false);
  const config=commands().find(c=>c[0]==='config')[2];
  assert.equal(config.send_page_view,false);assert.equal(config.allow_google_signals,false);
  assert.equal(config.page_location,'https://cardschool.co.il/');
