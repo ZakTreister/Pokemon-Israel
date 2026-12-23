@@ -63,3 +63,8 @@ Requirements:
 - do not place date of birth in object-storage keys, analytics events or public URLs
 - validate that the date is not in the future
 - use date-only calendar semantics to avoid timezone-based birthday shifts
+
+
+## Optional public analytics
+
+See [GA4 measurement](../product/analytics.md). The integration must remain disabled in production until launch approval and privacy/consent review. No child/player identity, tickets, staff/auth data, free-text URLs or registration form fields may be sent. Verify network requests after SPA navigation from consented public pages to excluded routes before activation.

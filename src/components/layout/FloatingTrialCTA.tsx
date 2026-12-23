@@ -17,6 +17,7 @@ export default function FloatingTrialCTA() {
         className="pointer-events-auto h-auto min-h-11 gap-2 rounded-xl border-2 border-navy-700 px-3 py-2 whitespace-normal"
       >
         <a
+          data-analytics-cta="trial_floating"
           href={TRIAL_REGISTRATION_URL}
           target="_blank"
           rel="noopener noreferrer"

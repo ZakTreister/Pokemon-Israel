@@ -8,6 +8,8 @@ import RouteScroll from './RouteScroll';
 import Header from './Header';
 import Footer from './Footer';
 import {StaticContentPageLinks} from '../content/ContentPageLinks';
+import AnalyticsControls from '../../features/analytics/AnalyticsControls';
+import {ANALYTICS_ENABLED} from '../../features/analytics/analytics';
 import FloatingTrialCTA from './FloatingTrialCTA';
 
 interface LayoutProps {
@@ -28,6 +30,7 @@ function LayoutContent({ children }: LayoutProps) {
     <div className={"flex min-h-screen flex-col"+(publicSite?" cs-public-site"+(stars?" cs-public-stars":""):"")}>
       <RouteScroll />
       <Header />
+      {ANALYTICS_ENABLED&&<AnalyticsControls available={!disabled&&!waiting&&!unavailable}/>}
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:right-2 focus:z-50 focus:rounded focus:bg-white focus:p-3 focus:text-navy-700"

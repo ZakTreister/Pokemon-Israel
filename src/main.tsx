@@ -3,9 +3,20 @@ import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
+import {ANALYTICS_ENABLED,browserAnalytics,installAnalyticsGuard} from './features/analytics/analytics';
 import { store } from './store';
 import './index.css';
 import './styles/magazine.css';
+
+installAnalyticsGuard();
+if(ANALYTICS_ENABLED){
+  const guardAuth=()=>{
+    const auth=store.getState().auth;
+    browserAnalytics().setAuthBlocked(auth.isLoading||auth.isAuthenticated);
+  };
+  guardAuth();
+  store.subscribe(guardAuth);
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
