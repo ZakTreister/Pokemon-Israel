@@ -89,3 +89,71 @@ try{
  assert.ok(!events().some(c=>/lead|signup|register|purchase/i.test(c[1])));
  console.log('Analytics: default-off, consent, no raw data, dedupe, three content views/end, CTA placements and private-route transitions passed');
 }finally{await vite.close();}
+
+// Exercise real consent controls with the flag enabled and a fake DOM. No script
+// can load: there is no main-content node or document head in this harness.
+process.env.VITE_GA_ENABLED='true';
+process.env.VITE_GA_MEASUREMENT_ID='G-TESTONLY99';
+const uiVite=await createServer({server:{middlewareMode:true},appType:'custom',logLevel:'error'});
+try{
+ const {default:React}=await import('react');
+ const {default:TestRenderer,act}=await import('react-test-renderer');
+ const {Provider}=await import('react-redux');
+ const {MemoryRouter}=await import('react-router-dom');
+ const {default:Controls}=await uiVite.ssrLoadModule('/src/features/analytics/AnalyticsControls.tsx');
+ const {ANALYTICS_ENABLED}=await uiVite.ssrLoadModule('/src/features/analytics/analytics.ts');
+ assert.equal(ANALYTICS_ENABLED,true);
+ let stored=null;
+ globalThis.window={location:new URL('https://cardschool.co.il/'),sessionStorage:{
+   getItem(){return stored;},setItem(_key,value){stored=value;}
+ }};
+ globalThis.document={referrer:'',getElementById(){return null;}};
+ const el=React.createElement;
+ const render=(path='/',isAuthenticated=false)=>{
+   const state={auth:{isAuthenticated,isLoading:false}};
+   const store={getState:()=>state,subscribe:()=>()=>{},dispatch:()=>{}};
+   return el(Provider,{store},el(MemoryRouter,{initialEntries:[path],future:{v7_startTransition:true,v7_relativeSplatPath:true}},
+     el(Controls,{available:true},(control,banner)=>el(React.Fragment,null,el('footer',null,control),banner))));
+ };
+ let renderer;
+ const mount=(...args)=>act(()=>{renderer=TestRenderer.create(render(...args));});
+ const unmount=()=>act(()=>renderer.unmount());
+ const footerButton=()=>renderer.root.findByType('footer').findByType('button');
+ const banner=()=>renderer.root.findAllByProps({id:'analytics-consent-banner'}).find(node=>node.type==='section');
+ mount();
+ assert.ok(banner());
+ assert.equal(footerButton().props['aria-expanded'],true);
+ const choices=banner().findAllByType('button');
+ assert.equal(choices.length,2);
+ assert.equal(choices[0].props.className,choices[1].props.className,'equal visual prominence');
+ assert.ok(choices[1].children.join('').includes('הורה/אפוטרופוס'));
+ act(()=>choices[0].props.onClick());
+ assert.equal(stored,'declined');
+ assert.equal(banner(),undefined);
+ assert.equal(footerButton().props['aria-expanded'],false);
+ act(()=>footerButton().props.onClick());
+ assert.ok(banner());
+ assert.equal(stored,'declined','reopening settings does not change consent');
+ act(()=>banner().findAllByType('button')[1].props.onClick());
+ assert.equal(stored,'accepted');
+ assert.equal(banner(),undefined);
+ act(()=>footerButton().props.onClick());
+ assert.equal(stored,'accepted');
+ act(()=>banner().findAllByType('button')[0].props.onClick());
+ assert.equal(stored,'declined');
+ assert.equal(window['ga-disable-G-TESTONLY99'],true);
+ unmount();
+ mount();
+ assert.equal(banner(),undefined,'choice is restored within the same tab');
+ unmount();
+ for(const [path,auth] of [['/ticket',false],['/manage',false],['/',true]]){
+   mount(path,auth);
+   assert.equal(banner(),undefined);
+   assert.equal(renderer.root.findAllByType('button').length,0);
+   unmount();
+ }
+ console.log('Analytics UX: equal choice buttons, footer settings, same-tab restore, no private/authenticated consent UI passed');
+}finally{
+ delete process.env.VITE_GA_ENABLED;delete process.env.VITE_GA_MEASUREMENT_ID;
+ await uiVite.close();
+}
