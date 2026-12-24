@@ -30,7 +30,6 @@ function LayoutContent({ children }: LayoutProps) {
     <div className={"flex min-h-screen flex-col"+(publicSite?" cs-public-site"+(stars?" cs-public-stars":""):"")}>
       <RouteScroll />
       <Header />
-      {ANALYTICS_ENABLED&&<AnalyticsControls available={!disabled&&!waiting&&!unavailable}/>}
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:right-2 focus:z-50 focus:rounded focus:bg-white focus:p-3 focus:text-navy-700"
@@ -44,8 +43,18 @@ function LayoutContent({ children }: LayoutProps) {
       >
         {waiting?<p role="status" className="container py-8">טוען עמוד...</p>:unavailable?<p role="alert" className="container py-8">לא ניתן לטעון את הגדרות האתר. נסו לרענן את העמוד.</p>:disabled?<NotFoundPage/>:<>{children}<StaticContentPageLinks /></>}
       </main>
-      <Footer />
-      {!disabled&&!waiting&&!unavailable&&<FloatingTrialCTA />}
+      {ANALYTICS_ENABLED?<AnalyticsControls available={!disabled&&!waiting&&!unavailable}>
+        {(privacyControl,banner)=><>
+          <Footer privacyControl={privacyControl}/>
+          {banner?<div dir="rtl" className="fixed inset-x-3 bottom-3 z-30 flex flex-col gap-2 pointer-events-none">
+            <FloatingTrialCTA stacked/>
+            {banner}
+          </div>:!disabled&&!waiting&&!unavailable&&<FloatingTrialCTA/>}
+        </>}
+      </AnalyticsControls>:<>
+        <Footer/>
+        {!disabled&&!waiting&&!unavailable&&<FloatingTrialCTA/>}
+      </>}
     </div>
   );
 }
