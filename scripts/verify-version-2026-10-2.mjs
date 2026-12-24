@@ -968,6 +968,13 @@ try {
     if(path==='/api/tournaments/live')return {data:[{id:'live1',title:'Live tournament',location:'Hall',date:'2026-11-25'}]};
     if(path==='/api/all-stars/overview')return {data:{standings:[],fixtures:[],recentMeetings:[]}};
     if(path==='/api/rankings')return {data:{rankings:[],tournamentCount:0}};
+    if(path==='/api/site-settings/homepage-feed')return {data:[
+      {id:'challenge',kind:'content',title:'Weekly challenge',category:'אתגר השבוע',date:'2026-12-24T10:00:00Z',dateKind:'updated',image:''},
+      {id:'guide',kind:'content',title:'Training guide',category:'חדר האימונים',date:'2026-12-23T10:00:00Z',dateKind:'published',image:''},
+      {id:'configured',kind:'news',title:'Configured news',category:'חדשות',date:'2026-12-22T10:00:00Z',dateKind:'updated',image:''},
+      {id:'second',kind:'event',title:'Second upcoming event',category:'אירועים',date:'2026-12-21T10:00:00Z',dateKind:'published',image:''},
+      {id:'stars-event',kind:'event',title:'All Stars event',category:'אירועים · אולסטארז',date:'2026-12-20T10:00:00Z',dateKind:'updated',image:''}
+    ]};
     throw new Error('Unexpected homepage fixture request: '+path);
   };
   await mount(provided(route(el(Home))));
@@ -976,6 +983,13 @@ try {
   assert.equal(liveSection.findByType('a').props.href,'/tournaments/live1');
   assert.ok(liveSection.findAllByType('span').some(n=>n.props.className?.includes('motion-safe:animate-pulse')));
   assert.ok(homeApiRequests.includes('/api/tournaments/live'));
+  assert.ok(homeApiRequests.includes('/api/site-settings/homepage-feed'));
+  const recent=renderer.root.findByProps({'aria-label':'מה חדש בקהילה?'});
+  const recentLinks=recent.findAllByType('a').filter(a=>a.props.className?.includes('cs-mag-story'));
+  assert.deepEqual(recentLinks.map(a=>a.props.href),['/content/challenge','/content/guide','/news#update-configured','/events/second','/events/stars-event']);
+  assert.equal(recent.findAllByType('time').length,5);
+  assert.equal(recent.findAllByType('time')[0].props.dateTime,'2026-12-24T10:00:00Z');
+  assert.ok(text(recent).includes('אתגר השבוע'));assert.ok(text(recent).includes('חדר האימונים'));
   assert.ok(!homeApiRequests.includes('/api/field-news'));
   assert.ok(text(renderer.toJSON()).includes('Nearest club event'));
   // The homepage now has one event carousel per league, inside equal-height league cards.
@@ -1020,6 +1034,16 @@ try {
       .some((link) => link.props.href === TRIAL_REGISTRATION_URL),
   );
   assert.ok(!renderer.root.findAllByType('a').some(link=>link.props.href==='https://example.com/action'));
+  unmount();
+  const {default:MagazineStories}=await load('features/home/components/MagazineStories.tsx');
+  const recentDate='2026-12-24T10:00:00Z';
+  const candidate=(id,kind)=>({id,kind,title:id,category:'בדיקה',date:recentDate,dateKind:'published',image:''});
+  await mount(provided(route(el(MagazineStories,{
+    recentContent:[candidate('latest','content'),candidate('cover','event'),candidate('pinned','news'),candidate('latest','content')],
+    items:[{kind:'news',id:'pinned'},{kind:'event',id:'cover'}],
+    feature:{kind:'event',event:{id:'cover'}},loading:false,error:''
+  }))));
+  assert.deepEqual(renderer.root.findAllByType('a').filter(a=>a.props.className?.includes('cs-mag-story')).map(a=>a.props.href),['/news#update-pinned','/content/latest'],'manual picks remain first; cover and duplicates are excluded');
   unmount();
   const {default:ActivePublic}=await load('features/home/components/ActivePublicTournaments.tsx');
   let activeRows=[],poll,cleared=false;
