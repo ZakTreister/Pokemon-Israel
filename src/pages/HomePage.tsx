@@ -19,11 +19,14 @@ import { TRIAL_REGISTRATION_URL } from '../config/publicSite';
 import AllStarsTeamsSection from '../components/teams/AllStarsTeamsSection';
 import MagazineHero from '../features/home/components/MagazineHero';
 import MagazineStories from '../features/home/components/MagazineStories';
+import {siteSettingsService} from '../services/siteSettings';
+import type {HomepageFeedItem} from '../types/homepageFeed';
 import {useSiteSettings} from '../features/siteSettings/SiteSettingsProvider';
 import {activeHomeConfig,defaultHomepage,eventIsCurrent,israelDay,selectHomeFeature} from '../../shared/homepage';
 import Button from '../components/ui/Button';
 export default function HomePage(){
  const dispatch=useAppDispatch(),{updates,isLoading:updatesBusy,hasLoaded:updatesLoaded,error:updatesError}=useAppSelector(s=>s.updates);
+ const [recentContent,setRecentContent]=useState<HomepageFeedItem[]>([]),[recentLoading,setRecentLoading]=useState(true),[recentError,setRecentError]=useState('');
  const [events,setEvents]=useState<EventSummary[]>([]),[leaders,setLeaders]=useState<NationalRanking[]>([]),[error,setError]=useState('');
  const [topMovers,setTopMovers]=useState<NationalRanking[]>([]);
  const [leadersLoading,setLeadersLoading]=useState(true),[eventsLoading,setEventsLoading]=useState(true),[standingsLoading,setStandingsLoading]=useState(true);
@@ -38,6 +41,7 @@ export default function HomePage(){
  const extraIds=[...new Set([...(config.mode==='event'?[config.id]:[]),...config.items.filter(item=>item.kind==='event').map(item=>item.id)])].filter(id=>id&&!events.some(event=>event.id===id)).join(',');
  useEffect(()=>{let active=true;if(!extraIds){setExtraEvents([]);setResolvedExtraIds('');return;}Promise.all(extraIds.split(',').map(id=>eventsService.get(id).catch(()=>null))).then(rows=>{if(active){setExtraEvents(rows.filter((row):row is NonNullable<typeof row>=>!!row));setResolvedExtraIds(extraIds);}});return()=>{active=false};},[extraIds]);
  useEffect(()=>{let active=true;dispatch(fetchUpdates());
+  siteSettingsService.recentContent().then(items=>{if(active)setRecentContent(items);}).catch(e=>{if(active)setRecentError(requestError(e));}).finally(()=>{if(active)setRecentLoading(false);});
   Promise.all([eventsService.list({category:'club',pageSize:16}),eventsService.list({category:'all_stars',pageSize:16})]).then(([a,b])=>{if(active)setEvents([...a.items,...b.items]);}).catch(e=>{if(active)setEventsError(requestError(e));}).finally(()=>{if(active)setEventsLoading(false);});
   getNationalRankings({pageSize:3}).then(r=>{if(active){setLeaders(r.rankings);setTopMovers(r.topMovers??[]);}}).catch(e=>{if(active)setLeadersError(requestError(e));}).finally(()=>{if(active)setLeadersLoading(false);});
   publicTeams.list().then(t=>{if(active)setTeams(t);}).catch(e=>{if(active)setError(requestError(e));});
@@ -66,7 +70,7 @@ export default function HomePage(){
  </MagazineHero>}</div>
  <ActivePublicTournaments/>
  {selectedTeam&&<MyFavoriteTeam key={selectedTeam.id} team={{...selectedTeam,fanCount:favorite.counts[selectedTeam.id]??selectedTeam.fanCount}} overview={overview} live={live} updates={updates} overviewLoading={standingsLoading} overviewError={standingsError} updatesLoading={updatesLoading} updatesError={updatesError||''}/>}
- <MagazineStories events={[...future,...availableEvents.filter(e=>config.items.some(item=>item.kind==='event'&&item.id===e.id)&&!future.some(f=>f.id===e.id))]} updates={sortedUpdates} items={config.items} feature={feature} loading={updatesLoading||eventsLoading||resolvedExtraIds!==extraIds} error={updatesError||eventsError}/>
+ <MagazineStories recentContent={recentContent} items={config.items} feature={feature} loading={recentLoading||coverLoading} error={recentError}/>
  <LeagueSections kidsBannerUrl={config.kidsBannerUrl} allStarsBannerUrl={config.allStarsBannerUrl} leaders={leaders} topMovers={topMovers} standings={overview?.standings??[]} events={future} error={error} leadersLoading={leadersLoading} eventsLoading={eventsLoading} standingsLoading={standingsLoading} leadersError={leadersError} eventsError={eventsError} standingsError={standingsError}/>
  <AllStarsTeamsSection teams={teams} loadError={error} favorite={favorite}/>
  <section className="bg-navy-700 text-white py-9"><div className="container flex items-center justify-between flex-wrap gap-4"><div><h2 className="text-2xl font-extrabold">מצטרפים לחוג הפוקימון</h2><p>לימוד, משחק וחברים קרוב לבית</p></div><Button asChild variant="cta"><a data-analytics-cta="trial_home" href={TRIAL_REGISTRATION_URL} target="_blank" rel="noopener noreferrer">להרשמה לחוג</a></Button></div></section>
