@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {LeagueLogo} from '../../features/siteSettings/LeagueLogo';
 import {useSiteSettings} from '../../features/siteSettings/SiteSettingsProvider';
@@ -5,7 +6,7 @@ import {SOCIAL_PLATFORMS,validSocialUrl} from '../../../shared/siteSettings';
 import { CardSchoolMark } from '../ui/MagazineDecoration';
 import { ArrowUpLeft, Mail, Facebook, Instagram, Youtube, Music2, MessageCircle } from 'lucide-react';
 
-export default function Footer() {
+export default function Footer({privacyControl}:{privacyControl?:ReactNode} = {}) {
   const {settings,status}=useSiteSettings();
   const links=status==='ready'?settings.navigation?.footer??[]:[];
   const socials=settings.socials.filter(s=>s.enabled&&s.url&&validSocialUrl(s.key,s.url));
@@ -58,6 +59,7 @@ export default function Footer() {
         </div>
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-5 text-xs text-white">
           <p>© {currentYear} CardSchool IL. כל הזכויות שמורות.</p>
+          {privacyControl}
           <span dir="ltr" className="font-bold tracking-[.15em]">
             PLAY. COMPETE. CONNECT.
           </span>
