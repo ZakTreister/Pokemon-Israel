@@ -3,12 +3,12 @@ import { TRIAL_REGISTRATION_URL, isPublicPage } from '../../config/publicSite';
 import { useLocation } from 'react-router-dom';
 import Button from '../ui/Button';
 
-export default function FloatingTrialCTA() {
+export default function FloatingTrialCTA({stacked=false}:{stacked?:boolean} = {}) {
   const { pathname } = useLocation();
   if (!isPublicPage(pathname)) return null;
   return (
     <aside
-      className="fixed bottom-3 left-3 z-20 flex justify-end pointer-events-none"
+      className={stacked?"flex self-end justify-end pointer-events-none":"fixed bottom-3 left-3 z-20 flex justify-end pointer-events-none"}
       aria-label="הרשמה לשיעור ניסיון"
     >
       <Button
