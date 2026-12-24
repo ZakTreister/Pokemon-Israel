@@ -51,12 +51,12 @@ export default function AnalyticsControls({available,children}:{available:boolea
   const choose=(value:Consent)=>{
     if(value!=='accepted')browserAnalytics().revoke();
     setConsent(value);writeConsent(value);setSettingsOpen(false);
-    if(settingsOpen)settingsButton.current?.focus({preventScroll:true});
+    if(settingsOpen)settingsButton.current?.focus();
   };
   const enabled=ANALYTICS_ENABLED&&eligible;
   const showBanner=enabled&&(consent==='unknown'||settingsOpen);
   useLayoutEffect(()=>{
-    if(settingsOpen&&showBanner)bannerRef.current?.focus({preventScroll:true});
+    if(settingsOpen&&showBanner)bannerRef.current?.focus();
   },[settingsOpen,showBanner]);
   const privacyControl=enabled?<button ref={settingsButton} type="button" aria-expanded={showBanner}
     aria-controls={showBanner?'analytics-consent-banner':undefined}
@@ -67,12 +67,12 @@ export default function AnalyticsControls({available,children}:{available:boolea
 }
 
 export function AnalyticsConsentBanner({bannerRef,onChoose}:{bannerRef?:Ref<HTMLElement>;onChoose:(value:Consent)=>void}){
-  const choiceClass="h-auto min-h-11 flex-1 whitespace-normal";
+  const choiceClass="h-auto min-h-11 min-w-0 whitespace-normal break-words px-2";
   return <section id="analytics-consent-banner" ref={bannerRef} tabIndex={-1} dir="rtl" role="region" aria-label="הסכמה למדידת שימוש"
-    className="pointer-events-auto mx-auto w-full max-w-2xl max-h-[60dvh] overflow-y-auto rounded-xl border-2 border-navy-500 bg-white p-4 text-navy-700 shadow-lg space-y-3">
+    className="pointer-events-auto mx-auto w-full max-w-2xl cs-consent-panel max-h-[60dvh] overflow-y-auto rounded-xl border-2 border-navy-500 bg-white p-4 text-navy-700 shadow-lg space-y-3">
       <h2 className="font-bold">מדידת שימוש באתר</h2>
       <p className="text-sm">אפשר לבחור לאפשר ל־Google Analytics למדוד שימוש בעמודי תוכן ציבוריים כדי לשפר את האתר. המדידה אינה חובה, אינה מיועדת לפרסום ואינה כוללת פרטי רישום ושחקנים. הבחירה ניתנת לשינוי בכל עת במהלך הגלישה.</p>
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-2 gap-2">
         <Button type="button" variant="outline" className={choiceClass} onClick={()=>onChoose('declined')}>לא לאפשר מדידה</Button>
         <Button type="button" variant="outline" className={choiceClass} onClick={()=>onChoose('accepted')}>אני בגיר/ה או הורה/אפוטרופוס ומאשר/ת מדידה</Button>
       </div>
