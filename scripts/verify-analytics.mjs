@@ -126,6 +126,10 @@ try{
  const choices=banner().findAllByType('button');
  assert.equal(choices.length,2);
  assert.equal(choices[0].props.className,choices[1].props.className,'equal visual prominence');
+ const choiceGrid=banner().findAll(node=>node.type==='div'&&/\bgrid-cols-2\b/.test(node.props.className??''));
+ assert.equal(choiceGrid.length,1,'choices occupy equal-width grid tracks');
+ assert.equal(choiceGrid[0].findAllByType('button').length,2);
+ assert.match(choices[0].props.className,/\bmin-w-0\b/,'long Hebrew consent text cannot widen one track');
  assert.ok(choices[1].children.join('').includes('הורה/אפוטרופוס'));
  act(()=>choices[0].props.onClick());
  assert.equal(stored,'declined');

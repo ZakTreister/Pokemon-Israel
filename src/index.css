@@ -441,3 +441,17 @@
 .cs-rich-html .content-highlight { background:hsl(var(--muted)); }
 .cs-rich-html a.cta-button { display:inline-block; padding:0.65rem 1rem; border-radius:0.5rem; background:#1d4ed8; color:white; font-weight:600; text-decoration:none; }
 .cs-rich-html:not(.cs-rich-html-public) .mobile-only,.cs-rich-html:not(.cs-rich-html-public) .desktop-only { border:1px dashed currentColor; padding:0.5rem; }
+
+/* The fixed consent dock reserves equivalent scrolling space for underlying focus targets. */
+html.cs-consent-dock-open {
+  scroll-padding-block-start: var(--consent-header-inset, 80px);
+  scroll-padding-block-end: var(--consent-dock-inset, 0px);
+}
+html.cs-consent-dock-open body {
+  padding-bottom: var(--consent-dock-inset, 0px);
+}
+@media (max-height: 500px) {
+  .cs-consent-dock { position: static; margin: .75rem; }
+  .cs-consent-dock .cs-consent-panel { max-height: none; overflow: visible; }
+  .cs-consent-dock .cs-consent-trial { display: none; }
+}

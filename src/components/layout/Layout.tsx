@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import { ReactNode, useLayoutEffect, useRef } from 'react';
 import {useLocation} from 'react-router-dom';
 import SiteSettingsProvider,{useSiteSettings} from '../../features/siteSettings/SiteSettingsProvider';
 import {pageActive} from '../../../shared/siteSettings';
@@ -26,8 +26,7 @@ function LayoutContent({ children }: LayoutProps) {
   const disabled=!pageActive(settings,pathname);
   const publicSite=!/^\/(?:manage|admin|dashboard)(?:\/|$)/.test(pathname);
   const stars=/^\/(?:all-stars|teams)(?:\/|$)/.test(pathname);
-  return (
-    <div className={"flex min-h-screen flex-col"+(publicSite?" cs-public-site"+(stars?" cs-public-stars":""):"")}>
+  const page=(privacyControl:ReactNode=null,banner:ReactNode=null)=><>
       <RouteScroll />
       <Header />
       <a
@@ -36,25 +35,46 @@ function LayoutContent({ children }: LayoutProps) {
       >
         דילוג לתוכן
       </a>
-      <main
-        id="main-content"
-        className="min-w-0 flex-1"
-        tabIndex={-1}
-      >
+      {banner&&<ConsentDock>{banner}</ConsentDock>}
+      <main id="main-content" className="min-w-0 flex-1" tabIndex={-1}>
         {waiting?<p role="status" className="container py-8">טוען עמוד...</p>:unavailable?<p role="alert" className="container py-8">לא ניתן לטעון את הגדרות האתר. נסו לרענן את העמוד.</p>:disabled?<NotFoundPage/>:<>{children}<StaticContentPageLinks /></>}
       </main>
-      {ANALYTICS_ENABLED?<AnalyticsControls available={!disabled&&!waiting&&!unavailable}>
-        {(privacyControl,banner)=><>
-          <Footer privacyControl={privacyControl}/>
-          {banner?<div dir="rtl" className="fixed inset-x-3 bottom-3 z-30 flex flex-col gap-2 pointer-events-none">
-            <FloatingTrialCTA stacked/>
-            {banner}
-          </div>:!disabled&&!waiting&&!unavailable&&<FloatingTrialCTA/>}
-        </>}
-      </AnalyticsControls>:<>
-        <Footer/>
-        {!disabled&&!waiting&&!unavailable&&<FloatingTrialCTA/>}
-      </>}
-    </div>
-  );
+      <Footer privacyControl={privacyControl}/>
+      {!banner&&!disabled&&!waiting&&!unavailable&&<FloatingTrialCTA/>}
+    </>;
+  return <div className={"flex min-h-screen flex-col"+(publicSite?" cs-public-site"+(stars?" cs-public-stars":""):"")}>
+    {ANALYTICS_ENABLED?<AnalyticsControls available={!disabled&&!waiting&&!unavailable}>{page}</AnalyticsControls>:page()}
+  </div>;
+}
+
+function ConsentDock({children}:{children:ReactNode}){
+  const dock=useRef<HTMLDivElement>(null);
+  useLayoutEffect(()=>{
+    const element=dock.current;
+    const header=document.querySelector('header');
+    if(!element||!header)return;
+    const root=document.documentElement;
+    const sync=()=>{
+      const fixed=getComputedStyle(element).position==='fixed';
+      root.style.setProperty('--consent-dock-inset',fixed?`${Math.ceil(element.getBoundingClientRect().height)+24}px`:'0px');
+      root.style.setProperty('--consent-header-inset',`${Math.ceil(header.getBoundingClientRect().height)+8}px`);
+    };
+    const resize=typeof ResizeObserver!=='undefined'?new ResizeObserver(sync):undefined;
+    resize?.observe(element);resize?.observe(header);
+    window.addEventListener('resize',sync);
+    root.classList.add('cs-consent-dock-open');sync();
+    const focus=(event:FocusEvent)=>{
+      const target=event.target;
+      if(!(target instanceof HTMLElement)||element.contains(target)||header.contains(target))return;
+      const bounds=target.getBoundingClientRect();
+      const top=header.getBoundingClientRect().bottom+4;
+      const bottom=getComputedStyle(element).position==='fixed'?element.getBoundingClientRect().top-4:window.innerHeight;
+      if(bounds.top<top||bounds.bottom>bottom)target.scrollIntoView({block:'center',inline:'nearest'});
+    };
+    document.addEventListener('focusin',focus);
+    return()=>{resize?.disconnect();window.removeEventListener('resize',sync);document.removeEventListener('focusin',focus);root.classList.remove('cs-consent-dock-open');root.style.removeProperty('--consent-dock-inset');root.style.removeProperty('--consent-header-inset');};
+  },[]);
+  return <div ref={dock} dir="rtl" className="cs-consent-dock fixed inset-x-3 bottom-3 z-30 flex flex-col gap-2 pointer-events-none">
+    <div className="cs-consent-trial flex justify-end"><FloatingTrialCTA stacked/></div>{children}
+  </div>;
 }
