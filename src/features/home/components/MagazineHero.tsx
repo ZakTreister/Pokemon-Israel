@@ -3,11 +3,12 @@ import {Link} from 'react-router-dom';
 import {ArrowUpLeft} from 'lucide-react';
 import {ComicBurst} from '../../../components/ui/MagazineDecoration';
 import type {HomeFeature} from '../../../../shared/homepage';
-import {eventImage,newsImage,newsHref} from '../utils/homeMedia';
+import {eventImage,newsImage,newsHref,feedHref} from '../utils/homeMedia';
 function heroContent(feature:HomeFeature){
  const c=feature.config;
  if(feature.kind==='event')return {title:c.title||feature.event.title,description:c.description||feature.event.description,image:c.imageUrl||eventImage(feature.event),label:'האירוע המרכזי',cta:c.ctaText||'למשחקים ולעדכונים',url:c.ctaUrl||'/events/'+feature.event.id};
  if(feature.kind==='news')return {title:c.title||feature.update.title,description:c.description||feature.update.description||feature.update.content,image:c.imageUrl||newsImage(feature.update),label:'כתבת השער',cta:c.ctaText||'לכתבה ולתמונות',url:c.ctaUrl||newsHref(feature.update)};
+ if(feature.kind==='feed')return {title:feature.item.title,description:'',image:feature.item.image,label:feature.item.category,cta:feature.item.kind==='event'?'לפרטי האירוע':feature.item.kind==='news'?'לכתבה ולתמונות':'לתוכן המלא',url:feedHref(feature.item)};
  if(feature.kind==='custom')return {title:c.title,description:c.description,image:c.imageUrl,label:'בקהילה שלנו',cta:c.ctaText,url:c.ctaUrl};
  return {title:'המשחק שלך. הקהילה שלנו.',description:'מגלים את הליגה הישראלית לילדים ואת ליגת האולסטארז במקום אחד.',image:'',label:'CardSchool IL',cta:'לכל האירועים',url:'/tournaments'};
 }

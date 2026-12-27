@@ -6,4 +6,5 @@ export interface HomepageFeedItem {
  date:string;
  dateKind:'published'|'updated';
  image:string;
+ coverEligible:boolean;
 }

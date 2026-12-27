@@ -2,16 +2,17 @@ import LoadingSkeleton from '../../../components/ui/LoadingSkeleton';
 import {Link} from 'react-router-dom';
 import type {HomeReference,HomeFeature} from '../../../../shared/homepage';
 import type {HomepageFeedItem} from '../../../types/homepageFeed';
+import {feedHref} from '../utils/homeMedia';
 import MagazineStory,{type MagazineStoryProps} from './MagazineStory';
 const keyFor=(row:{kind:string;id:string})=>row.kind+':'+row.id;
 const toStory=(row:HomepageFeedItem):MagazineStoryProps&{key:string}=>({
  key:keyFor(row),title:row.title,image:row.image,
- to:row.kind==='news'?'/news#update-'+row.id:row.kind==='event'?'/events/'+row.id:'/content/'+row.id,
+ to:feedHref(row),
  label:row.category,tone:row.kind==='event'?(row.category.includes('אולסטארז')?'purple':'gold'):row.category==='אתגר השבוע'?'purple':'blue',
  date:row.date,dateKind:row.dateKind
 });
 export default function MagazineStories({recentContent,items,feature,loading,error}:{recentContent:HomepageFeedItem[];items:HomeReference[];feature:HomeFeature;loading:boolean;error:string}){
- const excluded=feature.kind==='event'?'event:'+feature.event.id:feature.kind==='news'?'news:'+feature.update.id:'';
+ const excluded=feature.kind==='event'?'event:'+feature.event.id:feature.kind==='news'?'news:'+feature.update.id:feature.kind==='feed'?keyFor(feature.item):'';
  const byKey=new Map(recentContent.map(row=>[keyFor(row),row]));
  const used=new Set([excluded]);
  const stories=[...items.map(ref=>byKey.get(keyFor(ref))),...recentContent].flatMap(row=>{

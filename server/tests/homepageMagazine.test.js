@@ -34,3 +34,17 @@ test('homepage configuration validates modes, references, focus and links',()=>{
  assert.equal(validHomeLink('/news#update-x'),true);
  assert.equal(validHomeLink('https://cardschool.co.il'),true);
 });
+
+test('automatic cover selects newest substantive public feed item, ignores index and retains manual choices',()=>{
+ const feed=[{id:'index',kind:'content',date:'2026-12-17T10:00:00Z',coverEligible:false,image:'/index.png'},
+ {id:'guide',kind:'content',date:'2026-12-16T10:00:00Z',coverEligible:true,image:'/guide.png'},
+ {id:other,kind:'news',date:'2026-12-15T10:00:00Z',coverEligible:true,image:'/news.png'}];
+ const feature=selectHomeFeature(defaultHomepage(),[{...next,featured:true}],[news],today,feed);
+ assert.equal(feature.kind,'feed');assert.equal(feature.item.id,'guide');assert.equal(feature.item.image,'/guide.png');
+ assert.equal(selectHomeFeature({...defaultHomepage(),mode:'news',id:other},[],[news],today,feed).kind,'news');
+ assert.equal(selectHomeFeature({...defaultHomepage(),mode:'event',id},[past],[news],today,feed).kind,'event');
+ assert.equal(selectHomeFeature({...defaultHomepage(),mode:'custom',title:'Manual',ctaUrl:'/news'},[],[],today,feed).kind,'custom');
+ assert.equal(selectHomeFeature({...defaultHomepage(),mode:'event',id,expiresOn:'2026-12-16'},[past],[],today,feed).item.id,'guide');
+ assert.equal(selectHomeFeature(defaultHomepage(),[],[news],today,[...feed].reverse()).item.id,'guide');
+ assert.equal(selectHomeFeature(defaultHomepage(),[],[news],today,[feed[2]]).kind,'news');
+});
