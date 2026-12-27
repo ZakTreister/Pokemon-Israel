@@ -59,7 +59,7 @@ export default function Footer({privacyControl}:{privacyControl?:ReactNode} = {}
         </div>
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-5 text-xs text-white">
           <p>© {currentYear} CardSchool IL. כל הזכויות שמורות.</p>
-          {privacyControl}
+          <div className="flex flex-wrap items-center gap-3"><Link to="/privacy/analytics" className="underline underline-offset-4 hover:text-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold">פרטיות ומדידת שימוש</Link>{privacyControl}</div>
           <span dir="ltr" className="font-bold tracking-[.15em]">
             PLAY. COMPETE. CONNECT.
           </span>

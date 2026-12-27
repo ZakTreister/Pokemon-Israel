@@ -21,7 +21,7 @@ The homepage also participates in the shared public floating **הירשמו לש
 The separate **חדשות מהשטח** homepage carousel was removed. Preserve the league news ticker, public News page and gallery; do not reintroduce the carousel.
 
 ## Running news banner
-Show a prominent running/top news banner using the existing Updates/News data source.
+Show a prominent running/top news banner using the existing Updates/News data source. Hide the native horizontal scrollbar at all viewport widths while retaining normal touch, trackpad and keyboard scrolling and accessible headline links.
 
 Requirements:
 - use the latest/relevant published updates
