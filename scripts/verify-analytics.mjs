@@ -131,6 +131,12 @@ try{
  assert.equal(choiceGrid[0].findAllByType('button').length,2);
  assert.match(choices[0].props.className,/\bmin-w-0\b/,'long Hebrew consent text cannot widen one track');
  assert.ok(choices[1].children.join('').includes('הורה/אפוטרופוס'));
+ assert.equal(banner().findByType('a').props.href,'/privacy/analytics');
+ const {default:Privacy}=await uiVite.ssrLoadModule('/src/pages/AnalyticsPrivacyPage.tsx');
+ const privacy=TestRenderer.create(el(MemoryRouter,{future:{v7_startTransition:true,v7_relativeSplatPath:true}},el(Privacy)));
+ assert.ok(privacy.root.findAllByType('a').some(a=>a.props.href==='https://policies.google.com/technologies/partner-sites?hl=iw'));
+ assert.ok(privacy.root.findAllByType('a').some(a=>a.props.href==='mailto:adam@cardschool.co.il'));
+ privacy.unmount();
  act(()=>choices[0].props.onClick());
  assert.equal(stored,'declined');
  assert.equal(banner(),undefined);
@@ -150,7 +156,7 @@ try{
  mount();
  assert.equal(banner(),undefined,'choice is restored within the same tab');
  unmount();
- for(const [path,auth] of [['/ticket',false],['/manage',false],['/',true]]){
+ for(const [path,auth] of [['/ticket',false],['/manage',false],['/privacy/analytics',false],['/',true]]){
    mount(path,auth);
    assert.equal(banner(),undefined);
    assert.equal(renderer.root.findAllByType('button').length,0);

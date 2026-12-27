@@ -1029,6 +1029,10 @@ try {
   assert.ok(homeApiRequests.includes('/api/all-stars/overview'));
   assert.equal(renderer.root.findAllByProps({role:'alert'}).length,0);
   assert.ok(text(renderer.toJSON()).includes('Configured news'),'news ticker remains');
+  const headlineStrip=renderer.root.findByProps({'aria-label':'כותרות חדשות'});
+  assert.equal(headlineStrip.props.tabIndex,0,'headline strip is reachable with the keyboard');
+  assert.ok(headlineStrip.props.className.includes('overflow-x-auto'),'headlines can still scroll horizontally');
+  assert.ok(headlineStrip.findAllByType('a').some(link=>link.props.href.startsWith('/news#update-')),'headline links remain navigable');
   assert.ok(!text(renderer.toJSON()).includes('חדשות מהשטח'));
   assert.ok(!text(renderer.toJSON()).includes('Configured description'));
   assert.ok(!renderer.root.findAllByType('a').some(link=>link.props.href==='/gallery'),'standalone homepage gallery shortcut was removed');

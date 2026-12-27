@@ -33,6 +33,7 @@ import { FullscreenProvider } from './components/ui/Fullscreen';
 const PublicRegistrationTicket = lazy(() => import('./pages/PublicRegistrationTicket'));
 const AllStarsPlayerPage = lazy(() => import('./pages/AllStarsPlayerPage'));
 const NewsPage = lazy(() => import('./pages/NewsPage'));
+const AnalyticsPrivacyPage = lazy(() => import('./pages/AnalyticsPrivacyPage'));
 const TournamentsPage = lazy(() => import('./pages/TournamentsPage'));
 const EventDetailsPage = lazy(() => import('./pages/EventDetailsPage'));
 const GalleryPage = lazy(() => import('./pages/GalleryPage'));
@@ -73,6 +74,7 @@ function App() {
           <Route path="/all-stars/players/:playerId" element={<AllStarsPlayerPage />} />
           <Route path="/all-stars" element={<AllStarsPage />} />
           <Route path="/news" element={<NewsPage />} />
+          <Route path="/privacy/analytics" element={<AnalyticsPrivacyPage />} />
           <Route path="/store" element={<ConstructionPage title="חנות" />} />
           <Route path="/birthday" element={<ConstructionPage title="הזמנת יום הולדת" />} />
           <Route path="/login" element={<LoginPage />} />
