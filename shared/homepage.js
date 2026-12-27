@@ -23,7 +23,7 @@ export function eventIsCurrent(event,today){
 export function activeHomeConfig(config,today){
  return config.expiresOn&&config.expiresOn<today?{...defaultHomepage(),items:config.items,kidsBannerUrl:config.kidsBannerUrl,allStarsBannerUrl:config.allStarsBannerUrl}:config;
 }
-export function selectHomeFeature(config,events,updates,today){
+export function selectHomeFeature(config,events,updates,today,recentContent){
  const active=activeHomeConfig(config,today);
  const news=updates.filter(u=>u.published!==false&&u.showInNews!==false).slice().sort((a,b)=>Date.parse(b.date)-Date.parse(a.date));
  const available=events.filter(e=>e.status==='published');
@@ -31,7 +31,23 @@ export function selectHomeFeature(config,events,updates,today){
  if(active.mode==='news'){const update=news.find(u=>u.id===active.id);if(update)return {kind:'news',update,config:active};}
  if(active.mode==='event'){const event=available.find(e=>e.id===active.id);if(event)return {kind:'event',event,config:active};}
  const current=available.filter(e=>eventIsCurrent(e,today)).sort((a,b)=>Date.parse(a.startDate)-Date.parse(b.startDate));
- const auto=defaultHomepage(), featured=current.find(e=>e.featured);
+ const auto=defaultHomepage();
+ // Manual choices above remain authoritative. For auto, use the same public
+ // editorial feed as the community section, never a newer navigation index.
+ const candidate=recentContent?.filter(row=>row.coverEligible).slice().sort((a,b)=>Date.parse(b.date)-Date.parse(a.date)||a.kind.localeCompare(b.kind)||a.id.localeCompare(b.id))[0];
+ if(candidate){
+  const config={...auto,imageUrl:candidate.image};
+  if(candidate.kind==='news'){
+   const update=news.find(row=>row.id===candidate.id);
+   if(update)return {kind:'news',update,config};
+  }
+  if(candidate.kind==='event'){
+   const event=current.find(row=>row.id===candidate.id);
+   if(event)return {kind:'event',event,config};
+  }
+  return {kind:'feed',item:candidate,config};
+ }
+ const featured=current.find(e=>e.featured);
  if(featured)return {kind:'event',event:featured,config:auto};
  if(news.length)return {kind:'news',update:news[0],config:auto};
  if(current.length)return {kind:'event',event:current[0],config:auto};

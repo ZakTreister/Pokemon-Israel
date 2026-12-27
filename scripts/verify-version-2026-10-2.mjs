@@ -969,11 +969,12 @@ try {
     if(path==='/api/all-stars/overview')return {data:{standings:[],fixtures:[],recentMeetings:[]}};
     if(path==='/api/rankings')return {data:{rankings:[],tournamentCount:0}};
     if(path==='/api/site-settings/homepage-feed')return {data:[
-      {id:'challenge',kind:'content',title:'Weekly challenge',category:'אתגר השבוע',date:'2026-12-24T10:00:00Z',dateKind:'updated',image:''},
-      {id:'guide',kind:'content',title:'Training guide',category:'חדר האימונים',date:'2026-12-23T10:00:00Z',dateKind:'published',image:''},
-      {id:'configured',kind:'news',title:'Configured news',category:'חדשות',date:'2026-12-22T10:00:00Z',dateKind:'updated',image:''},
-      {id:'second',kind:'event',title:'Second upcoming event',category:'אירועים',date:'2026-12-21T10:00:00Z',dateKind:'published',image:''},
-      {id:'stars-event',kind:'event',title:'All Stars event',category:'אירועים · אולסטארז',date:'2026-12-20T10:00:00Z',dateKind:'updated',image:''}
+      {id:'index',kind:'content',title:'Training index',category:'חדר האימונים',date:'2026-12-25T10:00:00Z',dateKind:'updated',image:'',coverEligible:false},
+      {id:'challenge',kind:'content',title:'Weekly challenge',category:'אתגר השבוע',date:'2026-12-24T10:00:00Z',dateKind:'updated',image:'/challenge.png',coverEligible:true},
+      {id:'guide',kind:'content',title:'Training guide',category:'חדר האימונים',date:'2026-12-23T10:00:00Z',dateKind:'published',image:'',coverEligible:true},
+      {id:'configured',kind:'news',title:'Configured news',category:'חדשות',date:'2026-12-22T10:00:00Z',dateKind:'updated',image:'',coverEligible:true},
+      {id:'second',kind:'event',title:'Second upcoming event',category:'אירועים',date:'2026-12-21T10:00:00Z',dateKind:'published',image:'',coverEligible:true},
+      {id:'stars-event',kind:'event',title:'All Stars event',category:'אירועים · אולסטארז',date:'2026-12-20T10:00:00Z',dateKind:'updated',image:'',coverEligible:true}
     ]};
     throw new Error('Unexpected homepage fixture request: '+path);
   };
@@ -984,14 +985,18 @@ try {
   assert.ok(liveSection.findAllByType('span').some(n=>n.props.className?.includes('motion-safe:animate-pulse')));
   assert.ok(homeApiRequests.includes('/api/tournaments/live'));
   assert.ok(homeApiRequests.includes('/api/site-settings/homepage-feed'));
+  const cover=renderer.root.findByProps({'aria-label':'כתבת השער'});
+  assert.equal(text(cover.findByType('h1')),'Weekly challenge');
+  assert.equal(cover.findByType('a').props.href,'/content/challenge');
+  assert.equal(cover.findByType('img').props.src,'/challenge.png');
   const recent=renderer.root.findByProps({'aria-label':'מה חדש בקהילה?'});
   const recentLinks=recent.findAllByType('a').filter(a=>a.props.className?.includes('cs-mag-story'));
-  assert.deepEqual(recentLinks.map(a=>a.props.href),['/content/challenge','/content/guide','/news#update-configured','/events/second','/events/stars-event']);
+  assert.deepEqual(recentLinks.map(a=>a.props.href),['/content/index','/content/guide','/news#update-configured','/events/second','/events/stars-event']);
   assert.equal(recent.findAllByType('time').length,5);
-  assert.equal(recent.findAllByType('time')[0].props.dateTime,'2026-12-24T10:00:00Z');
-  assert.ok(text(recent).includes('אתגר השבוע'));assert.ok(text(recent).includes('חדר האימונים'));
+  assert.equal(recent.findAllByType('time')[0].props.dateTime,'2026-12-25T10:00:00Z');
+  assert.ok(text(cover).includes('אתגר השבוע'));assert.ok(text(recent).includes('חדר האימונים'));
   assert.ok(!homeApiRequests.includes('/api/field-news'));
-  assert.ok(text(renderer.toJSON()).includes('Nearest club event'));
+  assert.ok(text(cover).includes('Weekly challenge'));
   // The homepage now has one event carousel per league, inside equal-height league cards.
   const leagueCarousels=[
     ['אירועי ילדים קרובים',['/events/featured','/events/second']],
@@ -1037,7 +1042,7 @@ try {
   unmount();
   const {default:MagazineStories}=await load('features/home/components/MagazineStories.tsx');
   const recentDate='2026-12-24T10:00:00Z';
-  const candidate=(id,kind)=>({id,kind,title:id,category:'בדיקה',date:recentDate,dateKind:'published',image:''});
+  const candidate=(id,kind)=>({id,kind,title:id,category:'בדיקה',date:recentDate,dateKind:'published',image:'',coverEligible:true});
   await mount(provided(route(el(MagazineStories,{
     recentContent:[candidate('latest','content'),candidate('cover','event'),candidate('pinned','news'),candidate('latest','content')],
     items:[{kind:'news',id:'pinned'},{kind:'event',id:'cover'}],

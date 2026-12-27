@@ -54,9 +54,10 @@ export default function HomePage(){
  },[favorite.selected]);
  const future=events.filter(e=>eventIsCurrent(e,today)).sort((a,b)=>Date.parse(a.startDate!)-Date.parse(b.startDate!));
  const availableEvents=[...events,...extraEvents.filter(e=>!events.some(row=>row.id===e.id))];
- const feature=selectHomeFeature(config,availableEvents,updates,today);
+ const feature=selectHomeFeature(config,availableEvents,updates,today,recentContent);
  const updatesLoading=updatesBusy||(!updatesLoaded&&!updates.length&&!updatesError);
- const coverLoading=settingsStatus==='loading'||(feature.kind==='default'&&(eventsLoading||updatesLoading||resolvedExtraIds!==extraIds))||(config.mode==='event'&&feature.kind!=='custom'&&resolvedExtraIds!==extraIds)||(config.mode==='news'&&feature.kind!=='news'&&updatesLoading);
+ const manualCover=(config.mode==='custom'&&feature.kind==='custom')||(config.mode==='event'&&feature.kind==='event'&&feature.event.id===config.id)||(config.mode==='news'&&feature.kind==='news'&&feature.update.id===config.id);
+ const coverLoading=settingsStatus==='loading'||(!manualCover&&recentLoading)||(feature.kind==='default'&&(eventsLoading||updatesLoading||resolvedExtraIds!==extraIds))||(config.mode==='event'&&!manualCover&&resolvedExtraIds!==extraIds)||(config.mode==='news'&&!manualCover&&updatesLoading)||(feature.kind==='feed'&&((feature.item.kind==='event'&&eventsLoading)||(feature.item.kind==='news'&&updatesLoading)));
  const featured=feature.kind==='event'?feature.event:undefined;
  const featuredFixtures=featured?.category==='all_stars'?(overview?.fixtures??[]).filter(f=>f.eventId===featured.id).sort((a,b)=>Date.parse(a.date)-Date.parse(b.date)):[];
  const selectedTeam=teams?.find(t=>t.id===favorite.selected);

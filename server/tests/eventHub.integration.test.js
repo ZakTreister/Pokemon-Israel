@@ -647,10 +647,11 @@ test('homepage feed joins public news, events and CMS training/challenges by act
  const suffix=randomUUID();
  const admin=await User.findOne({role:'admin'});
  const hub=await ContentPage.create({title:'חדר האימונים '+suffix,navigationLabel:'חדר האימונים',status:'published'});
- const challenge=await ContentPage.create({title:'אתגר השבוע '+suffix,status:'published'});
- const guide=await ContentPage.create({title:'Guide '+suffix,status:'published',showAsButton:true,buttonTargets:['/content/'+hub.id],buttonLabel:'Guide'});
- const linkedGuide=await ContentPage.create({title:'Linked guide '+suffix,status:'published'});
+ const challenge=await ContentPage.create({title:'אתגר השבוע '+suffix,status:'published',bodyHtml:'<p>Challenge instructions</p><img src="/challenge.png">'});
+ const guide=await ContentPage.create({title:'Guide '+suffix,status:'published',bodyHtml:'<p>Training guide instructions</p>',showAsButton:true,buttonTargets:['/content/'+hub.id],buttonLabel:'Guide'});
+ const linkedGuide=await ContentPage.create({title:'Linked guide '+suffix,status:'published',bodyHtml:'<p>Learn a new skill</p>'});
  const draftPage=await ContentPage.create({title:'Private '+suffix,status:'draft'});
+ const index=await ContentPage.create({title:'Index '+suffix,status:'published',bodyHtml:'<p><a href="/content/'+guide.id+'">Guide</a></p>'});
  await ContentPage.updateOne({_id:hub._id},{$set:{bodyHtml:'<p><a href="/content/'+linkedGuide.id+'">Guide</a><a href="/content/'+challenge.id+'">Challenge</a></p>'}});
  const event=await Event.create({title:'Event '+suffix,status:'published',category:'club',createdBy:admin._id,startDate:new Date('2099-01-01')});
  const draftEvent=await Event.create({title:'Draft '+suffix,status:'draft',category:'club',createdBy:admin._id});
@@ -658,17 +659,21 @@ test('homepage feed joins public news, events and CMS training/challenges by act
  const hidden=await Update.create({title:'Hidden '+suffix,published:true,showInNews:false});
  const draftNews=await Update.create({title:'Draft '+suffix,published:false});
  const hiddenParent=await Update.create({title:'Draft parent '+suffix,published:true,eventId:draftEvent._id});
- const rows=[[ContentPage,hub,1],[ContentPage,linkedGuide,2],[Event,event,3],[Update,news,4],[ContentPage,guide,5],[ContentPage,challenge,6],[ContentPage,draftPage,7],[Event,draftEvent,8],[Update,hidden,9],[Update,draftNews,10],[Update,hiddenParent,11]];
+ const rows=[[ContentPage,index,13],[ContentPage,hub,12],[ContentPage,linkedGuide,2],[Event,event,3],[Update,news,4],[ContentPage,guide,5],[ContentPage,challenge,6],[ContentPage,draftPage,7],[Event,draftEvent,8],[Update,hidden,9],[Update,draftNews,10],[Update,hiddenParent,11]];
  const baseTime=Date.now();
  const date=day=>new Date(baseTime+day*86400000);
  try{
   for(const [Model,row,day] of rows)await Model.updateOne({_id:row._id},{$set:{createdAt:date(-1),updatedAt:date(day)}},{timestamps:false,overwriteImmutable:true});
   const all=await ok('/site-settings/homepage-feed');
   const feed=all.filter(row=>row.title.includes(suffix));
-  assert.deepEqual(feed.map(r=>r.id),[challenge.id,guide.id,news.id,event.id,linkedGuide.id,hub.id]);
-  assert.deepEqual(feed.map(r=>r.category),['אתגר השבוע','חדר האימונים','חדשות','אירועים','חדר האימונים','חדר האימונים']);
+  assert.deepEqual(feed.map(r=>r.id),[index.id,hub.id,challenge.id,guide.id,news.id,event.id,linkedGuide.id]);
+  assert.deepEqual(feed.map(r=>r.category),['תוכן באתר','חדר האימונים','אתגר השבוע','חדר האימונים','חדשות','אירועים','חדר האימונים']);
   assert.ok(feed.every(r=>r.dateKind==='updated'&&r.date.startsWith('20')&&r.date!=='2099-01-01T00:00:00.000Z'));
-  assert.ok(feed.every(r=>Object.keys(r).sort().join(',')==='category,date,dateKind,id,image,kind,title'));
+  assert.ok(feed.every(r=>Object.keys(r).sort().join(',')==='category,coverEligible,date,dateKind,id,image,kind,title'));
+  assert.equal(feed[0].coverEligible,false,'index edit cannot become the cover');
+  assert.equal(feed[1].coverEligible,false,'training hub cannot become the cover');
+  assert.equal(feed[2].coverEligible,true);assert.equal(feed[2].image,'/challenge.png');
+  assert.ok(feed.slice(3).every(row=>row.coverEligible));
   await ContentPage.updateOne({_id:challenge._id},{$set:{status:'draft'}});
   assert.ok(!(await ok('/site-settings/homepage-feed')).some(row=>row.id===challenge.id));
  }finally{
