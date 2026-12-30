@@ -2,6 +2,9 @@ import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import express from 'express';
+import reports from '../routes/siteAnalyticsRoutes.js';
+import Daily from '../models/siteAnalyticsDailyModel.js';
+import {recordSample,analyticsDay,isPublicSample} from '../services/siteAnalytics.js';
 import { createServer } from 'node:http';
 import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
@@ -64,7 +67,7 @@ before(async()=>{
   inspect:async key=>({...staged.get(key),prefix:png,etag:'fixture-etag'}),
   promote:async (key)=>{assert.ok(staged.has(key));},
   remove:async key=>{staged.delete(key);}
- });app.use('/api/users',userRoutes);app.use('/api/auth',authRoutes);app.use('/api/gallery',galleryRoutes);app.use('/api/static-page-texts',staticPageTextRoutes);app.use('/api/players',playerRoutes);app.use('/api/events',eventRoutes);
+ });app.use('/api/site-analytics',reports);app.use('/api/users',userRoutes);app.use('/api/auth',authRoutes);app.use('/api/gallery',galleryRoutes);app.use('/api/static-page-texts',staticPageTextRoutes);app.use('/api/players',playerRoutes);app.use('/api/events',eventRoutes);
  app.use('/api/site-settings',siteSettingsRoutes);app.use('/api/content-pages',contentPageRoutes);app.use('/api/updates',updateRoutes);app.use('/api/tournaments',tournamentRoutes);
  app.use('/api/all-stars',allStarsPublicRoutes);app.use('/api/inter-team',interTeamRoutes);app.use('/api/media',mediaRoutes);
  registerSeoEndpoints(app);
@@ -555,6 +558,7 @@ test('content editor token lifecycle and editorial authorization are enforced by
  const listed=await ok('/users','GET',undefined,'admin');
  assert.equal(listed.find(u=>u.id===user.id).apiTokenHash,undefined);
  tokens.editorApi=first.token;
+ assert.equal((await call('/site-analytics/report?from='+analyticsDay()+'&to='+analyticsDay(),'GET',undefined,'editorApi')).status,403);
  const news=await ok('/updates','POST',{title:'Editor news',descriptionHtml:'<p>News</p>',published:false},'editorApi',201);
  const page=await ok('/content-pages','POST',{title:'Editor page',bodyHtml:'<p>Page</p>',status:'draft'},'editorApi',201);
  const event=await ok('/events','POST',{title:'Editor event',category:'club',status:'published'},'admin',201);
@@ -679,4 +683,32 @@ test('homepage feed joins public news, events and CMS training/challenges by act
  }finally{
   for(const [Model,row] of rows)await Model.deleteOne({_id:row._id});
  }
+});
+
+test('first-party statistics use atomic daily counters and only authorized browser roles can read reports',async()=>{
+ const editor=await User.create({username:'analytics-editor',name:'Analytics Editor',password:'secret-event-123',role:'content_editor'});
+ tokens.analyticsEditor=jwt.sign({id:editor.id},process.env.JWT_SECRET);
+ const guide=await ContentPage.create({title:'Test public guide',status:'published'});
+ const sample={kind:'guide',contentId:guide.id,event:'view',source:'google'};
+ assert.equal(await isPublicSample(sample),true);
+ await Promise.all(Array.from({length:5},()=>recordSample(sample)));
+ await recordSample({...sample,event:'reading',seconds:20,completed:true});
+ const day=analyticsDay();
+ const path='/site-analytics/report?from='+day+'&to='+day;
+ assert.equal((await call(path)).status,401);
+ assert.equal((await call(path,'GET',undefined,'judge')).status,403);
+ for(const role of ['admin','analyticsEditor']){
+  const report=await ok(path,'GET',undefined,role);
+  assert.equal(report.totals.views,5);
+  assert.equal(report.totals.readingSamples,1);
+  assert.equal(report.totals.completedSamples,1);
+  assert.equal(report.pages[0].title,'Test public guide');
+ }
+ const row=await Daily.findOne({day}).lean();
+ assert.equal(row.views,5);assert.equal(row.sources.google,5);assert.equal(row.readingSeconds,20);
+ assert.equal(row.createdAt,undefined);assert.equal(row.updatedAt,undefined);
+ await ContentPage.updateOne({_id:guide.id},{$set:{status:'draft'}});
+ assert.equal(await isPublicSample(sample),false);
+ const report=await ok(path,'GET',undefined,'analyticsEditor');
+ assert.equal(report.pages[0].contentId,'');assert.equal(report.pages[0].title,'');
 });

@@ -4,6 +4,7 @@ import {getPublicTicket} from './services/registrationSms.js';
 import registrationIntegrationRoutes from './routes/registrationIntegrationRoutes.js';
 import { startRegistrationScheduler } from './services/registrationSync.js';
 import express from 'express';
+import siteAnalyticsReports,{createCollectionRouter} from './routes/siteAnalyticsRoutes.js';
 import cors from 'cors';
 import { createServer } from 'http';
 import { Server } from 'socket.io';
@@ -93,7 +94,9 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
 
+app.use('/api/site-analytics',createCollectionRouter());
 app.use(express.json());
+app.use('/api/site-analytics',siteAnalyticsReports);
 
 // Health check endpoint
 app.get('/health', (req, res) => {

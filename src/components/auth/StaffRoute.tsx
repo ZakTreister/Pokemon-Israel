@@ -10,7 +10,7 @@ export default function StaffRoute() {
   }
 
   if (isAuthenticated && user?.role === 'content_editor') {
-    const allowed = /^\/manage\/?$|^\/manage\/(?:updates|gallery|events|content-pages|texts)\/?$|^\/manage\/events\/[a-f0-9]{24}\/?$|^\/manage\/content-pages\/(?:new|[a-f0-9]{24})\/?$|^\/manage\/texts\/(?:all-stars|rankings)\/?$/i.test(pathname);
+    const allowed = /^\/manage\/?$|^\/manage\/(?:updates|gallery|events|content-pages|texts|analytics)\/?$|^\/manage\/events\/[a-f0-9]{24}\/?$|^\/manage\/content-pages\/(?:new|[a-f0-9]{24})\/?$|^\/manage\/texts\/(?:all-stars|rankings)\/?$/i.test(pathname);
     return allowed ? <Outlet /> : <Navigate to="/manage" replace />;
   }
   if (!isAuthenticated || (user?.role !== 'admin' && user?.role !== 'judge')) {

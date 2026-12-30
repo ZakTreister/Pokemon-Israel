@@ -1,0 +1,11 @@
+export type PageKind='home'|'news_index'|'news_article'|'guide'|'event'|'events'|'gallery'|'league'|'all_stars'|'store'|'birthday';
+export type Cta='trial_home'|'trial_floating'|'find_club'|'weekly_challenge'|'event_registration'|'whatsapp';
+export type Source='google'|'bing'|'facebook'|'instagram'|'whatsapp'|'youtube'|'tiktok'|'newsletter'|'qr'|'cardschool'|'internal'|'other'|'direct_unknown';
+export const FIXED_ANALYTICS_PAGES:Readonly<Record<string,PageKind>>;
+export const CONTENT_KINDS:readonly PageKind[];
+export const PAGE_KINDS:readonly PageKind[];
+export const CTA_NAMES:readonly Cta[];
+export const SOURCE_NAMES:readonly Source[];
+export const MAX_READING_SECONDS:number;
+export const READING_STEP_SECONDS:number;
+export const PUBLIC_CONTENT_ID:RegExp;
