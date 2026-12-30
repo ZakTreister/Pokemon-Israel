@@ -61,15 +61,15 @@ export default function AnalyticsControls({available,children}:{available:boolea
     if(settingsOpen)settingsButton.current?.focus();
   };
   const enabled=ANALYTICS_ENABLED&&eligible;
-  const showBanner=enabled&&(settingsOpen||(!AGGREGATE_ENABLED&&consent==='unknown'));
+  const showBanner=enabled&&(settingsOpen||consent==='unknown');
   useLayoutEffect(()=>{
     if(settingsOpen&&showBanner)bannerRef.current?.focus();
   },[settingsOpen,showBanner]);
-  const privacyControl=enabled?<button ref={settingsButton} type="button" aria-expanded={showBanner}
+  const privacyControl=enabled&&(!AGGREGATE_ENABLED||consent!=='unknown')?<button ref={settingsButton} type="button" aria-expanded={showBanner}
     aria-controls={showBanner?'analytics-consent-banner':undefined}
     className="text-white underline underline-offset-4 hover:text-gold focus-visible:outline focus-visible:outline-2 focus-visible:outline-gold"
-    onClick={()=>setSettingsOpen(true)}>{AGGREGATE_ENABLED?'הגדרות מדידה אופציונלית (Google Analytics)':'הגדרות פרטיות ומדידה'}</button>:null;
-  const banner=showBanner?<AnalyticsConsentBanner bannerRef={bannerRef} onChoose={choose} aggregateActive={AGGREGATE_ENABLED} onClose={AGGREGATE_ENABLED?()=>{setSettingsOpen(false);settingsButton.current?.focus();}:undefined}/>:null;
+    onClick={()=>setSettingsOpen(true)}>הגדרות פרטיות ומדידה</button>:null;
+  const banner=showBanner?<AnalyticsConsentBanner bannerRef={bannerRef} onChoose={choose} aggregateActive={AGGREGATE_ENABLED} onClose={AGGREGATE_ENABLED&&settingsOpen&&consent!=='unknown'?()=>{setSettingsOpen(false);settingsButton.current?.focus();}:undefined}/>:null;
   return <>{children(privacyControl,banner)}</>;
 }
 

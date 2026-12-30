@@ -21,7 +21,7 @@ export default function AnalyticsPrivacyPage(){
    </section>
    <section className="space-y-2"><h2 className="text-xl font-bold">בחירה חופשית וקטינים</h2>
     <p>אפשר להמשיך להשתמש באתר בלי לאפשר Google Analytics. אם אתם מתחת לגיל 18, אל תאשרו בעצמכם; רק הורה או אפוטרופוס רשאי לבחור בהסכמה עבורכם. אין צורך למסור גיל או פרטי זהות.</p>
-    <p>אפשר לשנות את הבחירה בכל עת בעמודי התוכן דרך ״{AGGREGATE_ENABLED?'הגדרות מדידה אופציונלית (Google Analytics)':'הגדרות פרטיות ומדידה'}״ בתחתית העמוד. בחירה שלא לאפשר Google Analytics מפסיקה את המדידה של Google ומסירה את עוגיות המדידה שנוצרו באתר; היא אינה מוחקת כשלעצמה נתונים שכבר התקבלו ב־Google.</p>
+    <p>אפשר לשנות את הבחירה בכל עת בעמודי התוכן דרך ״הגדרות פרטיות ומדידה״ בתחתית העמוד. בחירה שלא לאפשר Google Analytics מפסיקה את המדידה של Google ומסירה את עוגיות המדידה שנוצרו באתר; היא אינה מוחקת כשלעצמה נתונים שכבר התקבלו ב־Google.</p>
    </section>
    <section className="space-y-2"><h2 className="text-xl font-bold">שימוש בנתונים ופניות</h2>
     <p>Google מספקת את שירות המדידה ומעבדת את נתוני השימוש לצורך הפקת דוחות. קארדסקול משתמשת בדוחות לשיפור האתר. מידע נוסף: <a className="underline text-primary" href="https://policies.google.com/technologies/partner-sites?hl=iw" target="_blank" rel="noopener noreferrer">כיצד Google משתמשת במידע מאתרים שמשתמשים בשירותיה</a>.</p>
