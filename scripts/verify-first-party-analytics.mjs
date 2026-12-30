@@ -95,6 +95,19 @@ try{
   const {AGGREGATE_ENABLED}=await firstPartyVite.ssrLoadModule('/src/features/analytics/aggregateAnalytics.ts');
   const {default:Controls}=await firstPartyVite.ssrLoadModule('/src/features/analytics/AnalyticsControls.tsx');
   assert.equal(AGGREGATE_ENABLED,true);
+  const {default:Privacy}=await firstPartyVite.ssrLoadModule('/src/pages/AnalyticsPrivacyPage.tsx');
+  const {clearLegacyGaCookies}=await firstPartyVite.ssrLoadModule('/src/features/analytics/analytics.ts');
+  const cookieWrites=[];
+  clearLegacyGaCookies({set cookie(value){cookieWrites.push(value);},get cookie(){throw new Error('must not read cookies');}},'G-TESTONLY99');
+  assert.deepEqual(cookieWrites,['_ga=; Max-Age=0; Path=/; SameSite=Lax','_ga_TESTONLY99=; Max-Age=0; Path=/; SameSite=Lax']);
+  clearLegacyGaCookies({set cookie(value){cookieWrites.push(value);}},'not-a-legacy-id');
+  assert.equal(cookieWrites.length,2);
+  const notice=TestRenderer.create(React.createElement(MemoryRouter,{future:{v7_startTransition:true,v7_relativeSplatPath:true}},React.createElement(Privacy)));
+  const links=notice.root.findAllByType('a').map(x=>x.props.href);
+  assert.ok(links.includes('https://render.com/privacy'));assert.ok(links.includes('https://www.cloudflare.com/privacypolicy/'));
+  assert.ok(!links.some(href=>href?.includes('policies.google.com')));
+  assert.match(JSON.stringify(notice.toJSON()),/אינה מקשרת אותם לדוחות המדידה/);
+  notice.unmount();
   let storageReads=0,storageWrites=0;
   globalThis.window={location:new URL('https://cardschool.co.il/'),navigator:{},sessionStorage:{
     getItem(){storageReads++;return null;},setItem(){storageWrites++;}
@@ -110,3 +123,73 @@ try{
   act(()=>renderer.unmount());
   console.log('First-party consent UI: no GA banner or browser storage access');
 }finally{delete process.env.VITE_FIRST_PARTY_ANALYTICS;await firstPartyVite.close();}
+
+// Both flags on: shared observer counts one aggregate view, while Google waits
+// for an explicit adult/guardian choice. Refusal stops only Google's sink.
+process.env.VITE_FIRST_PARTY_ANALYTICS='true';
+process.env.VITE_GA_ENABLED='true';
+process.env.VITE_GA_MEASUREMENT_ID='G-TESTONLY99';
+const dualVite=await createServer({server:{middlewareMode:true},appType:'custom',logLevel:'error'});
+try{
+  const {default:React}=await import('react');
+  const {default:TestRenderer,act}=await import('react-test-renderer');
+  const {MemoryRouter}=await import('react-router-dom');
+  const {Provider}=await import('react-redux');
+  const {ANALYTICS_ENABLED}=await dualVite.ssrLoadModule('/src/features/analytics/analytics.ts');
+  const {AGGREGATE_ENABLED}=await dualVite.ssrLoadModule('/src/features/analytics/aggregateAnalytics.ts');
+  const {default:Controls}=await dualVite.ssrLoadModule('/src/features/analytics/AnalyticsControls.tsx');
+  const {default:Privacy}=await dualVite.ssrLoadModule('/src/pages/AnalyticsPrivacyPage.tsx');
+  assert.equal(ANALYTICS_ENABLED,true);assert.equal(AGGREGATE_ENABLED,true);
+  let consent=null;const requests=[],scripts=[],cookieWrites=[];
+  globalThis.window={location:new URL('https://cardschool.co.il/?email=private@example.test'),navigator:{},
+    sessionStorage:{getItem(){return consent;},setItem(_key,value){consent=value;}},
+    fetch(url,options){requests.push({url,...options});return Promise.resolve({});}};
+  const main={querySelector(){return null;}},listeners={};
+  globalThis.document={referrer:'',visibilityState:'visible',getElementById(){return main;},head:{appendChild(script){scripts.push(script);}},
+    createElement(){return {};},addEventListener(event,fn){listeners[event]=fn;},removeEventListener(event){delete listeners[event];},
+    set cookie(value){cookieWrites.push(value);}};
+  globalThis.MutationObserver=class{observe(){}disconnect(){}};
+  globalThis.Element=class{};
+  const el=React.createElement,state={auth:{isAuthenticated:false,isLoading:false}};
+  const store={getState:()=>state,subscribe:()=>()=>{},dispatch:()=>{}};
+  let renderer;
+  act(()=>{renderer=TestRenderer.create(el(Provider,{store},el(MemoryRouter,{future:{v7_startTransition:true,v7_relativeSplatPath:true}},
+    el(Controls,{available:true},(control,banner)=>el('div',null,el('footer',null,control),banner)))));});
+  const footer=()=>renderer.root.findByType('footer').findByType('button');
+  const banner=()=>renderer.root.findAllByProps({id:'analytics-consent-banner'}).find(n=>n.type==='section');
+  const button=(label)=>banner().findAllByType('button').find(b=>b.children.join('').includes(label));
+  const events=()=>window.csAnalyticsDataLayer?.filter(args=>args[0]==='event')??[];
+  assert.equal(banner(),undefined);assert.equal(scripts.length,0);assert.equal(requests.length,1);
+  assert.deepEqual(JSON.parse(requests[0].body),{kind:'home',event:'view',source:'direct_unknown'});
+  assert.equal(consent,null);
+  act(()=>footer().props.onClick());assert.ok(banner());
+  act(()=>button('סגור').props.onClick());assert.equal(consent,null);assert.equal(banner(),undefined);
+  act(()=>footer().props.onClick());
+  act(()=>button('לא לאפשר Google Analytics').props.onClick());
+  assert.equal(consent,'declined');assert.equal(scripts.length,0);assert.equal(requests.length,1);
+  act(()=>footer().props.onClick());
+  act(()=>button('מאשר/ת Google Analytics').props.onClick());
+  assert.equal(consent,'accepted');assert.equal(scripts.length,1);assert.equal(requests.length,1,'Google choice must not duplicate aggregate view');
+  assert.equal(events().length,1);assert.equal(events()[0][1],'page_view');
+  const anchor=new Element();Object.assign(anchor,{textContent:'WhatsApp',href:'https://wa.me/123456?text=private',dataset:{},closest(){return anchor;}});
+  listeners.click({target:anchor});
+  assert.equal(requests.length,2);assert.equal(events().length,2);
+  act(()=>footer().props.onClick());
+  act(()=>button('לא לאפשר Google Analytics').props.onClick());
+  assert.equal(window['ga-disable-G-TESTONLY99'],true);assert.equal(cookieWrites.length,2);
+  listeners.click({target:anchor});
+  assert.equal(requests.length,3,'aggregate remains active after GA withdrawal');
+  assert.equal(events().length,2,'GA remains stopped after withdrawal');
+  assert.deepEqual(JSON.parse(requests[2].body),{kind:'home',event:'cta',cta:'whatsapp'});
+  assert.ok(!JSON.stringify(requests).includes('private'));
+  const notice=TestRenderer.create(el(MemoryRouter,{future:{v7_startTransition:true,v7_relativeSplatPath:true}},el(Privacy)));
+  const links=notice.root.findAllByType('a').map(x=>x.props.href);
+  assert.ok(links.includes('https://render.com/privacy'));assert.ok(links.includes('https://www.cloudflare.com/privacypolicy/'));
+  assert.ok(links.some(href=>href?.includes('policies.google.com')));
+  assert.match(JSON.stringify(notice.toJSON()),/הדוחות נפרדים ואינם מחברים/);
+  notice.unmount();act(()=>renderer.unmount());
+  console.log('Dual analytics: no automatic GA prompt or tag, independent consent/revocation, no duplicate aggregate views, both disclosures');
+}finally{
+  delete process.env.VITE_FIRST_PARTY_ANALYTICS;delete process.env.VITE_GA_ENABLED;delete process.env.VITE_GA_MEASUREMENT_ID;
+  await dualVite.close();
+}
