@@ -686,6 +686,8 @@ test('homepage feed joins public news, events and CMS training/challenges by act
 });
 
 test('first-party statistics use atomic daily counters and only authorized browser roles can read reports',async()=>{
+ const editor=await User.create({username:'analytics-editor',name:'Analytics Editor',password:'secret-event-123',role:'content_editor'});
+ tokens.analyticsEditor=jwt.sign({id:editor.id},process.env.JWT_SECRET);
  const guide=await ContentPage.create({title:'Test public guide',status:'published'});
  const sample={kind:'guide',contentId:guide.id,event:'view',source:'google'};
  assert.equal(await isPublicSample(sample),true);
@@ -695,7 +697,7 @@ test('first-party statistics use atomic daily counters and only authorized brows
  const path='/site-analytics/report?from='+day+'&to='+day;
  assert.equal((await call(path)).status,401);
  assert.equal((await call(path,'GET',undefined,'judge')).status,403);
- for(const role of ['admin','content_editor']){
+ for(const role of ['admin','analyticsEditor']){
   const report=await ok(path,'GET',undefined,role);
   assert.equal(report.totals.views,5);
   assert.equal(report.totals.readingSamples,1);
@@ -707,6 +709,6 @@ test('first-party statistics use atomic daily counters and only authorized brows
  assert.equal(row.createdAt,undefined);assert.equal(row.updatedAt,undefined);
  await ContentPage.updateOne({_id:guide.id},{$set:{status:'draft'}});
  assert.equal(await isPublicSample(sample),false);
- const report=await ok(path,'GET',undefined,'content_editor');
+ const report=await ok(path,'GET',undefined,'analyticsEditor');
  assert.equal(report.pages[0].contentId,'');assert.equal(report.pages[0].title,'');
 });

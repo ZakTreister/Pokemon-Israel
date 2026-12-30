@@ -82,3 +82,31 @@ try{
   act(()=>renderer.unmount());
   console.log('First-party analytics: default-off, shared source/click vocabulary, visible reading time, dedupe, auth/route privacy, BFCache, no identifiers or credentials, CSV passed');
 }finally{await vite.close();}
+
+// When the first-party mode is explicitly selected, mounting its public
+// controls must not read or write the GA consent-storage key or show a banner.
+process.env.VITE_FIRST_PARTY_ANALYTICS='true';
+const firstPartyVite=await createServer({server:{middlewareMode:true},appType:'custom',logLevel:'error'});
+try{
+  const {default:React}=await import('react');
+  const {default:TestRenderer,act}=await import('react-test-renderer');
+  const {MemoryRouter}=await import('react-router-dom');
+  const {Provider}=await import('react-redux');
+  const {AGGREGATE_ENABLED}=await firstPartyVite.ssrLoadModule('/src/features/analytics/aggregateAnalytics.ts');
+  const {default:Controls}=await firstPartyVite.ssrLoadModule('/src/features/analytics/AnalyticsControls.tsx');
+  assert.equal(AGGREGATE_ENABLED,true);
+  let storageReads=0,storageWrites=0;
+  globalThis.window={location:new URL('https://cardschool.co.il/'),navigator:{},sessionStorage:{
+    getItem(){storageReads++;return null;},setItem(){storageWrites++;}
+  }};
+  globalThis.document={referrer:'',getElementById(){return null;}};
+  const state={auth:{isAuthenticated:false,isLoading:false}};
+  const el=React.createElement,store={getState:()=>state,subscribe:()=>()=>{},dispatch:()=>{}};
+  let renderer;
+  act(()=>{renderer=TestRenderer.create(el(Provider,{store},el(MemoryRouter,{future:{v7_startTransition:true,v7_relativeSplatPath:true}},
+    el(Controls,{available:true},(control,banner)=>el('div',null,control,banner)))));});
+  assert.equal(storageReads,0);assert.equal(storageWrites,0);
+  assert.equal(renderer.root.findAllByType('button').length,0);
+  act(()=>renderer.unmount());
+  console.log('First-party consent UI: no GA banner or browser storage access');
+}finally{delete process.env.VITE_FIRST_PARTY_ANALYTICS;await firstPartyVite.close();}

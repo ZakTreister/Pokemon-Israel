@@ -9,7 +9,7 @@ export default function AnalyticsControls({available,children}:{available:boolea
   // This component is not mounted when the build flag is off.
   const location=useLocation();
   const auth=useAppSelector(state=>state.auth);
-  const [consent,setConsent]=useState<Consent>(readConsent);
+  const [consent,setConsent]=useState<Consent>(()=>AGGREGATE_ENABLED?'unknown':readConsent());
   const [settingsOpen,setSettingsOpen]=useState(false);
   const settingsButton=useRef<HTMLButtonElement>(null);
   const bannerRef=useRef<HTMLElement>(null);
