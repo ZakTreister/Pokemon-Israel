@@ -86,6 +86,8 @@ try{
 // When the first-party mode is explicitly selected, mounting its public
 // controls must not read or write the GA consent-storage key or show a banner.
 process.env.VITE_FIRST_PARTY_ANALYTICS='true';
+process.env.VITE_GA_ENABLED='false';
+process.env.VITE_GA_MEASUREMENT_ID='G-TESTONLY99';
 const firstPartyVite=await createServer({server:{middlewareMode:true},appType:'custom',logLevel:'error'});
 try{
   const {default:React}=await import('react');
@@ -96,7 +98,8 @@ try{
   const {default:Controls}=await firstPartyVite.ssrLoadModule('/src/features/analytics/AnalyticsControls.tsx');
   assert.equal(AGGREGATE_ENABLED,true);
   const {default:Privacy}=await firstPartyVite.ssrLoadModule('/src/pages/AnalyticsPrivacyPage.tsx');
-  const {clearLegacyGaCookies}=await firstPartyVite.ssrLoadModule('/src/features/analytics/analytics.ts');
+  const {ANALYTICS_ENABLED,clearLegacyGaCookies}=await firstPartyVite.ssrLoadModule('/src/features/analytics/analytics.ts');
+  assert.equal(ANALYTICS_ENABLED,false,'legacy measurement ID does not enable GA');
   const cookieWrites=[];
   clearLegacyGaCookies({set cookie(value){cookieWrites.push(value);},get cookie(){throw new Error('must not read cookies');}},'G-TESTONLY99');
   assert.deepEqual(cookieWrites,['_ga=; Max-Age=0; Path=/; SameSite=Lax','_ga_TESTONLY99=; Max-Age=0; Path=/; SameSite=Lax']);
@@ -108,11 +111,13 @@ try{
   assert.ok(!links.some(href=>href?.includes('policies.google.com')));
   assert.match(JSON.stringify(notice.toJSON()),/אינה מקשרת אותם לדוחות המדידה/);
   notice.unmount();
-  let storageReads=0,storageWrites=0;
+  let storageReads=0,storageWrites=0;const requests=[],scripts=[];
   globalThis.window={location:new URL('https://cardschool.co.il/'),navigator:{},sessionStorage:{
-    getItem(){storageReads++;return null;},setItem(){storageWrites++;}
-  }};
-  globalThis.document={referrer:'',getElementById(){return null;}};
+    getItem(){storageReads++;return 'accepted';},setItem(){storageWrites++;}
+  },fetch(url,options){requests.push({url,...options});return Promise.resolve({});}};
+  const main={querySelector(){return null;}};
+  globalThis.document={referrer:'',visibilityState:'visible',getElementById(){return main;},head:{appendChild(script){scripts.push(script);}},createElement(){return {};},addEventListener(){},removeEventListener(){}};
+  globalThis.MutationObserver=class{observe(){}disconnect(){}};
   const state={auth:{isAuthenticated:false,isLoading:false}};
   const el=React.createElement,store={getState:()=>state,subscribe:()=>()=>{},dispatch:()=>{}};
   let renderer;
@@ -120,9 +125,12 @@ try{
     el(Controls,{available:true},(control,banner)=>el('div',null,control,banner)))));});
   assert.equal(storageReads,0);assert.equal(storageWrites,0);
   assert.equal(renderer.root.findAllByType('button').length,0);
+  assert.equal(scripts.length,0,'GA never initializes even with a legacy accepted consent');
+  assert.deepEqual(requests.map(request=>JSON.parse(request.body)),[{kind:'home',event:'view',source:'direct_unknown'}]);
+  assert.equal(requests[0].url,'/api/site-analytics/collect');
   act(()=>renderer.unmount());
-  console.log('First-party consent UI: no GA banner or browser storage access');
-}finally{delete process.env.VITE_FIRST_PARTY_ANALYTICS;await firstPartyVite.close();}
+  console.log('First-party-only deployment: aggregate view, no GA tag, banner or browser storage access');
+}finally{delete process.env.VITE_FIRST_PARTY_ANALYTICS;delete process.env.VITE_GA_ENABLED;delete process.env.VITE_GA_MEASUREMENT_ID;await firstPartyVite.close();}
 
 // Both flags on: shared observer counts one aggregate view, while Google waits
 // for an explicit adult/guardian choice. Refusal stops only Google's sink.

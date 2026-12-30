@@ -67,4 +67,4 @@ Requirements:
 
 ## Optional public analytics
 
-See [GA4 measurement](../product/analytics.md). The integration must remain disabled in production until launch approval and privacy/consent review. No child/player identity, tickets, staff/auth data, free-text URLs or registration form fields may be sent. Verify network requests after SPA navigation from consented public pages to excluded routes before activation.
+See [public-content analytics](../product/analytics.md). The approved first-party aggregate mode is active; GA4 is disabled. Any future GA4 reactivation needs owner approval and privacy/consent review. First-party measurement writes only daily aggregate counters and does not read or join provider security/operational logs. No child/player identity, tickets, staff/auth data, free-text URLs or registration form fields may be sent. Verify network requests after SPA navigation from consented public pages to excluded routes before activation.
