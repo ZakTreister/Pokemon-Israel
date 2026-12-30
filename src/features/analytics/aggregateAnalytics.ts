@@ -1,9 +1,8 @@
-import {ANALYTICS_ENABLED,campaignFor,classifyCta,guardNavigation,pageFor,safeReferrer,candidate,type Page} from './analytics';
+import {campaignFor,classifyCta,guardNavigation,pageFor,safeReferrer,candidate,type Page} from './analytics';
 import {MAX_READING_SECONDS,READING_STEP_SECONDS,SOURCE_NAMES,type Source,type Cta} from '../../../shared/analyticsTaxonomy.js';
 
-// Never run two analytics providers together. The server has a separate
-// default-off switch; both must be enabled only after privacy/log review.
-export const AGGREGATE_ENABLED=!ANALYTICS_ENABLED&&import.meta.env.VITE_FIRST_PARTY_ANALYTICS==='true';
+// Independent from GA4. The server has a separate default-off switch.
+export const AGGREGATE_ENABLED=import.meta.env.VITE_FIRST_PARTY_ANALYTICS==='true';
 type Payload={kind:Page['kind'];contentId?:string}&(
   {event:'view';source:Source}|{event:'cta';cta:Cta}|{event:'reading';seconds:number;completed:boolean}
 );

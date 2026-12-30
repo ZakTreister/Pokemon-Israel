@@ -211,9 +211,14 @@ export class Analytics {
   revoke(){
     this.suspend();
     if(!this.enabled||!this.opened)return;
-    // Only delete the host-only GA cookies used by this integration, not other site storage.
-    for(const name of ['_ga','_ga_'+this.id.slice(2)])this.doc.cookie=name+'=; Max-Age=0; Path=/; SameSite=Lax';
+    clearLegacyGaCookies(this.doc,this.id);
   }
+}
+// Clear only cookies created by this integration; never read cookie values or
+// touch login/session storage. Used on withdrawal and on the provider switch.
+export function clearLegacyGaCookies(doc:Document,id:string){
+  if(!/^G-[A-Z0-9]{6,20}$/.test(id))return;
+  for(const name of ['_ga','_ga_'+id.slice(2)])doc.cookie=name+'=; Max-Age=0; Path=/; SameSite=Lax';
 }
 let singleton:Analytics|undefined;
 export function browserAnalytics(){
