@@ -159,14 +159,17 @@ try{
   const banner=()=>renderer.root.findAllByProps({id:'analytics-consent-banner'}).find(n=>n.type==='section');
   const button=(label)=>banner().findAllByType('button').find(b=>b.children.join('').includes(label));
   const events=()=>window.csAnalyticsDataLayer?.filter(args=>args[0]==='event')??[];
-  assert.equal(banner(),undefined);assert.equal(scripts.length,0);assert.equal(requests.length,1);
+  assert.ok(banner(),'initial GA prompt is automatic in dual mode');assert.equal(scripts.length,0);assert.equal(requests.length,1);
+  assert.equal(renderer.root.findByType('footer').findAllByType('button').length,0,'no redundant footer opt-in before choosing');
+  assert.equal(banner().findAllByType('button').length,2,'automatic prompt has only the two equally prominent choices');
+  assert.equal(button('לא לאפשר Google Analytics').props.className,button('מאשר/ת Google Analytics').props.className);
   assert.deepEqual(JSON.parse(requests[0].body),{kind:'home',event:'view',source:'direct_unknown'});
   assert.equal(consent,null);
-  act(()=>footer().props.onClick());assert.ok(banner());
-  act(()=>button('סגור').props.onClick());assert.equal(consent,null);assert.equal(banner(),undefined);
-  act(()=>footer().props.onClick());
   act(()=>button('לא לאפשר Google Analytics').props.onClick());
-  assert.equal(consent,'declined');assert.equal(scripts.length,0);assert.equal(requests.length,1);
+  assert.equal(consent,'declined');assert.equal(scripts.length,0);assert.equal(requests.length,1);assert.equal(banner(),undefined);
+  assert.equal(footer().children.join(''),'הגדרות פרטיות ומדידה');
+  act(()=>footer().props.onClick());assert.ok(banner());
+  act(()=>button('סגור').props.onClick());assert.equal(consent,'declined');assert.equal(banner(),undefined);
   act(()=>footer().props.onClick());
   act(()=>button('מאשר/ת Google Analytics').props.onClick());
   assert.equal(consent,'accepted');assert.equal(scripts.length,1);assert.equal(requests.length,1,'Google choice must not duplicate aggregate view');
@@ -188,7 +191,7 @@ try{
   assert.ok(links.some(href=>href?.includes('policies.google.com')));
   assert.match(JSON.stringify(notice.toJSON()),/הדוחות נפרדים ואינם מחברים/);
   notice.unmount();act(()=>renderer.unmount());
-  console.log('Dual analytics: no automatic GA prompt or tag, independent consent/revocation, no duplicate aggregate views, both disclosures');
+  console.log('Dual analytics: automatic GA prompt but no tag before consent, independent consent/revocation, no duplicate aggregate views, both disclosures');
 }finally{
   delete process.env.VITE_FIRST_PARTY_ANALYTICS;delete process.env.VITE_GA_ENABLED;delete process.env.VITE_GA_MEASUREMENT_ID;
   await dualVite.close();
