@@ -17,7 +17,8 @@ const suites = [
   "scripts/verify-rich-html-editor.mjs",
   "scripts/verify-public-card-wrappers.mjs",
   "scripts/verify-managed-page-intro.mjs",
-  "scripts/verify-analytics.mjs"
+  "scripts/verify-analytics.mjs",
+  "scripts/verify-first-party-analytics.mjs"
 ];
 const failures = [];
 for (const suite of suites) {

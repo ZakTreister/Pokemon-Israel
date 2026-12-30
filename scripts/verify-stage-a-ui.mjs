@@ -318,13 +318,14 @@ try {
   assert.ok(footer.indexOf('href="/store"')<footer.indexOf('href="/birthday"'));
   const Manage = await load('pages/manage/ManageDashboardPage.tsx');
   const editorMarkup = render(Manage, '/manage', 'content_editor');
-  for (const section of ['events','updates','content-pages','texts','gallery'])
+  for (const section of ['events','updates','content-pages','texts','gallery','analytics'])
     assert.ok(editorMarkup.includes('href="/manage/'+section+'"'), section);
   for (const section of ['tournaments','teams','users','players','integrations','badges','site-settings'])
     assert.ok(!editorMarkup.includes('href="/manage/'+section+'"'), section);
   assert.ok(editorMarkup.includes('עורך תוכן'));
 
   for (const role of ['admin','content_editor']) {
+    assert.ok(render(Manage, '/manage/analytics', role).includes('סטטיסטיקות האתר'));
     const siteContent = render(Manage, '/manage/texts', role);
     assert.ok(siteContent.includes('תוכן האתר'));
     for (const path of ['home','all-stars','rankings'])
@@ -337,6 +338,7 @@ try {
     assert.ok(updates.includes('סינון לפי אירוע'));
     assert.ok(!updates.includes('ניהול דף הבית'));
   }
+  assert.ok(!render(Manage, '/manage/analytics', 'judge').includes('צפיות לפי יום'));
   assert.ok(!render(Manage, '/manage/texts/home', 'judge').includes('טוען הגדרות דף הבית'));
 
 

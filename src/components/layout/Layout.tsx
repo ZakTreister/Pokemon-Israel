@@ -9,6 +9,7 @@ import Header from './Header';
 import Footer from './Footer';
 import {StaticContentPageLinks} from '../content/ContentPageLinks';
 import AnalyticsControls from '../../features/analytics/AnalyticsControls';
+import {AGGREGATE_ENABLED} from '../../features/analytics/aggregateAnalytics';
 import {ANALYTICS_ENABLED} from '../../features/analytics/analytics';
 import FloatingTrialCTA from './FloatingTrialCTA';
 
@@ -43,7 +44,7 @@ function LayoutContent({ children }: LayoutProps) {
       {!banner&&!disabled&&!waiting&&!unavailable&&<FloatingTrialCTA/>}
     </>;
   return <div className={"flex min-h-screen flex-col"+(publicSite?" cs-public-site"+(stars?" cs-public-stars":""):"")}>
-    {ANALYTICS_ENABLED?<AnalyticsControls available={!disabled&&!waiting&&!unavailable}>{page}</AnalyticsControls>:page()}
+    {(ANALYTICS_ENABLED||AGGREGATE_ENABLED)?<AnalyticsControls available={!disabled&&!waiting&&!unavailable}>{page}</AnalyticsControls>:page()}
   </div>;
 }
 

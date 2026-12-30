@@ -33,6 +33,7 @@ import ManageContentPageEditor from './ManageContentPageEditor';
 import ManageSiteSettings from './ManageSiteSettings';
 import HomepageEditor from '../../features/home/components/HomepageEditor';
 import ManageStaticPageTexts from './ManageStaticPageTexts';
+import ManageSiteAnalytics from './ManageSiteAnalytics';
 import ManageStaticPageTextEditor from './ManageStaticPageTextEditor';
 import AdminTournaments from '../admin/AdminTournaments';
 import AdminUsers from '../admin/AdminUsers';
@@ -89,7 +90,7 @@ export default function ManageDashboardPage() {
   const links = [
     ['', 'סקירה כללית'],
     ...(!editor ? [['teams', 'נבחרות All-Stars'],['tournaments','טורנירים']] : []),
-    ...(content ? [['events', 'אירועים'],['content-pages','עמודי תוכן'],['texts','תוכן האתר'],['gallery','גלריה']] : []),
+    ...(content ? [['events', 'אירועים'],['content-pages','עמודי תוכן'],['texts','תוכן האתר'],['gallery','גלריה'],['analytics','סטטיסטיקות האתר']] : []),
     ...(editor ? [['updates','עדכונים']] : []),
     ...(admin ? [['site-settings','הגדרות האתר']] : []),
     ...(admin
@@ -249,6 +250,7 @@ export default function ManageDashboardPage() {
               {content && <Route path="content-pages" element={<ManageContentPages contentOnly={editor} />} />}
               {content && <Route path="content-pages/:id" element={<ManageContentPageEditor contentOnly={editor} />} />}
               {admin && <Route path="site-settings" element={<ManageSiteSettings />} />}
+              {content && <Route path="analytics" element={<ManageSiteAnalytics />} />}
               {content && <Route path="texts" element={<ManageStaticPageTexts />} />}
               {content && <Route path="texts/home" element={<HomepageEditor />} />}
               {content && <Route path="texts/:id" element={<ManageStaticPageTextEditor />} />}

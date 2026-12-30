@@ -1,12 +1,8 @@
 // Never pass application/user objects, DOM text, raw URLs, or arbitrary events to Google.
-export type PageKind = 'home'|'news_index'|'news_article'|'guide'|'event'|'events'|'gallery'|'league'|'all_stars'|'store'|'birthday';
+import {FIXED_ANALYTICS_PAGES as fixed,PUBLIC_CONTENT_ID as publicId,CTA_NAMES as explicit,type PageKind,type Cta} from '../../../shared/analyticsTaxonomy.js';
+export type {PageKind,Cta} from '../../../shared/analyticsTaxonomy.js';
 export type Page = {kind:PageKind; path:string; contentId?:string};
 type Marker = {kind?:string; id?:string};
-const publicId = /^[a-f0-9]{24}$/i;
-const fixed: Record<string,PageKind> = {
-  '/':'home','/news':'news_index','/events':'events','/tournaments':'events',
-  '/gallery':'gallery','/rankings':'league','/all-stars':'all_stars','/store':'store','/birthday':'birthday',
-};
 export function candidate(path:string, hash:string):boolean {
   return Object.prototype.hasOwnProperty.call(fixed,path) || /^\/(content|events)\/[a-f0-9]{24}$/i.test(path)
     || (path==='/news' && /^#update-[a-f0-9]{24}$/i.test(hash));
@@ -29,7 +25,7 @@ export function pageFor(path:string,hash:string,marker?:Marker):Page|null {
 }
 const sources=['google','bing','facebook','instagram','whatsapp','youtube','tiktok','newsletter','cardschool'];
 const mediums=['organic','social','paid_social','cpc','referral','email','qr','messaging'];
-export function campaignFor(search:string) {
+export function campaignFor(search:string):Record<string,string> {
   const params=new URLSearchParams(search);
   const source=(params.get('utm_source')||'').toLowerCase();
   const medium=(params.get('utm_medium')||'').toLowerCase();
@@ -49,8 +45,6 @@ export function safeReferrer(referrer:string):string {
     return base?'https://'+base+'/':'';
   }catch{return '';}
 }
-export type Cta = 'trial_home'|'trial_floating'|'find_club'|'weekly_challenge'|'event_registration'|'whatsapp';
-const explicit: Cta[]=['trial_home','trial_floating','find_club','weekly_challenge','event_registration','whatsapp'];
 export function classifyCta(label:string,destination:string,placement?:string,kind?:PageKind):Cta|null{
   if(placement&&explicit.includes(placement as Cta))return placement as Cta;
   // Inspect only to classify; never forward href (which may contain a WhatsApp message/phone or form token).
@@ -66,6 +60,23 @@ export function classifyCta(label:string,destination:string,placement?:string,ki
   if(['הרשמה לאירוע','להרשמה לאירוע','הירשמו לאירוע','להרשמה לטורניר','הרשמה לטורניר'].includes(text))return 'event_registration';
   if(['וואטסאפ','ווטסאפ','WhatsApp'].includes(text))return 'whatsapp';
   return null;
+}
+// Flush/disable the previous measurement before SPA history changes. Both
+// adapters share the same validated page boundary.
+export function guardNavigation(browser:Window,suspend:(reset:boolean)=>void,active:()=>Page|null){
+  const history=browser.history,location=browser.location;
+  for(const key of ['pushState','replaceState'] as const){
+    const original=history[key];
+    history[key]=function(data:unknown,unused:string,url?:string|URL|null){
+      if(url!=null&&new URL(url,location.href).href!==location.href)suspend(true);
+      return original.call(this,data,unused,url);
+    };
+  }
+  browser.addEventListener('popstate',()=>suspend(true),true);
+  browser.addEventListener('hashchange',()=>{
+    const page=active(),loc=browser.location;
+    if(page&&pageFor(loc.pathname,loc.hash,page.contentId?{kind:page.kind,id:page.contentId}:undefined)?.path!==page.path)suspend(true);
+  },true);
 }
 export const MEASUREMENT_ID=(import.meta.env.VITE_GA_MEASUREMENT_ID||'').trim();
 export const ANALYTICS_ENABLED=import.meta.env.VITE_GA_ENABLED==='true'&&/^G-[A-Z0-9]{6,20}$/.test(MEASUREMENT_ID);
@@ -121,21 +132,7 @@ export class Analytics {
   installNavigationGuard(){
     if(!this.enabled||this.guardInstalled)return;
     this.guardInstalled=true;
-    const history=this.browser.history;
-    const suspend=this.suspend.bind(this);
-    const location=this.browser.location;
-    for(const key of ['pushState','replaceState'] as const){
-      const original=history[key];
-      history[key]=function(data:unknown,unused:string,url?:string|URL|null){
-        if(url!=null&&new URL(url,location.href).href!==location.href)suspend(true);
-        return original.call(this,data,unused,url);
-      };
-    }
-    this.browser.addEventListener('popstate',()=>this.suspend(true),true);
-    this.browser.addEventListener('hashchange',()=>{
-      const page=this.active,loc=this.browser.location;
-      if(page&&pageFor(loc.pathname,loc.hash,page.contentId?{kind:page.kind,id:page.contentId}:undefined)?.path!==page.path)this.suspend(true);
-    },true);
+    guardNavigation(this.browser,reset=>this.suspend(reset),()=>this.active);
   }
   private command(...args:unknown[]){
     // The Google tag consumes the Arguments object from its named data layer.

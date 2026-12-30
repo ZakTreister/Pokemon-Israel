@@ -26,7 +26,7 @@ export const protect = asyncHandler(async (req, res, next) => {
   const path = req.originalUrl.split('?')[0];
   if (user.role === 'content_editor' &&
       !editorRequestAllowed(req.method,path) &&
-      !(!apiToken && req.method === 'GET' && /^\/api\/auth\/profile\/?$/i.test(path))) {
+      !(!apiToken && req.method === 'GET' && /^\/api\/(?:auth\/profile|site-analytics\/report)\/?$/i.test(path))) {
     res.status(403); throw new Error('Not authorized: content operations only');
   }
   next();

@@ -2,6 +2,7 @@ import {useLayoutEffect,useRef,useState,type ReactNode,type Ref} from 'react';
 import {Link,useLocation} from 'react-router-dom';
 import Button from '../../components/ui/Button';
 import {useAppSelector} from '../../hooks/redux';
+import {AGGREGATE_ENABLED,aggregateAnalytics} from './aggregateAnalytics';
 import {ANALYTICS_ENABLED,browserAnalytics,candidate,pageFor,readConsent,writeConsent,type Consent} from './analytics';
 
 export default function AnalyticsControls({available,children}:{available:boolean;children:(privacyControl:ReactNode,banner:ReactNode)=>ReactNode}){
@@ -14,8 +15,8 @@ export default function AnalyticsControls({available,children}:{available:boolea
   const bannerRef=useRef<HTMLElement>(null);
   const eligible=available&&!auth.isLoading&&!auth.isAuthenticated&&candidate(location.pathname,location.hash);
   useLayoutEffect(()=>{
-    const analytics=browserAnalytics();
-    if(!eligible||consent!=='accepted'){analytics.suspend();return;}
+    const analytics=AGGREGATE_ENABLED?aggregateAnalytics():browserAnalytics();
+    if(!eligible||(!AGGREGATE_ENABLED&&consent!=='accepted')){analytics.suspend();return;}
     const main=document.getElementById('main-content');
     if(!main){analytics.suspend();return;}
     let end:Element|null=null;
